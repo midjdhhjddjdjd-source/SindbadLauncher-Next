@@ -40,6 +40,15 @@ interface PlatformExec {
      */
     fun dlopen(path: String): String?
 
+    /**
+     * Loads a library the app itself ships, by its bare name (`openal` for
+     * `libopenal.so`), through the loader's own search. This is the load that survives a
+     * packaging change: `System.loadLibrary` finds the library inside the APK when the
+     * natives are not extracted, where an absolute path under the install directory does
+     * not exist at all. Returns null on success and the reason on failure.
+     */
+    fun loadShippedLibrary(name: String): String? = dlopen(name)
+
     /** Shared libraries under [dir], recursively, sorted. */
     fun listSharedLibraries(dir: String): List<String>
 

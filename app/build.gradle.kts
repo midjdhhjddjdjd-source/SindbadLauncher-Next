@@ -63,6 +63,14 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // The 10.x line packages its natives with useLegacyPackaging = true, which is what
+        // makes android:extractNativeLibs true in the manifest: the loader then finds
+        // lib/<abi>/*.so on disk under the install directory. Without it the libraries
+        // stay inside base.apk and every absolute dlopen of one fails, which is not a
+        // missing file and does not read like one.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     // The Rust core is built by scripts/build-rust.sh and lands here as

@@ -87,11 +87,21 @@ class LaunchPlanExecutor(
                 }
             }
         }
+        // The engine's own libraries are shipped in the APK, so they are loaded by name
+        // first: that is the load that works whether or not the natives were extracted.
+        // The absolute path is the fallback for a build that does extract them.
         for (library in plan.exec.engineLibraries) {
-            val error = platform.dlopen(library)
-            if (error != null) {
-                return Result.Refused("dlopen of $library failed: $error")
-            }
+            val fileName = library.substringAfterLast('/')
+            val bareName = fileName.removePrefix("lib").removeSuffix(".so")
+            val byName = platform.loadShippedLibrary(bareName)
+            if (byName == null) continue
+            val byPath = platform.dlopen(library)
+            if (byPath == null) continue
+            return Result.Refused(
+                "this build ships $fileName but the loader could not find it, which is a " +
+                    "packaging defect in the app rather than a missing file: loading it by " +
+                    "name failed ($byName) and so did $library ($byPath)"
+            )
         }
 
         onStage(LaunchRun.Stage.WORKING_DIRECTORY)

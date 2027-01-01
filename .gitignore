@@ -22,3 +22,7 @@ keystore.properties
 
 # Kotlin/Gradle session data
 .kotlin/
+
+# LTW is built from a pinned upstream commit; the checkout and build tree stay out.
+.ltw-src/
+.ltw-build/

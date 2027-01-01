@@ -53,6 +53,18 @@ class AndroidPlatformExec(private val context: Context) : PlatformExec {
         return "$error [$present]"
     }
 
+    /**
+     * Loads a library the app ships by its bare name. `System.loadLibrary` resolves it
+     * through the classloader, so it works when the natives sit inside the APK as well as
+     * when they were extracted.
+     */
+    override fun loadShippedLibrary(name: String): String? = try {
+        System.loadLibrary(name)
+        null
+    } catch (error: UnsatisfiedLinkError) {
+        error.message ?: error.toString()
+    }
+
     override fun listSharedLibraries(dir: String): List<String> {
         val root = File(dir)
         if (!root.isDirectory) return emptyList()
