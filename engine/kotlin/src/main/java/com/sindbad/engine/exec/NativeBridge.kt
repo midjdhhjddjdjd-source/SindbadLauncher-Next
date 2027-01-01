@@ -11,14 +11,18 @@
 package com.sindbad.engine.exec
 
 /**
- * The five natives the launch path needs, and nothing else.
+ * The natives the launch path needs, and nothing else.
  *
  * **This list is a boundary, not a starting point.** The old launcher had one bridge
  * class carrying about twenty natives: window setup, input, clipboard, AWT frames and
- * the GL bridges as well as these five. They are not here because they belong to the
+ * the GL bridges as well as these. They are not here because they belong to the
  * renderer, and pulling them in would drag the renderer into the launch path through a
  * file that looks like a helper. When the renderer lift needs them, it gets its own
  * bridge with its own reason, and this file does not grow.
+ *
+ * [setLdLibraryPath] is the sixth and it earned its place the hard way: without it the
+ * loader cannot find a runtime library's own dependencies, and the first `dlopen` of
+ * `libjli.so` fails on a device with a message that does not say why.
  *
  * The native library is `libsindbad_jvm.so`, built from `engine/native/`. It is
  * Android-only; these declarations compile on a plain JVM so the engine's checks can
@@ -35,9 +39,19 @@ object NativeBridge {
     @JvmStatic
     external fun chdir(path: String): Int
 
-    /** Loads a shared library into this process. */
+    /**
+     * Loads a shared library into this process.
+     *
+     * Returns null on success and the loader's own words on failure, because "it
+     * failed" costs a device run: a missing file and an unresolved dependency look
+     * the same without `dlerror()`.
+     */
     @JvmStatic
-    external fun dlopen(path: String): Boolean
+    external fun dlopen(path: String): String?
+
+    /** Sets the loader's search path, so a library's dependencies can be found. */
+    @JvmStatic
+    external fun setLdLibraryPath(path: String)
 
     /** The process's JavaVM pointer, as `DALVIK_JAVAVM` wants it. */
     @JvmStatic

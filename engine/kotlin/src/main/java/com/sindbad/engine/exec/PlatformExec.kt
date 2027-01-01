@@ -16,7 +16,8 @@ package com.sindbad.engine.exec
  * on a JVM.
  *
  * On Android the implementation is a thin wrapper: Os.setenv for the environment,
- * ZLBridge for chdir and dlopen, and VMLauncher.launchJVM for the last step.
+ * NativeBridge for the loader path, chdir and dlopen, and VmLauncher for the last
+ * step.
  */
 interface PlatformExec {
     fun setEnv(key: String, value: String)
@@ -26,7 +27,18 @@ interface PlatformExec {
 
     fun chdir(path: String)
 
-    fun dlopen(path: String)
+    /**
+     * Sets the loader's search path before any runtime library is loaded. A runtime
+     * library is loaded by absolute path, but its own dependencies are found through
+     * this path, so without it the first `dlopen` fails on a device.
+     */
+    fun setLdLibraryPath(path: String) = Unit
+
+    /**
+     * Loads a shared library. Returns null on success and the loader's own error text
+     * on failure, so the reason reaches the person reading the screen.
+     */
+    fun dlopen(path: String): String?
 
     /** Shared libraries under [dir], recursively, sorted. */
     fun listSharedLibraries(dir: String): List<String>
