@@ -54,9 +54,23 @@ object LaunchProtocol {
     fun resultFile(context: Context): File =
         File(File(context.filesDir, "launch"), "result.json")
 
-    /** Where the child points the JVM's stdout and stderr. */
-    fun stdioPath(context: Context): File =
-        File(File(context.filesDir, "launch"), "stdio.log")
+    /**
+     * The launch log: one path, used by the plan, by the child's stdio redirect,
+     * by the card and by the share.
+     *
+     * It lives with the instance rather than with the launch, because it is the
+     * instance's log: the same file a person would look for after any attempt.
+     */
+    fun logPath(context: Context, instance: String): File =
+        File(File(File(context.filesDir, "instances"), instance), "logs/latest_jvm.log")
+
+    /** The last [lines] lines of that log, or null when there is no log yet. */
+    fun logTail(context: Context, instance: String, lines: Int = 30): String? {
+        val file = logPath(context, instance)
+        if (!file.isFile) return null
+        val text = runCatching { file.readText() }.getOrNull() ?: return null
+        return text.lines().takeLast(lines).joinToString("\n").ifBlank { null }
+    }
 
     fun clearResult(context: Context) {
         runCatching { resultFile(context).delete() }
@@ -89,15 +103,18 @@ object LaunchProtocol {
         val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
         val kind = runCatching { LaunchResult.Kind.valueOf(json.optString("kind")) }.getOrNull()
             ?: return null
+        fun text(key: String): String? =
+            if (json.isNull(key)) null else json.optString(key, "").ifBlank { null }
+
         return LaunchResult(
             kind = kind,
             outcome = json.optString("outcome", ""),
             exitCode = if (json.isNull("exit_code")) null else json.optInt("exit_code"),
-            reason = json.optString("reason", "").ifBlank { null },
+            reason = text("reason"),
             logPath = json.optString("log_path", ""),
-            stage = json.optString("stage", "").ifBlank { null },
-            runtimeName = json.optString("runtime_name", "").ifBlank { null },
-            javaHome = json.optString("java_home", "").ifBlank { null },
+            stage = text("stage"),
+            runtimeName = text("runtime_name"),
+            javaHome = text("java_home"),
             skippedLibraries = json.optString("skipped_libraries", "")
                 .split('\u001f')
                 .filter { it.isNotBlank() },
@@ -112,7 +129,7 @@ object LaunchProtocol {
             outcome = "",
             exitCode = null,
             reason = attempt?.reason,
-            logPath = "",
+            logPath = logPath(context, instance).takeIf { it.isFile }?.path.orEmpty(),
             stage = attempt?.stage,
             runtimeName = null,
             javaHome = null,

@@ -63,7 +63,7 @@ class LaunchService : Service() {
 
             // THE STDIO REDIRECT GOES HERE, inside the same guard as the load:
             //
-            //     NativeBridge.redirectStdio(LaunchProtocol.stdioPath(this).path)
+            //     NativeBridge.redirectStdio(LaunchProtocol.logPath(this, instance).path)
             //
             // It is not called in this commit because `redirectStdio` is not on
             // NativeBridge in this tree yet; the build that has it puts the call
