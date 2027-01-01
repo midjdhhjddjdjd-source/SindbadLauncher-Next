@@ -54,6 +54,13 @@
     <string name="instance_version">نسخة اللعبة</string>
     <string name="label_ram">الرام (ميجا)</string>
     <string name="label_size">الحجم</string>
+    <string name="label_size_on_disk">على القرص</string>
+    <string name="label_size_planned">المخطط تنزيله</string>
+    <string name="plan_action_runtimes">ثبّت جافا</string>
+    <string name="runtimes_title">الجافا المثبتة</string>
+    <string name="runtimes_empty_title">ما في جافا مثبتة</string>
+    <string name="runtimes_empty_body">التشغيل يحتاج نسخة الجافا اللي اللعبة بتطلبها. حزم الجافا بتنزل مع البناء الجاي.</string>
+    <string name="runtimes_java_home">مسار الجافا</string>
     <string name="create">إنشاء</string>
     <string name="cancel">إلغاء</string>
     <string name="close">إغلاق</string>

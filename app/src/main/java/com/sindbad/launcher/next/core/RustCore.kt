@@ -59,6 +59,10 @@ object RustCore {
         globalRatio: Long,
     ): String
 
+    external fun nativeRuntimeSeal(runtimesRoot: String, id: String, specJson: String): String
+
+    external fun nativeRuntimeList(runtimesRoot: String): String
+
     external fun nativeLaunchPlanForDevice(
         targetJson: String,
         inputsJson: String,

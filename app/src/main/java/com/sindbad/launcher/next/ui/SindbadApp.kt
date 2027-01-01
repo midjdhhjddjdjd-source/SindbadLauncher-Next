@@ -47,6 +47,8 @@ import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
+import com.sindbad.launcher.next.ui.runtimes.RuntimesScreen
+import java.io.File
 import com.sindbad.launcher.next.ui.settings.SettingsScreen
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import com.sindbad.launcher.next.ui.versions.VersionsScreen
@@ -61,7 +63,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, Plan, Settings }
+private enum class Destination { Play, Versions, Instances, Plan, Runtimes, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -153,6 +155,12 @@ fun SindbadApp() {
                 Destination.Plan -> PlanScreen(
                     planner = planner,
                     instanceId = planInstance,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+                    onOpenRuntimes = { push(Destination.Runtimes) },
+                )
+
+                Destination.Runtimes -> RuntimesScreen(
+                    runtimesRoot = File(context.filesDir, "runtimes").path,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 

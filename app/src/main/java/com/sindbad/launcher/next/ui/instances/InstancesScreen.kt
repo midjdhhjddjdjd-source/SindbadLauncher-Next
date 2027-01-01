@@ -51,6 +51,7 @@ fun InstancesScreen(
 ) {
     var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
     var sizes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var planned by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var reload by remember { mutableStateOf(0) }
     var creating by remember { mutableStateOf(false) }
     var latestRelease by remember { mutableStateOf("") }
@@ -62,6 +63,9 @@ fun InstancesScreen(
         instances = loaded
         sizes = withContext(Dispatchers.IO) {
             loaded.associate { it.id to store.sizeLabel(it.id) }
+        }
+        planned = withContext(Dispatchers.IO) {
+            loaded.mapNotNull { instance -> store.plannedLabel(instance.id)?.let { instance.id to it } }.toMap()
         }
     }
 
@@ -137,9 +141,15 @@ fun InstancesScreen(
                                 value = ltrNumber("${instance.ramMb}"),
                             )
                             InfoRow(
-                                label = stringResource(R.string.label_size),
+                                label = stringResource(R.string.label_size_on_disk),
                                 value = sizes[instance.id]?.let { ltrNumber(it) } ?: "—",
                             )
+                            planned[instance.id]?.let { plannedLabel ->
+                                InfoRow(
+                                    label = stringResource(R.string.label_size_planned),
+                                    value = ltrNumber(plannedLabel),
+                                )
+                            }
                             androidx.compose.material3.TextButton(
                                 onClick = { onOpenPlan(instance.id) },
                                 modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),

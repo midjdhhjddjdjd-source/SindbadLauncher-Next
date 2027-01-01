@@ -239,3 +239,36 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeLaunch
         crate::plan_for_device(&target_json, &inputs_json, &version_json),
     )
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeRuntimeSeal(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    runtimes_root: JString<'_>,
+    id: JString<'_>,
+    spec: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, runtimes_root, id, spec);
+    write(&mut env, crate::runtime_seal(&runtimes_root, &id, &spec))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeRuntimeList(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    runtimes_root: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, runtimes_root);
+    write(&mut env, crate::runtime_list(&runtimes_root))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeRuntimeGet(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    runtimes_root: JString<'_>,
+    id: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, runtimes_root, id);
+    write(&mut env, crate::runtime_get(&runtimes_root, &id))
+}

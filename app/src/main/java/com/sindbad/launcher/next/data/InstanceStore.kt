@@ -40,6 +40,20 @@ class InstanceStore(private val context: Context) {
     fun sizeLabel(instanceId: String): String =
         CoreJson.parseSize(RustCore.nativeInstanceSize(root.path, instanceId)).second
 
+    /**
+     * The bytes the install planned, as recorded when it finished, or null when
+     * there is no record. Shown beside the on-disk size, never instead of it: the
+     * two differ because a directory carries entries a download plan does not.
+     */
+    fun plannedLabel(instanceId: String): String? {
+        val file = File(gameDir(instanceId), "install-bytes.json")
+        if (!file.isFile) return null
+        val planned = runCatching {
+            org.json.JSONObject(file.readText()).optLong("planned", 0)
+        }.getOrDefault(0)
+        return if (planned > 0) RustCore.nativeFormatBytes(planned) else null
+    }
+
     /** Total device RAM in MB, the number the 3 GB profile is chosen from. */
     fun deviceRamMb(): Long {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager

@@ -15,7 +15,10 @@ use sindbad_instance::{InstanceConfig, InstanceLayout};
 use sindbad_manifest::rules::RuleContext;
 use sindbad_manifest::{VersionFilter, VersionJson, VersionManifest};
 use sindbad_launch::{LaunchContext, LaunchPlan};
-use sindbad_plan::{LaunchPlan as EnginePlan, PlanInputs, PlanRenderer, PlanAccount};
+use sindbad_plan::{
+    discover_runtimes, installed_runtime, runtime_dir, seal_runtime, InstalledRuntime, LaunchPlan as EnginePlan,
+    PlanAccount, PlanInputs, PlanRenderer, RuntimeSpec,
+};
 
 pub mod jni_bridge;
 
@@ -74,6 +77,109 @@ pub fn version_list(manifest_json: &str, filter_json: &str) -> String {
             .collect(),
     };
     serde_json::to_string(&reply).unwrap_or_else(|error| error_reply(&error.to_string()))
+}
+
+#[derive(Debug, Serialize)]
+struct RuntimeRow {
+    id: String,
+    #[serde(rename = "javaMajor")]
+    java_major: u32,
+    #[serde(rename = "javaHome")]
+    java_home: String,
+    root: String,
+    jdk8: bool,
+    arch: String,
+    #[serde(rename = "installedAt")]
+    installed_at: Option<String>,
+    source: Option<String>,
+}
+
+fn runtime_row(runtime: &InstalledRuntime) -> RuntimeRow {
+    RuntimeRow {
+        id: runtime.manifest.id.clone(),
+        java_major: runtime.manifest.java_major,
+        java_home: runtime.java_home().to_string_lossy().to_string(),
+        root: runtime.root.to_string_lossy().to_string(),
+        jdk8: runtime.manifest.jdk8,
+        arch: runtime.manifest.arch.clone(),
+        installed_at: runtime.manifest.installed_at.clone(),
+        source: runtime.manifest.source.clone(),
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct SealRequest {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    java_major: u32,
+    #[serde(default)]
+    arch: String,
+    #[serde(default)]
+    jdk8: bool,
+    #[serde(default)]
+    pack_sha256: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    installed_at: Option<String>,
+}
+
+/// Seal an unpacked runtime: the engine has already streamed and unpacked the
+/// packs into `root/<id>/`, and this is the one place that decides the directory
+/// now counts as installed.
+///
+/// The id comes as its own argument because it is the folder name; a spec that
+/// carries a different id is a mistake, not something to silently prefer.
+pub fn runtime_seal(runtimes_root: &str, id: &str, spec_json: &str) -> String {
+    let request: SealRequest = if spec_json.trim().is_empty() {
+        SealRequest::default()
+    } else {
+        match serde_json::from_str(spec_json) {
+            Ok(request) => request,
+            Err(error) => return error_reply(&format!("invalid runtime spec: {error}")),
+        }
+    };
+    if let Some(named) = request.id.as_deref() {
+        if named != id {
+            return error_reply(&format!(
+                "the spec names runtime '{named}' but the id given is '{id}'"
+            ));
+        }
+    }
+    let spec = RuntimeSpec {
+        id: id.to_string(),
+        java_major: request.java_major,
+        arch: request.arch,
+        jdk8: request.jdk8,
+        pack_sha256: request.pack_sha256,
+        source: request.source,
+        installed_at: request.installed_at,
+    };
+    let root = std::path::Path::new(runtimes_root);
+    match seal_runtime(root, &spec) {
+        Ok(runtime) => serde_json::json!({ "ok": true, "runtime": runtime_row(&runtime) }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
+/// Every installed runtime under the root, and where each one's java.home is.
+pub fn runtime_list(runtimes_root: &str) -> String {
+    let root = std::path::Path::new(runtimes_root);
+    let runtimes: Vec<RuntimeRow> = discover_runtimes(root).iter().map(runtime_row).collect();
+    serde_json::json!({ "ok": true, "runtimes": runtimes }).to_string()
+}
+
+/// One installed runtime by id, or a null runtime when it is not installed.
+pub fn runtime_get(runtimes_root: &str, id: &str) -> String {
+    let root = std::path::Path::new(runtimes_root);
+    if runtime_dir(root, id).is_err() {
+        return error_reply(&format!("'{id}' is not a valid runtime id"));
+    }
+    match installed_runtime(root, id) {
+        Some(runtime) => serde_json::json!({ "ok": true, "runtime": runtime_row(&runtime) }).to_string(),
+        None => serde_json::json!({ "ok": true, "runtime": serde_json::Value::Null }).to_string(),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -794,5 +900,114 @@ mod plan_bridge_tests {
         assert_eq!(value["plan"]["derived"]["render_width"], 1920);
         assert_eq!(value["valid"], true);
         fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+mod runtime_bridge_tests {
+    use super::*;
+    use std::fs;
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("sindbad-jni-runtime-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn unpack_java(root: &std::path::Path, id: &str, jdk8: bool) {
+        let dir = root.join(id);
+        let bin = if jdk8 {
+            dir.join("jre").join("bin")
+        } else {
+            dir.join("bin")
+        };
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("java"), b"#!/bin/sh\n").unwrap();
+    }
+
+    #[test]
+    fn sealing_an_unpacked_runtime_makes_discovery_find_it() {
+        let root = temp_dir("seal");
+        let runtimes = root.join("runtimes");
+        unpack_java(&runtimes, "jre25", false);
+
+        let empty: serde_json::Value =
+            serde_json::from_str(&runtime_list(&runtimes.to_string_lossy())).unwrap();
+        assert_eq!(empty["runtimes"].as_array().unwrap().len(), 0);
+
+        let reply = runtime_seal(
+            &runtimes.to_string_lossy(),
+            "jre25",
+            r#"{"java_major":25,"arch":"aarch64","source":"assets"}"#,
+        );
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true, "{reply}");
+        assert_eq!(value["runtime"]["id"], "jre25");
+        assert_eq!(value["runtime"]["javaMajor"], 25);
+        assert_eq!(
+            value["runtime"]["javaHome"],
+            runtimes.join("jre25").to_string_lossy().to_string()
+        );
+
+        let listed: serde_json::Value =
+            serde_json::from_str(&runtime_list(&runtimes.to_string_lossy())).unwrap();
+        assert_eq!(listed["runtimes"].as_array().unwrap().len(), 1);
+        assert_eq!(listed["runtimes"][0]["source"], "assets");
+
+        let got: serde_json::Value =
+            serde_json::from_str(&runtime_get(&runtimes.to_string_lossy(), "jre25")).unwrap();
+        assert_eq!(got["runtime"]["id"], "jre25");
+        let missing: serde_json::Value =
+            serde_json::from_str(&runtime_get(&runtimes.to_string_lossy(), "jre8")).unwrap();
+        assert!(missing["runtime"].is_null());
+    }
+
+    #[test]
+    fn a_jdk8_runtime_gets_jre_as_its_home_and_a_spec_id_must_match() {
+        let root = temp_dir("jdk8");
+        let runtimes = root.join("runtimes");
+        unpack_java(&runtimes, "jre8", true);
+        let reply = runtime_seal(
+            &runtimes.to_string_lossy(),
+            "jre8",
+            r#"{"java_major":8,"jdk8":true}"#,
+        );
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(
+            value["runtime"]["javaHome"],
+            runtimes.join("jre8").join("jre").to_string_lossy().to_string()
+        );
+
+        let mismatch = runtime_seal(
+            &runtimes.to_string_lossy(),
+            "jre8",
+            r#"{"id":"jre17","java_major":17}"#,
+        );
+        let value: serde_json::Value = serde_json::from_str(&mismatch).unwrap();
+        assert_eq!(value["ok"], false);
+        assert!(
+            value["error"].as_str().unwrap().contains("but the id given is"),
+            "{mismatch}"
+        );
+
+        let traversal = runtime_seal(&runtimes.to_string_lossy(), "../etc", "{}");
+        let value: serde_json::Value = serde_json::from_str(&traversal).unwrap();
+        assert_eq!(value["ok"], false);
+    }
+
+    #[test]
+    fn sealing_without_a_java_binary_is_refused_through_the_bridge() {
+        let root = temp_dir("nojava");
+        let runtimes = root.join("runtimes");
+        fs::create_dir_all(runtimes.join("jre21")).unwrap();
+        let reply = runtime_seal(&runtimes.to_string_lossy(), "jre21", r#"{"java_major":21}"#);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], false);
+        assert!(
+            value["error"].as_str().unwrap().contains("missing bin/java"),
+            "{reply}"
+        );
+        assert!(!runtimes.join("jre21").join("runtime.json").exists());
     }
 }

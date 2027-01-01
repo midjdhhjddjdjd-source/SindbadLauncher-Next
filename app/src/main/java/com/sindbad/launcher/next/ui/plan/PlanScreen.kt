@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +37,12 @@ import kotlinx.coroutines.withContext
  * reason in Rust's own words.
  */
 @Composable
-fun PlanScreen(planner: LaunchPlanner, instanceId: String, onBack: () -> Unit) {
+fun PlanScreen(
+    planner: LaunchPlanner,
+    instanceId: String,
+    onBack: () -> Unit,
+    onOpenRuntimes: () -> Unit,
+) {
     var outcome by remember { mutableStateOf<LaunchPlanner.Outcome?>(null) }
 
     LaunchedEffect(instanceId) {
@@ -70,6 +77,18 @@ fun PlanScreen(planner: LaunchPlanner, instanceId: String, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        // A refusal that dead-ends is the old launcher's bug. The
+                        // common refusal is a missing runtime, so the action goes
+                        // where one gets installed.
+                        Button(
+                            onClick = onOpenRuntimes,
+                            modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.plan_action_runtimes),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
 

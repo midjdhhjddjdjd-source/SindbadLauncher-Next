@@ -47,6 +47,15 @@ data class InstallProgress(
     val fraction: Float get() = (percentBp / 10_000f).coerceIn(0f, 1f)
 }
 
+/** One installed Java runtime, as Rust's discovery reports it. */
+data class RuntimeRow(
+    val id: String,
+    val javaMajor: Int,
+    val javaHome: String,
+    val jdk8: Boolean,
+    val installedAt: String?,
+)
+
 /** What the plan screen shows: the decision Rust reached, not a guess. */
 data class PlanPreview(
     val runtimeName: String,
@@ -170,6 +179,20 @@ object CoreJson {
 
     /** The target JSON out of a `launch_target` reply, ready to hand back to Rust. */
     fun parseTarget(json: String): String = JSONObject(json).requireOk().getJSONObject("target").toString()
+
+    fun parseRuntimes(json: String): List<RuntimeRow> {
+        val array = JSONObject(json).requireOk().optJSONArray("runtimes") ?: return emptyList()
+        return (0 until array.length()).map { index ->
+            val row = array.getJSONObject(index)
+            RuntimeRow(
+                id = row.optString("id", ""),
+                javaMajor = row.optInt("javaMajor", 0),
+                javaHome = row.optString("javaHome", ""),
+                jdk8 = row.optBoolean("jdk8", false),
+                installedAt = row.optString("installedAt", "").ifBlank { null },
+            )
+        }
+    }
 
     fun parsePlan(json: String): PlanPreview {
         val root = JSONObject(json).requireOk()

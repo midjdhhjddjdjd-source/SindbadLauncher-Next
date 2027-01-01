@@ -50,6 +50,7 @@ class InstallEngine(private val store: InstanceStore) {
         val planReply = RustCore.nativeInstallPlan(versionJson, request, assetIndexJson)
         val plan = CoreJson.parseInstallPlan(planReply)
         val planJson = JSONObject(planReply).getJSONObject("plan").toString()
+        val plannedBytes = plan.tasks.sumOf { it.size }
         val session = CoreJson.parseSessionId(RustCore.nativeSessionBegin(planJson))
 
         var lastEmit = 0L
@@ -108,6 +109,16 @@ class InstallEngine(private val store: InstanceStore) {
             }
         } finally {
             RustCore.nativeSessionEnd(session)
+        }
+        // What the plan said it would fetch, kept so the instance card can show it
+        // beside the on-disk size instead of presenting one as the other.
+        runCatching {
+            File(gameDir, "install-bytes.json").writeText(
+                JSONObject()
+                    .put("planned", plannedBytes)
+                    .put("files", plan.tasks.size)
+                    .toString(),
+            )
         }
         last
     }

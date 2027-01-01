@@ -141,6 +141,9 @@ pub struct RuntimeSpec {
     pub pack_sha256: Option<String>,
     #[serde(default)]
     pub source: Option<String>,
+    /// When the runtime was installed. Rust stamps it if the caller leaves it out.
+    #[serde(default)]
+    pub installed_at: Option<String>,
 }
 
 impl RuntimeSpec {
@@ -151,7 +154,7 @@ impl RuntimeSpec {
             arch: self.arch.clone(),
             jdk8: self.jdk8,
             pack_sha256: self.pack_sha256.clone(),
-            installed_at: None,
+            installed_at: self.installed_at.clone(),
             source: self.source.clone(),
         }
     }
@@ -215,33 +218,6 @@ pub fn java_binary_relative(jdk8: bool) -> PathBuf {
     }
 }
 
-/// Prepare an empty runtime directory for an unpack.
-///
-/// A directory that carries a `runtime.json` is an installed runtime and is left
-/// alone unless `force` is set. A directory without one is a half-finished
-/// unpack and is cleared, because nothing may count it as installed and its
-/// leftovers would mix with the new ones.
-pub fn begin_runtime(
-    root: &Path,
-    spec: &RuntimeSpec,
-    force: bool,
-) -> Result<PathBuf, RuntimeInstallError> {
-    let dir = runtime_dir(root, &spec.id)?;
-    if dir.join(RUNTIME_MANIFEST).is_file() {
-        if !force {
-            return Err(RuntimeInstallError::AlreadyInstalled(spec.id.clone()));
-        }
-        fs::remove_dir_all(&dir)
-            .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
-    } else if dir.exists() {
-        fs::remove_dir_all(&dir)
-            .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
-    }
-    fs::create_dir_all(&dir)
-        .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
-    Ok(dir)
-}
-
 /// Seal an unpacked runtime: check it has a java binary, then write
 /// `runtime.json` last and atomically.
 ///
@@ -268,7 +244,13 @@ pub fn seal_runtime(
             java_binary_relative(spec.jdk8).display()
         )));
     }
-    let manifest = spec.manifest();
+    let mut manifest = spec.manifest();
+    if manifest.installed_at.is_none() {
+        manifest.installed_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|elapsed| elapsed.as_secs().to_string());
+    }
     let json = serde_json::to_string_pretty(&manifest)
         .map_err(|error| RuntimeInstallError::Io(error.to_string()))?;
     let temporary = dir.join("runtime.json.tmp");
@@ -1398,6 +1380,7 @@ mod runtime_install_tests {
             jdk8,
             pack_sha256: None,
             source: Some("test".to_string()),
+            installed_at: None,
         }
     }
 
@@ -1412,7 +1395,7 @@ mod runtime_install_tests {
         let temp = temp_root("seal");
         let root = temp.join("runtimes");
         let spec = spec("jre25", 25, false);
-        let dir = begin_runtime(&root, &spec, false).unwrap();
+        let dir = runtime_dir(&root, "jre25").unwrap();
         touch_java(&dir, false);
         assert!(
             discover_runtimes(&root).is_empty(),
@@ -1433,7 +1416,7 @@ mod runtime_install_tests {
         let temp = temp_root("jdk8");
         let root = temp.join("runtimes");
         let spec = spec("jre8", 8, true);
-        let dir = begin_runtime(&root, &spec, false).unwrap();
+        let dir = runtime_dir(&root, "jre8").unwrap();
         touch_java(&dir, true);
         let sealed = seal_runtime(&root, &spec).unwrap();
         assert_eq!(sealed.java_home(), dir.join("jre"));
@@ -1445,7 +1428,7 @@ mod runtime_install_tests {
         let temp = temp_root("nojava");
         let root = temp.join("runtimes");
         let spec = spec("jre21", 21, false);
-        let dir = begin_runtime(&root, &spec, false).unwrap();
+        let dir = runtime_dir(&root, "jre21").unwrap();
         fs::create_dir_all(dir.join("lib")).unwrap();
         let error = seal_runtime(&root, &spec).unwrap_err();
         assert!(
@@ -1457,31 +1440,31 @@ mod runtime_install_tests {
     }
 
     #[test]
-    fn an_installed_runtime_is_not_clobbered_without_force() {
+    fn sealing_twice_keeps_the_runtime_installed() {
         let temp = temp_root("clobber");
         let root = temp.join("runtimes");
         let spec = spec("jre17", 17, false);
-        let dir = begin_runtime(&root, &spec, false).unwrap();
+        let dir = runtime_dir(&root, "jre17").unwrap();
         touch_java(&dir, false);
-        seal_runtime(&root, &spec).unwrap();
-        assert!(matches!(
-            begin_runtime(&root, &spec, false),
-            Err(RuntimeInstallError::AlreadyInstalled(_))
-        ));
-        let forced = begin_runtime(&root, &spec, true).unwrap();
-        assert!(forced.is_dir());
-        assert!(!forced.join(RUNTIME_MANIFEST).exists(), "force starts the unpack over");
+        let sealed = seal_runtime(&root, &spec).unwrap();
+        assert_eq!(sealed.manifest.id, "jre17");
+        let stamped = sealed.manifest.installed_at.clone();
+        assert!(stamped.is_some(), "Rust stamps the install time");
+        let again = seal_runtime(&root, &spec).unwrap();
+        assert_eq!(again.manifest.id, "jre17", "sealing twice is not an error");
     }
 
     #[test]
-    fn a_half_unpacked_directory_is_cleared_before_a_new_attempt() {
+    fn a_staging_directory_is_not_a_runtime() {
         let temp = temp_root("stale");
         let root = temp.join("runtimes");
         let spec = spec("jre25", 25, false);
-        let stale = root.join("jre25");
-        fs::create_dir_all(stale.join("bin")).unwrap();
-        fs::write(stale.join("bin").join("leftover"), b"x").unwrap();
-        let dir = begin_runtime(&root, &spec, false).unwrap();
-        assert!(!dir.join("bin").join("leftover").exists());
+        let staging = root.join("jre25.partial");
+        touch_java(&staging, false);
+        assert!(discover_runtimes(&root).is_empty(), "staging is never discovered");
+        assert!(matches!(
+            seal_runtime(&root, &spec),
+            Err(RuntimeInstallError::Incomplete(_))
+        ));
     }
 }
