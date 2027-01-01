@@ -93,6 +93,33 @@ engine does no arithmetic with the ratio at all.
    the version path when isolation is on, else the instance's custom path when set,
    else `game_home`.
 
+## Renderers
+
+`settings.renderer` is one of these readable ids. The old tree used UUIDs; they are kept
+here only so the two trees can be compared.
+
+| id | name | GL library | EGL library | valid `graphics_api` |
+|---|---|---|---|---|
+| `krypton` | Krypton Wrapper | `libng_gl4es.so` | same | default, opengl, default_opengl, auto |
+| `gl4es` | GL4ES | `libgl4es_114.so` | same | default, opengl, default_opengl, auto |
+| `kopper_zink` | Kopper Zink | `libglxshim.so` | `libEGL_mesa.so` | default, opengl, default_opengl, auto |
+| `mobileglues` | MobileGlues | `libmobileglues.so` | `libmobileglues.so` | default, opengl, default_opengl, auto |
+| `ltw` | LTW | `libglxshim.so` | `libltw.so` | default, opengl, default_opengl, auto |
+| `virgl` | VirGLRenderer | `libOSMesa_2121.so` | same | default, opengl, default_opengl, auto |
+| `freedreno` | Freedreno (Adreno) | `libOSMesa_8.so` | same | default, vulkan, auto |
+| `panfrost` | Panfrost (Mali) | `libOSMesa_2300d.so` | same | default, vulkan, auto |
+
+Three points that matter more than the table:
+
+1. **Three separate OSMesa builds.** VirGL uses `libOSMesa_2121.so`, Freedreno uses
+   `libOSMesa_8.so`, Panfrost uses `libOSMesa_2300d.so`. They are not interchangeable,
+   and dropping any of them removes a renderer. A swapped pair loads and then draws
+   nothing, which is the worst failure to debug.
+2. **The old tree does not gate `graphics_api` by renderer.** The last column is a new
+   rule, not a port: forcing Vulkan only makes sense where the renderer can present
+   Vulkan, which is the two Vulkan drivers.
+3. `graphics_api` and `renderer` are never interchangeable. See the enum above.
+
 ## The manifest id
 
 The engine never compares the folder name with the `"id"` inside the manifest, and

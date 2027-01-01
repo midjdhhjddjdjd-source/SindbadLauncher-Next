@@ -1,13 +1,18 @@
 {
   "schema_version": 1,
   "launch_id": "fixture-launch-1",
-  "target": { "version_dir_name": "26-4-1", "game_home": "/data/mc" },
+  "target": {
+    "version_dir_name": "26-4-1",
+    "game_home": "/data/mc"
+  },
   "java": {
     "home": "/data/jre21",
     "runtime_name": "jre21",
     "is_jdk8": false,
     "arch": "arm64",
-    "classpath": ["/data/mc/26-4-1/26-4-1.jar"],
+    "classpath": [
+      "/data/mc/26-4-1/26-4-1.jar"
+    ],
     "jna_library_path": null,
     "dlopen_libraries": [
       "/data/jre21/lib/jli/libjli.so",
@@ -21,7 +26,9 @@
       "/data/jre21/lib/libawt_headless.so",
       "/data/jre21/lib/libfontmanager.so"
     ],
-    "dlopen_all_under": ["/data/jre21"]
+    "dlopen_all_under": [
+      "/data/jre21"
+    ]
   },
   "files": {
     "merged_manifest_json": "{\"id\":\"26.4.1\"}",
@@ -32,7 +39,7 @@
     "resolv_conf": "/data/mc/resolv.conf"
   },
   "renderer": {
-    "id": "opengles3_ltw",
+    "id": "ltw",
     "plugin_path": null,
     "egl_library": "libEGL.so",
     "gl_library": "libltw.so",
@@ -56,10 +63,24 @@
     "token_substituted": true
   },
   "exec": {
-    "args": ["/data/jre21/bin/java", "-Djava.home=/data/jre21", "-cp", "/data/mc/26-4-1/26-4-1.jar", "net.minecraft.client.main.Main"],
-    "env": { "JAVA_HOME": "/data/jre21", "PATH": "/data/jre21/bin:/system/bin" },
-    "engine_libraries": ["/data/natives/libopenal.so"],
-    "runtime_bound_env": ["DALVIK_JAVAVM", "DALVIK_APPLICATION"],
+    "args": [
+      "/data/jre21/bin/java",
+      "-Djava.home=/data/jre21",
+      "-cp",
+      "/data/mc/26-4-1/26-4-1.jar",
+      "net.minecraft.client.main.Main"
+    ],
+    "env": {
+      "JAVA_HOME": "/data/jre21",
+      "PATH": "/data/jre21/bin:/system/bin"
+    },
+    "engine_libraries": [
+      "/data/natives/libopenal.so"
+    ],
+    "runtime_bound_env": [
+      "DALVIK_JAVAVM",
+      "DALVIK_APPLICATION"
+    ],
     "cwd": "/data/mc",
     "log_path": "/data/mc/logs/latest_jvm.log",
     "marker_dir": "/data/cache/launch-markers",

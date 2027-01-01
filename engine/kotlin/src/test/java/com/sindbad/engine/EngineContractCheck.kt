@@ -514,7 +514,10 @@ fun main() {
         RendererRegistry.OSMESA_LIBRARIES.toSet() ==
             setOf("libOSMesa_2121.so", "libOSMesa_8.so", "libOSMesa_2300d.so")
     )
-    check("LTW's EGL library is libltw.so", RendererRegistry.byId("3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31")?.eglLibrary == "libltw.so")
+    check("LTW's EGL library is libltw.so", RendererRegistry.byId("ltw")?.eglLibrary == "libltw.so")
+    check("ids are readable, not UUIDs", RendererRegistry.ALL.all { it.id.none { c -> c == '-' } })
+    check("a Vulkan driver does not accept the OpenGL forcing", "opengl" !in RendererRegistry.validGraphicsApis("freedreno"))
+    check("a GL translator does not accept the Vulkan forcing", "vulkan" !in RendererRegistry.validGraphicsApis("ltw"))
     check(
         "an unknown renderer id is refused",
         RendererCheck.check(
@@ -525,21 +528,21 @@ fun main() {
     val hasLtw = object : FileProbe { override fun exists(path: String) = path.endsWith("libltw.so") }
     check(
         "a renderer whose library is on the search path is ready",
-        RendererCheck.check(hasLtw, "3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31", "libglxshim.so", "libltw.so", listOf("/data/natives")) ==
+        RendererCheck.check(hasLtw, "ltw", "libglxshim.so", "libltw.so", listOf("/data/natives")) ==
             RendererCheck.Result.MissingLibraries(listOf("libglxshim.so"))
     )
     check(
         "a missing renderer library is named",
         RendererCheck.check(
             object : FileProbe { override fun exists(path: String) = false },
-            "3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31", "libglxshim.so", "libltw.so", listOf("/data/natives")
+            "ltw", "libglxshim.so", "libltw.so", listOf("/data/natives")
         ) == RendererCheck.Result.MissingLibraries(listOf("libglxshim.so", "libltw.so"))
     )
     check(
         "an absolute library path is checked as a path",
         RendererCheck.check(
             object : FileProbe { override fun exists(path: String) = path == "/data/natives/libltw.so" },
-            "3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31", "/data/natives/libltw.so", null, emptyList()
+            "ltw", "/data/natives/libltw.so", null, emptyList()
         ) == RendererCheck.Result.Ready
     )
 
