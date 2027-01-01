@@ -12,7 +12,9 @@
     <string name="home_no_instance_body">Install a Minecraft version, and the Play button becomes ready.</string>
     <string name="home_create_instance">Install a version</string>
     <string name="home_play">Play</string>
-    <string name="home_launch_next_milestone">Launching arrives in the next milestone of the rewrite.</string>
+<string name="home_launch_caption">Launches the first instance, same path as the Installs screen</string>
+    <string name="home_last_attempt_title">The last launch did not finish</string>
+    <string name="home_last_attempt_stage">Stopped at:</string>
 
     <string name="versions_title">Versions</string>
     <string name="versions_filter_all">All</string>

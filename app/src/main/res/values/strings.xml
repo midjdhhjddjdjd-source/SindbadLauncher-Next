@@ -18,7 +18,9 @@
     <string name="home_no_instance_body">ثبّت نسخة من ماين كرافت، وبعدها زر العب يصير جاهز.</string>
     <string name="home_create_instance">تثبيت نسخة</string>
     <string name="home_play">العب</string>
-    <string name="home_launch_next_milestone">التشغيل يوصل في المرحلة الجاية من إعادة الكتابة.</string>
+<string name="home_launch_caption">بيبدأ النسخة الأولى من شاشة التثبيتات</string>
+    <string name="home_last_attempt_title">آخر محاولة تشغيل ما كملتش</string>
+    <string name="home_last_attempt_stage">وقفت عند:</string>
 
     <string name="versions_title">النسخ</string>
     <string name="versions_filter_all">الكل</string>

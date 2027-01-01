@@ -138,6 +138,10 @@ fun SindbadApp() {
                     store = store,
                     onOpenInstances = { goTop(Destination.Instances) },
                     onOpenSettings = { push(Destination.Settings) },
+                    onLaunch = { instanceId ->
+                        planInstance = instanceId
+                        push(Destination.Launch)
+                    },
                 )
 
                 Destination.Versions -> VersionsScreen(

@@ -98,7 +98,10 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("cwd", gameDir.path)
             .put("logPath", File(gameDir, "logs/latest_jvm.log").path)
             .put("markerDir", File(context.cacheDir, "launch-markers").path)
-            .put("launchRecordPath", File(context.cacheDir, "launch/record.json").path)
+            // One record, one path: the app writes the attempt as it goes, and the
+            // plan carries the same file so the engine and the app cannot disagree
+            // about where the last attempt is written down.
+            .put("launchRecordPath", LaunchAttempt.path(context).path)
             .put("offlineAccountLogin", true)
             .put("enableTouchProxy", true)
             .put("fpeEmulatorModDetected", false)

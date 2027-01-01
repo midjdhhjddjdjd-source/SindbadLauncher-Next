@@ -17,6 +17,7 @@ class LaunchRunner(private val context: Context) {
 
     fun run(
         planJson: String,
+        instanceId: String,
         onStage: (LaunchRun.Stage) -> Unit,
         cancelled: () -> Boolean = { false },
     ): LaunchRun.Result {
@@ -32,7 +33,12 @@ class LaunchRunner(private val context: Context) {
             planMap = planMap,
             platform = AndroidPlatformExec(context),
             cancelled = cancelled,
-            onStage = onStage,
+            onStage = { stage ->
+                // The record and the logcat line happen here rather than in the
+                // screen: this is the one place every stage passes through.
+                LaunchAttempt.record(context, instanceId, stage, step = stage.name)
+                onStage(stage)
+            },
         )
     }
 

@@ -30,6 +30,7 @@ import androidx.core.content.FileProvider
 import com.sindbad.engine.LaunchOutcome
 import com.sindbad.engine.exec.LaunchRun
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.data.LaunchAttempt
 import com.sindbad.launcher.next.data.LaunchPlanner
 import com.sindbad.launcher.next.data.LaunchRunner
 import com.sindbad.launcher.next.ui.components.Panel
@@ -76,9 +77,17 @@ fun LaunchScreen(
             is LaunchPlanner.Outcome.Ready -> {
                 planPreview = planned.plan
                 runtimeWarnings = planned.runtimeWarnings
+                // Written before the handover: if the process dies inside the
+                // launch, this is the only thing left saying it was tried.
+                LaunchAttempt.record(
+                    appContext,
+                    instanceId,
+                    stage = null,
+                    step = "handing the plan to the engine",
+                )
                 val attempt = withContext(Dispatchers.IO) {
                     runCatching {
-                        runner.run(planned.planJson, onStage = { update ->
+                        runner.run(planned.planJson, instanceId, onStage = { update ->
                             // FINISHED is the engine's "I am returning", not a step
                             // the launch got through. Reporting it as the stage
                             // reached would say a launch completed next to the
@@ -92,8 +101,20 @@ fun LaunchScreen(
                 }
                 attempt.exceptionOrNull()?.let { error ->
                     hostRefusal = error.message ?: error.toString()
+                    LaunchAttempt.record(
+                        appContext,
+                        instanceId,
+                        stage,
+                        step = "the engine threw before returning",
+                        reason = hostRefusal,
+                    )
                 }
                 result = attempt.getOrNull()
+                if (result != null) {
+                    // The engine returned something the card can show, so the
+                    // record is not owed to the next start.
+                    LaunchAttempt.clear(appContext)
+                }
             }
         }
         running = false
