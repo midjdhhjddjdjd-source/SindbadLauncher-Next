@@ -19,9 +19,10 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
-    // Sources live under src/*/java, the same layout as the rest of the project.
-    sourceSets["main"].kotlin.srcDir("src/main/java")
-    sourceSets["test"].kotlin.srcDir("src/test/java")
+    // The engine's Kotlin lives under kotlin/, beside native/ and libs/, so the
+    // module reads as one thing rather than a conventional src tree.
+    sourceSets["main"].kotlin.setSrcDirs(listOf("kotlin/src/main/java"))
+    sourceSets["test"].kotlin.setSrcDirs(listOf("kotlin/src/test/java"))
 }
 
 val contractCheck by tasks.registering(JavaExec::class) {
