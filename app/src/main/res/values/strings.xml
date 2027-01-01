@@ -154,7 +154,18 @@
     <string name="settings_render_height">الارتفاع</string>
     <string name="settings_graphics_title">طريقة الرسوميات</string>
     <string name="settings_graphics_body">هذا الخيار ينكتب في options.txt قبل التشغيل، وبس إذا كانت النسخة تدعمه.</string>
-    <string name="settings_player_title">اسم اللاعب (بدون حساب)</string>
+    <string name="settings_player_title">    <string name="instance_folder_title">    <string name="settings_arguments_title">وسائط التشغيل</string>
+    <string name="settings_arguments_body">تنكتب مرة وحدة لكل تثبيت. وسائط الجافا تروح قبل الكلاس الرئيسي، ووسائط اللعبة بعده.</string>
+    <string name="settings_jvm_args">وسائط الجافا</string>
+    <string name="settings_game_args">وسائط اللعبة</string>
+    <string name="settings_isolation">عزل مجلد اللعبة</string>
+    <string name="settings_isolation_body">لما تشغّله، اللعبة تستخدم مجلد داخل مجلد النسخة بدل المجلد المشترك.</string>
+    <string name="settings_game_path">مسار مجلد اللعبة</string>
+مجلد اللعبة</string>
+    <string name="instance_folder_open">افتح المجلد</string>
+    <string name="instance_folder_no_app">ما في تطبيق على هذا الجهاز يفتح المجلدات. المسار مكتوب فوق.</string>
+    <string name="instance_folder_hint">من هنا تحط المودات والعوالم والموارد: الملفات تروح داخل مجلد اللعبة.</string>
+اسم اللاعب (بدون حساب)</string>
     <string name="settings_player_label">الاسم</string>
     <string name="graphics_api_auto">تلقائي</string>
     <string name="graphics_api_default">اللعبة تقرر</string>

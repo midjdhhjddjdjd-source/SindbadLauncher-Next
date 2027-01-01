@@ -365,3 +365,15 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeRender
 ) -> jstring {
     write(&mut env, crate::renderers())
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceMarkPlayed(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    id: JString<'_>,
+    now: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, root, id, now);
+    write(&mut env, crate::instance_mark_played(&root, &id, &now))
+}

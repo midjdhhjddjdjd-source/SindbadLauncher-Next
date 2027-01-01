@@ -2,6 +2,7 @@ package com.sindbad.launcher.next.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.InstanceRow
 import androidx.compose.ui.platform.LocalContext
 import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.Preferences
 import com.sindbad.launcher.next.data.LaunchAttempt
 import com.sindbad.launcher.next.ui.components.BigPrimaryButton
 import com.sindbad.launcher.next.ui.components.Blame
@@ -40,17 +43,22 @@ import kotlinx.coroutines.withContext
 
 /**
  * One screen, one decision: play, or make the thing that can be played.
- * The current instance is the first one, until instances get an order.
+ *
+ * Which install Play means is a choice, not the first row of a list. It is kept
+ * between runs, and the chips above the card change it. Before this, a person
+ * with two installs could not start the second one from here at all.
  */
 @Composable
 fun HomeScreen(
     store: InstanceStore,
+    preferences: Preferences,
     onOpenInstances: () -> Unit,
     onOpenSettings: () -> Unit,
     onLaunch: (String) -> Unit,
 ) {
     val appContext = LocalContext.current
     var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
+    var selected by remember { mutableStateOf(preferences.currentInstance) }
     // A launch runs the JVM in this process, so an attempt that ended the app
     // leaves nothing but its record. That is what this shows on the next start.
     val interrupted = remember { LaunchAttempt.read(appContext) }
@@ -85,7 +93,24 @@ fun HomeScreen(
                 )
 
                 else -> {
-                    val instance = current.first()
+                    // A remembered id that no longer exists (deleted, or renamed
+                    // to a new slug) falls back to the first install rather than
+                    // leaving Play pointing at nothing.
+                    val instance = current.firstOrNull { it.id == selected } ?: current.first()
+                    if (current.size > 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            current.forEach { candidate ->
+                                FilterChip(
+                                    selected = candidate.id == instance.id,
+                                    onClick = {
+                                        selected = candidate.id
+                                        preferences.currentInstance = candidate.id
+                                    },
+                                    label = { Text(candidate.name) },
+                                )
+                            }
+                        }
+                    }
                     Panel {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -127,20 +152,7 @@ fun HomeScreen(
                             ),
                         )
                     }
-                    if (current.size > 1) {
-                        Spacer(Modifier.height(SindbadDimens.SectionGap))
-                        Text(
-                            text = stringResource(R.string.nav_instances),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        for (other in current.drop(1)) {
-                            InfoRow(
-                                label = other.name,
-                                value = ltrNumber(other.versionId),
-                            )
-                        }
-                    }
+
                 }
             }
             Spacer(Modifier.height(SindbadDimens.SectionGap))

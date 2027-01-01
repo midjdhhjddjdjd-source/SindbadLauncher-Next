@@ -97,6 +97,9 @@ fun LaunchScreen(
             is LaunchPlanner.Outcome.Ready -> {
                 planPreview = planned.plan
                 runtimeWarnings = planned.runtimeWarnings
+                // A launch is what orders the install list, so it is recorded at
+                // the handover rather than when this screen opened.
+                withContext(Dispatchers.IO) { planner.recordPlayed(instanceId) }
                 // Written before the handover: if the launch process dies inside
                 // the launch, this is the only thing left saying it was tried.
                 LaunchAttempt.record(

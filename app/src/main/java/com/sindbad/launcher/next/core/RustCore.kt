@@ -63,6 +63,8 @@ object RustCore {
 
     external fun nativeInstanceDelete(root: String, id: String): String
 
+    external fun nativeInstanceMarkPlayed(root: String, id: String, now: String): String
+
     external fun nativeInstanceApplyGraphics(
         root: String,
         id: String,

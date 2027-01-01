@@ -44,6 +44,7 @@ import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.LaunchPlanner
 import com.sindbad.launcher.next.data.RuntimeController
 import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.Preferences
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstanceSettingsScreen
@@ -72,6 +73,7 @@ private enum class Destination { Play, Versions, Instances, InstanceSettings, Pl
 fun SindbadApp() {
     val context = LocalContext.current
     val store = remember { InstanceStore(context) }
+    val preferences = remember { Preferences(context) }
     val repository = remember { VersionRepository() }
     val installEngine = remember { InstallEngine(store) }
     val planner = remember { LaunchPlanner(context, store) }
@@ -138,6 +140,7 @@ fun SindbadApp() {
             when (current) {
                 Destination.Play -> HomeScreen(
                     store = store,
+                    preferences = preferences,
                     onOpenInstances = { goTop(Destination.Instances) },
                     onOpenSettings = { push(Destination.Settings) },
                     onLaunch = { instanceId ->

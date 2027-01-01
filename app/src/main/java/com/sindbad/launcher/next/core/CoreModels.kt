@@ -90,6 +90,8 @@ data class InstanceRow(
     val versionId: String,
     val ramMb: Int,
     val sizeBytes: Long,
+    /** Null until the instance has been launched once. The list orders on it. */
+    val lastPlayedAt: String? = null,
 )
 
 object CoreJson {
@@ -168,6 +170,11 @@ object CoreJson {
                 versionId = row.optString("versionId", ""),
                 ramMb = row.optInt("ramMb", 0),
                 sizeBytes = row.optLong("sizeBytes", 0L),
+                lastPlayedAt = if (row.isNull("lastPlayedAt")) {
+                    null
+                } else {
+                    row.optString("lastPlayedAt").takeIf { it.isNotBlank() }
+                },
             )
         }
         return instances

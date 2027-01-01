@@ -77,6 +77,14 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
      * `null` for either value means "no instance value", and the plan falls back to
      * the global default itself.
      */
+    /**
+     * Records that this instance is being launched. Called at the handover, not
+     * when the screen opens: opening a plan is not playing.
+     */
+    fun recordPlayed(instanceId: String) {
+        runCatching { store.markPlayed(instanceId) }
+    }
+
     private fun instanceRenderSize(targetJson: String): Triple<Int?, Int?, Int?> {
         val settings = runCatching { JSONObject(targetJson).optJSONObject("settings") }.getOrNull()
             ?: return Triple(null, null, null)
