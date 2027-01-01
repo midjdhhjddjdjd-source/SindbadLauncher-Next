@@ -25,6 +25,13 @@ kotlin {
     sourceSets["test"].kotlin.setSrcDirs(listOf("kotlin/src/test/java"))
 }
 
+dependencies {
+    // The runtime packs are .tar.xz, and the JDK ships neither an xz decoder nor a
+    // tar reader. The old launcher used the same two libraries for the same packs.
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
+}
+
 val contractCheck by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Runs the launch engine's contract checks on a plain JVM."
