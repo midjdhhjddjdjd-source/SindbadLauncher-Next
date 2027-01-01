@@ -18,7 +18,7 @@
     <string name="home_no_instance_body">ثبّت نسخة من ماين كرافت، وبعدها زر العب يصير جاهز.</string>
     <string name="home_create_instance">تثبيت نسخة</string>
     <string name="home_play">العب</string>
-    <string name="home_launch_caption">يبدأ أول تثبيت من شاشة التثبيتات</string>
+    <string name="home_launch_caption">ما في ملفات للعبة بعد: ثبّت النسخة من شاشة النسخ.</string>
     <string name="home_last_attempt_title">آخر محاولة تشغيل ما كملت</string>
     <string name="home_last_attempt_stage">وقفت عند:</string>
 
@@ -119,6 +119,12 @@
     <string name="launch_died_title">عملية التشغيل خلصت من غير نتيجة</string>
     <string name="launch_died_body">التشغيل ما رجع بنتيجة، وهذا مو عطل في التطبيق نفسه. آخر مرحلة وصلها:</string>
     <string name="failure_blame_app">هذا نقص أو خطأ في التطبيق، مو في جهازك.</string>
+    <string name="failure_next_app">ما في شي تقدر تسويه من جهتك: الإصلاح عندنا، وإرسال هذا التقرير هو اللي يساعد.</string>
+    <string name="failure_next_setup">تقدر تصلّح هذا: راجع الإعداد المذكور فوق وجرّب مرة ثانية.</string>
+    <string name="failure_next_connection">تأكد من الاتصال، وبعدها جرّب مرة ثانية.</string>
+    <string name="failure_next_download">جرّب مرة ثانية: التنزيل يكمّل من وين وقف، وما ينزل اللي تنزّل قبل.</string>
+    <string name="failure_share_subject">مشكلة في سندباد</string>
+    <string name="failure_share_caption">اللي بينرسل: النص اللي فوق، وإصدار التطبيق، وإصدار أندرويد، ونوع جهازك.</string>
     <string name="failure_blame_setup">هذا متعلق بإعدادات جهازك أو النسخة، وفيه شي تقدر تعمله.</string>
     <string name="failure_blame_connection">هذا متعلق بالاتصال بالإنترنت، مو بالتطبيق.</string>
     <string name="failure_blame_download">التنزيل ما وصل سليم، وهذا متعلق بالشبكة أو الملف.</string>
@@ -182,6 +188,7 @@
     <string name="log_lines_shown">%1$s سطر، وآخر السجل معروض هنا.</string>
     <string name="log_empty">ما في سجل بعد. أول تشغيل يكتب واحد.</string>
     <string name="log_refresh">تحديث</string>
+    <string name="log_share_caption">اللي بينرسل: ملف السجل كامل، وفيه مخرجات اللعبة والمسارات اللي شغلت بها.</string>
     <string name="instance_pick_ram">مقدار الرام</string>
     <string name="instance_ram_auto">تلقائي</string>
     <string name="install_error_title">التثبيت ما كمل</string>
@@ -198,6 +205,11 @@
     <string name="outcome_cancelled">التشغيل اتلغى</string>
     <string name="outcome_rejected">الخطة مرفوضة</string>
     <string name="stage_parsing">بنقرا الخطة</string>
+    <string name="step_handing_plan">تسليم الخطة لعملية التشغيل</string>
+    <string name="step_process_started">عملية التشغيل بدأت</string>
+    <string name="step_calling_launcher">استدعاء مشغّل الجافا</string>
+    <string name="step_engine_threw">المحرك رمى خطأ قبل ما يرجع</string>
+    <string name="step_log_written">السجل: %1$s</string>
     <string name="stage_binding">بنربط مقابض التشغيل</string>
     <string name="stage_environment">بنظبط البيئة</string>
     <string name="stage_libraries">بنحمّل المكتبات</string>

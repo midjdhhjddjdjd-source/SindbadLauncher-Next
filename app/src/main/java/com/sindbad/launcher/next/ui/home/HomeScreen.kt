@@ -37,6 +37,8 @@ import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.stageName
+import com.sindbad.launcher.next.ui.components.stepName
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -129,11 +131,16 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(SindbadDimens.Gap))
+                    // The caption describes what is missing, and only when
+                    // something is: under a fully installed card it described the
+                    // empty state, which reads as a lie to anyone who has just
+                    // installed the game.
+                    val ready = runCatching { store.hasClientJar(instance.id) }.getOrDefault(false)
                     BigPrimaryButton(
                         text = stringResource(R.string.home_play),
                         enabled = true,
                         onClick = { onLaunch(instance.id) },
-                        caption = stringResource(R.string.home_launch_caption),
+                        caption = if (ready) null else stringResource(R.string.home_launch_caption),
                     )
                     interrupted?.let { attempt ->
                         Spacer(Modifier.height(SindbadDimens.Gap))
@@ -142,7 +149,7 @@ fun HomeScreen(
                             title = stringResource(R.string.home_last_attempt_title),
                             blame = Blame.App,
                             message = stringResource(R.string.home_last_attempt_stage) + " " +
-                                ltrNumber(attempt.stage) + " · " + ltrNumber(attempt.step),
+                                stageName(attempt.stage) + " · " + stepName(attempt.step),
                             report = diagnosticReport(
                                 context = appContext,
                                 area = "launch of " + attempt.instance,

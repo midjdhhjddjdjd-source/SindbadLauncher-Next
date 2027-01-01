@@ -12,7 +12,7 @@
     <string name="home_no_instance_body">Install a Minecraft version, then Play becomes ready.</string>
     <string name="home_create_instance">Install a version</string>
     <string name="home_play">Play</string>
-<string name="home_launch_caption">Starts your first install, the same way the Installs screen does</string>
+<string name="home_launch_caption">No game files yet: install the version from the Versions screen.</string>
     <string name="home_last_attempt_title">The last launch did not finish</string>
     <string name="home_last_attempt_stage">Stopped at:</string>
 
@@ -113,6 +113,12 @@
     <string name="launch_died_title">The launch ended without a result</string>
     <string name="launch_died_body">The launch process ended without reporting an outcome. That is not something you did. The last stage it reached:</string>
     <string name="failure_blame_app">This is a gap or a bug in the app, not in your device.</string>
+    <string name="failure_next_app">There is nothing to change on your side: the fix is ours, and sending this is what helps.</string>
+    <string name="failure_next_setup">You can fix this: check the setting named above, then try again.</string>
+    <string name="failure_next_connection">Check the connection, then try again.</string>
+    <string name="failure_next_download">Try again: the download resumes where it stopped and does not fetch what already arrived.</string>
+    <string name="failure_share_subject">A problem in Sindbad</string>
+    <string name="failure_share_caption">What gets sent: the text above, the app version, the Android version, and your device model.</string>
     <string name="failure_blame_setup">This is about your setup on this device, and there is something you can change.</string>
     <string name="failure_blame_connection">This is about the connection, not the app.</string>
     <string name="failure_blame_download">The download did not arrive intact; that is the network or the file.</string>
@@ -175,6 +181,7 @@
     <string name="log_lines_shown">%1$s lines; the end of the log is shown here.</string>
     <string name="log_empty">No log yet. The first launch writes one.</string>
     <string name="log_refresh">Refresh</string>
+    <string name="log_share_caption">What gets sent: the whole log file, including the game\'s own output and the paths it ran with.</string>
     <string name="instance_pick_ram">How much RAM</string>
     <string name="instance_ram_auto">Auto</string>
     <string name="instances_create_error_title">Could not create the instance</string>
@@ -192,6 +199,11 @@
     <string name="outcome_cancelled">The launch was cancelled</string>
     <string name="outcome_rejected">The plan was rejected</string>
     <string name="stage_parsing">Reading the plan</string>
+    <string name="step_handing_plan">handing the plan to the launch process</string>
+    <string name="step_process_started">the launch process started</string>
+    <string name="step_calling_launcher">calling the JVM launcher</string>
+    <string name="step_engine_threw">the engine threw before returning</string>
+    <string name="step_log_written">log: %1$s</string>
     <string name="stage_binding">Binding runtime handles</string>
     <string name="stage_environment">Setting the environment</string>
     <string name="stage_libraries">Loading libraries</string>

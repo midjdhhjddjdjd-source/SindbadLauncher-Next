@@ -2,6 +2,7 @@ package com.sindbad.launcher.next.ui.instances
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -326,6 +327,7 @@ fun InstancesScreen(
  * used to be able to create an instance that nothing could launch. The new
  * instance starts empty, says so on its card, and the card offers the install.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CreateInstanceDialog(
     versions: List<String>,
@@ -398,9 +400,11 @@ private fun CreateInstanceDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.instances_new)) },
         text = {
+            // The content scrolls inside a bounded box; the dialog's own buttons
+            // live outside it, so they stay reachable while the keyboard is up.
             Column(
                 modifier = Modifier
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 300.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
             ) {
@@ -424,7 +428,12 @@ private fun CreateInstanceDialog(
                     label = { Text(stringResource(R.string.instance_version_filter)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Chips flow and wrap: one per row stacked them into a column
+                // that grew past the dialog and clipped its own last row.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     versions
                         .filter { filter.isBlank() || it.contains(filter.trim(), ignoreCase = true) }
                         .forEach { candidate ->
@@ -452,7 +461,10 @@ private fun CreateInstanceDialog(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     FilterChip(
                         selected = ram == null,
                         onClick = { ram = null },

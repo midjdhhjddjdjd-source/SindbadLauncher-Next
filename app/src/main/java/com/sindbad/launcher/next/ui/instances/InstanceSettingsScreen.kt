@@ -2,6 +2,7 @@ package com.sindbad.launcher.next.ui.instances
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,7 @@ import org.json.JSONObject
  * renderer list and the graphics values each renderer accepts come from the
  * core, and the options.txt rule lives there too.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun InstanceSettingsScreen(
     store: InstanceStore,
@@ -141,7 +143,10 @@ fun InstanceSettingsScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 FilterChip(
                     selected = ram == null,
                     onClick = { ram = null },
@@ -166,7 +171,10 @@ fun InstanceSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 FilterChip(
                     selected = resolutionRatio == 0 && !customSize,
                     onClick = { resolutionRatio = 0; customSize = false },
@@ -209,7 +217,10 @@ fun InstanceSettingsScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 renderers.forEach { option ->
                     FilterChip(
                         selected = renderer == option.id,
@@ -236,7 +247,10 @@ fun InstanceSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 allowedApis.forEach { api ->
                     FilterChip(
                         selected = graphicsApi == api,
@@ -246,6 +260,18 @@ fun InstanceSettingsScreen(
                 }
             }
 
+            Text(
+                text = stringResource(R.string.settings_player_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = playerName,
+                onValueChange = { playerName = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_player_label)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Text(
                 text = stringResource(R.string.settings_arguments_title),
                 style = MaterialTheme.typography.labelLarge,
@@ -316,18 +342,6 @@ fun InstanceSettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Text(
-                text = stringResource(R.string.settings_player_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = playerName,
-                onValueChange = { playerName = it },
-                singleLine = true,
-                label = { Text(stringResource(R.string.settings_player_label)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             savedOutcome?.let { outcome ->
                 Text(

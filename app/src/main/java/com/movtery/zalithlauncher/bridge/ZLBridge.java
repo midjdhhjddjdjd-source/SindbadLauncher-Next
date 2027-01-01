@@ -68,6 +68,19 @@ public final class ZLBridge {
     }
 
     //Game
+    /**
+     * Fails with a message naming the class when one of [names] is not in this build.
+     *
+     * The native side resolves these with FindClass and then dereferences the result, so
+     * a missing class is not an exception it can recover from: it is an abort. Checking
+     * here turns that into a card that says which class is missing.
+     */
+    private static void requireClasses(String... names) throws ClassNotFoundException {
+        for (String name : names) {
+            Class.forName(name, false, ZLBridge.class.getClassLoader());
+        }
+    }
+
     @Keep public static native void initializeGameExitHook();
     @Keep public static native void setupExitMethod(Context context);
 
@@ -116,6 +129,11 @@ public final class ZLBridge {
         // tree loaded these through its own NativeLibraryLoader, which had to cope with
         // downloaded libraries; here they are in the APK's lib/<abi> like the rest.
         try {
+            // The window library's JNI_OnLoad looks these classes up by name and
+            // aborts the process if one is missing - a SIGABRT inside JNI_OnLoad cannot
+            // be caught in Java, so the only place to catch it is before the load.
+            requireClasses(
+                    "org.lwjgl.glfw.CallbackBridge");
             System.loadLibrary("sindbad_window");
             System.loadLibrary("sindbad_exithook");
             System.loadLibrary("sindbad_awt");

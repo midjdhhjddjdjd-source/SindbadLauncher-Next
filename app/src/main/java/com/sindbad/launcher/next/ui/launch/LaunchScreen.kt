@@ -44,6 +44,7 @@ import com.sindbad.launcher.next.data.LaunchResult
 import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.FailureCard
 import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.stageName
 import com.sindbad.launcher.next.ui.components.ShareLogButton
 import com.sindbad.launcher.next.ui.components.ShareErrorButton
 import com.sindbad.launcher.next.ui.components.diagnosticReport
@@ -75,7 +76,7 @@ fun LaunchScreen(
     onOpenRuntimes: () -> Unit,
 ) {
     val appContext = LocalContext.current
-    var stageName by remember { mutableStateOf<String?>(null) }
+    var stageToken by remember { mutableStateOf<String?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
     var planPreview by remember { mutableStateOf<PlanPreview?>(null) }
     var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -152,7 +153,7 @@ fun LaunchScreen(
                 val markers = File(appContext.cacheDir, "launch-markers")
                 val watcher = launch {
                     while (isActive) {
-                        stageName = LaunchAttempt.read(appContext)?.stage ?: stageName
+                        stageToken = LaunchAttempt.read(appContext)?.stage ?: stageToken
                         // The frame marker is the only honest sign the game is on
                         // screen; the stage name only says the runtime got that far.
                         val drew = File(markers, PreFrameRule.MARKER_FRAMES).exists()
@@ -184,7 +185,7 @@ fun LaunchScreen(
             verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
         ) {
             if (running) {
-                RunningPanel(stageName)
+                RunningPanel(stageToken)
             }
 
             planRefusal?.let { reason ->
@@ -258,7 +259,7 @@ fun LaunchScreen(
                         headline = stringResource(R.string.silent_launch_title),
                         message = "no frame after ${FRAME_DEADLINE_MS / 1000}s",
                         logPath = LaunchProtocol.logPath(appContext, instanceId).path,
-                        stage = stageName,
+                        stage = stageToken,
                         warnings = runtimeWarnings,
                     ),
                     retryText = stringResource(R.string.silent_launch_stop),
@@ -270,7 +271,7 @@ fun LaunchScreen(
                             appContext,
                             instanceId,
                             stage = null,
-                            step = "stopped by the person at ${stageName ?: "an unknown stage"}",
+                            step = "stopped by the person at ${stageToken ?: "an unknown stage"}",
                         )
                         runCatching {
                             appContext.stopService(
@@ -389,7 +390,7 @@ private fun RunningPanel(stage: String?) {
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stageLabel(stage),
+            text = stageName(stage),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -397,21 +398,6 @@ private fun RunningPanel(stage: String?) {
 }
 
 /** The record stores the engine's stage names; the panel shows them in the app's language. */
-@Composable
-private fun stageLabel(stage: String?): String = when (stage) {
-    "PARSING" -> stringResource(R.string.stage_parsing)
-    "BINDING_HANDLES" -> stringResource(R.string.stage_binding)
-    "ENVIRONMENT" -> stringResource(R.string.stage_environment)
-    "LIBRARIES" -> stringResource(R.string.stage_libraries)
-    "WORKING_DIRECTORY" -> stringResource(R.string.stage_working_directory)
-    "STARTING" -> stringResource(R.string.stage_starting)
-    "FINISHED" -> stringResource(R.string.stage_finished)
-    "PREPARING" -> stringResource(R.string.launch_running)
-    // An unknown stage is the child's own token, so it is isolated rather than
-    // dropped: a token a person can read beats a screen that says nothing.
-    else -> stage?.let { ltrNumber(it) } ?: stringResource(R.string.launch_running)
-}
-
 @Composable
 private fun outcomeTitle(outcome: String): String = stringResource(
     when (outcome) {
