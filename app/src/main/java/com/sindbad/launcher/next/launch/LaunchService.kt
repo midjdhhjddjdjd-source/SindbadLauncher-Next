@@ -1,5 +1,8 @@
 package com.sindbad.launcher.next.launch
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
@@ -29,11 +32,21 @@ import com.sindbad.launcher.next.data.LaunchRunner
  */
 class LaunchService : Service() {
 
+    @Volatile
+    private var heartbeatRunning = true
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val planJson = intent?.getStringExtra(LaunchProtocol.EXTRA_PLAN).orEmpty()
         val instance = intent?.getStringExtra(LaunchProtocol.EXTRA_INSTANCE).orEmpty()
+
+        // Foreground before anything else: a background process is frozen by the system
+        // while it is starting a game, and a frozen process cannot start a JVM. The
+        // notification is the price, and it is also the truth: something is starting.
+        LaunchNotifications.ensureChannel(this)
+        runCatching { startForeground(LaunchNotifications.NOTIFICATION_ID, LaunchNotifications.starting(this, instance)) }
+            .onFailure { Log.w(TAG, "startForeground failed: ${it.message}") }
 
         // Evidence before setup: the child's own line, written before anything
         // that can fail, so a run that dies in start-up still shows where.
@@ -85,6 +98,7 @@ class LaunchService : Service() {
                         step = "log ${log.path} exists=${log.isFile} size=$size",
                     )
                     LaunchLog.note(log.path, "stdio capture on, this process")
+                    startHeartbeat(log, instance)
                 } else {
                     finish(
                         instance,
@@ -105,7 +119,14 @@ class LaunchService : Service() {
 
             try {
                 val runner = LaunchRunner(this)
-                val result = runner.run(planJson, instance, onStage = {})
+                val result = runner.run(planJson, instance, onStage = { stage ->
+                    if (stage == LaunchRun.Stage.STARTING) {
+                        runCatching {
+                            getSystemService(NotificationManager::class.java)
+                                ?.notify(LaunchNotifications.NOTIFICATION_ID, LaunchNotifications.running(this, instance))
+                        }
+                    }
+                })
                 finish(instance, describe(result), startId)
             } catch (error: Throwable) {
                 Log.e(TAG, "the launch ended without a result: ${error.message}", error)
@@ -128,6 +149,11 @@ class LaunchService : Service() {
 
     /** Writes the result once, then ends this service so nothing restarts it. */
     private fun finish(instance: String, result: LaunchResult, startId: Int) {
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(LaunchNotifications.NOTIFICATION_ID, LaunchNotifications.ended(this, instance))
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
         if (result.kind == LaunchResult.Kind.FINISHED) {
             LaunchAttempt.clear(this)
         }
@@ -188,6 +214,31 @@ class LaunchService : Service() {
     }
 
     /**
+     * Says, in the file and in the notification, that the launch is still working.
+     *
+     * Without this the only thing that can end a silent launch is a deadline, and a
+     * deadline cannot tell slow from stopped. The client watches the file's timestamp, so
+     * a heartbeat every few seconds is what keeps a working launch alive past its backstop.
+     */
+    private fun startHeartbeat(log: File, instance: String) {
+        val startedAt = System.currentTimeMillis()
+        Thread({
+            while (heartbeatRunning) {
+                Thread.sleep(HEARTBEAT_MS)
+                if (!heartbeatRunning) return@Thread
+                val elapsed = (System.currentTimeMillis() - startedAt) / 1000
+                val stage = LaunchAttempt.read(this)?.stage ?: "PREPARING"
+                LaunchLog.note(log.path, "heartbeat ${elapsed}s stage=$stage")
+                runCatching {
+                    getSystemService(NotificationManager::class.java)
+                        ?.notify(LaunchNotifications.NOTIFICATION_ID, LaunchNotifications.running(this, instance))
+                }
+            }
+        }, "sindbad-heartbeat").apply { isDaemon = true }.start()
+    }
+
+
+    /**
      * The line worth quoting: the runtime's own complaint, not its first debug line.
      *
      * JLI prints `[DEBUG] Done processing args` before it fails, so taking the first line
@@ -228,5 +279,8 @@ class LaunchService : Service() {
 
     companion object {
         private const val TAG = "SindbadLaunch"
+        private const val CHANNEL = "sindbad-launch"
+        private const val NOTIFICATION_ID = 42
+        private const val HEARTBEAT_MS = 5_000L
     }
 }

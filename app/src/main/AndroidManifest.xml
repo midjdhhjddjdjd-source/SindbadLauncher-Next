@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -29,8 +33,14 @@
              disappearing. -->
         <service
             android:name=".launch.LaunchService"
+            android:enabled="true"
             android:exported="false"
-            android:process=":game" />
+            android:foregroundServiceType="specialUse"
+            android:process=":game">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
+                android:value="Running the game engine and its Java Virtual Machine" />
+        </service>
 
         <!-- The launch log is shared as a file, so it needs a content URI. The
              provider exposes only the app's own files and cache directories. -->

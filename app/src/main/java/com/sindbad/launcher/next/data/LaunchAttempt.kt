@@ -73,12 +73,17 @@ data class LaunchAttempt(
             val file = path(context)
             if (!file.isFile) return null
             val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
+            // A JSON null is not the string "null": the record writes null for a
+            // reason it does not have, and optString would have turned that into
+            // four characters that then travelled into the shared text.
+            fun text(key: String): String =
+                if (json.isNull(key)) "" else json.optString(key, "")
             return LaunchAttempt(
-                instance = json.optString("instance", ""),
-                stage = json.optString("stage", ""),
-                step = json.optString("step", ""),
+                instance = text("instance"),
+                stage = text("stage"),
+                step = text("step"),
                 at = json.optLong("at", 0L),
-                reason = json.optString("reason", "").ifBlank { null },
+                reason = text("reason").ifBlank { null },
             )
         }
     }

@@ -103,8 +103,13 @@
     <string name="launch_title">Launch</string>
     <string name="launch_running">Starting…</string>
     <string name="launch_share_log">Share log</string>
-    <string name="launch_log_missing">No log was written: the run stopped before the JVM started, so there is nothing to send.</string>
+    <string name="launch_log_missing">No log was written for this attempt, so there is nothing to send.</string>
     <string name="launch_share_error">Share this error</string>
+    <string name="launch_channel_name">Launching</string>
+    <string name="launch_channel_description">The state of a game launch</string>
+    <string name="launch_notify_starting">Preparing the launch…</string>
+    <string name="launch_notify_running">The game is running</string>
+    <string name="launch_notify_ended">The launch ended</string>
     <string name="launch_died_title">The launch ended without a result</string>
     <string name="launch_died_body">The launch process went without returning an outcome. That is not a fault in your setup. The last stage it reached:</string>
     <string name="failure_blame_app">This is a gap or a bug in the app, not in your device.</string>

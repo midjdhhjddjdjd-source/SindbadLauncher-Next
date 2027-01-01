@@ -40,7 +40,12 @@ class AndroidPlatformExec(
     }
 
     override fun setLdLibraryPath(path: String) {
-        NativeBridge.setLdLibraryPath(path)
+        // The app's own native directory goes first: the runtime asks for `openal` by bare
+        // name, and so will the rest of the engine's libraries. Without it the loader finds
+        // only what the plan names by absolute path.
+        val appLibraries = context.applicationInfo.nativeLibraryDir
+        val combined = if (path.isBlank()) appLibraries else appLibraries + ":" + path
+        NativeBridge.setLdLibraryPath(combined)
     }
 
     /**
