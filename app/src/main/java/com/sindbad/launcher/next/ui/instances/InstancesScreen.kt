@@ -48,6 +48,7 @@ fun InstancesScreen(
     repository: VersionRepository,
     onOpenSettings: () -> Unit,
     onOpenPlan: (String) -> Unit,
+    onLaunch: (String) -> Unit,
 ) {
     var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
     var sizes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -150,14 +151,28 @@ fun InstancesScreen(
                                     value = ltrNumber(plannedLabel),
                                 )
                             }
-                            androidx.compose.material3.TextButton(
-                                onClick = { onOpenPlan(instance.id) },
-                                modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                            androidx.compose.foundation.layout.Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.plan_button),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
+                                androidx.compose.material3.TextButton(
+                                    onClick = { onOpenPlan(instance.id) },
+                                    modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.plan_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                                Button(
+                                    onClick = { onLaunch(instance.id) },
+                                    modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.launch_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
                             }
                         }
                     }

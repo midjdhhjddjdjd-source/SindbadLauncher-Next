@@ -186,6 +186,10 @@ object CoreJson {
     /** The target JSON out of a `launch_target` reply, ready to hand back to Rust. */
     fun parseTarget(json: String): String = JSONObject(json).requireOk().getJSONObject("target").toString()
 
+    /** The plan object out of a plan reply, which is what the executor parses. */
+    fun planJson(json: String): String =
+        JSONObject(json).requireOk().getJSONObject("plan").toString()
+
     fun parseRuntimes(json: String): List<RuntimeRow> {
         val array = JSONObject(json).requireOk().optJSONArray("runtimes") ?: return emptyList()
         return (0 until array.length()).map { index ->

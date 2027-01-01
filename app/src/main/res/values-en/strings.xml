@@ -96,6 +96,25 @@
     <string name="plan_log">Log file</string>
     <string name="plan_markers">Marker directory</string>
     <string name="plan_schema">Schema version</string>
+    <string name="launch_button">Launch</string>
+    <string name="launch_title">Launch</string>
+    <string name="launch_running">Starting…</string>
+    <string name="launch_share_log">Share log</string>
+    <string name="launch_log">Log</string>
+    <string name="launch_refused_title">The app could not start this launch</string>
+    <string name="launch_refused_body">The plan was fine; the app could not start it. The reason:</string>
+    <string name="outcome_ok">The game drew a frame and exited cleanly</string>
+    <string name="outcome_crashed">The game crashed after it started</string>
+    <string name="outcome_died">The launch stopped before drawing a frame</string>
+    <string name="outcome_cancelled">The launch was cancelled</string>
+    <string name="outcome_rejected">The plan was rejected</string>
+    <string name="stage_parsing">Reading the plan</string>
+    <string name="stage_binding">Binding runtime handles</string>
+    <string name="stage_environment">Setting the environment</string>
+    <string name="stage_libraries">Loading libraries</string>
+    <string name="stage_working_directory">Changing the working directory</string>
+    <string name="stage_starting">Starting the JVM</string>
+    <string name="stage_finished">Done</string>
     <string name="plan_refused">The plan was refused</string>
 
     <string name="loading">Loading…</string>

@@ -102,6 +102,25 @@
     <string name="plan_log">ملف السجل</string>
     <string name="plan_markers">مجلد العلامات</string>
     <string name="plan_schema">إصدار المخطط</string>
+    <string name="launch_button">شغّل</string>
+    <string name="launch_title">التشغيل</string>
+    <string name="launch_running">بنشغّل…</string>
+    <string name="launch_share_log">شارك السجل</string>
+    <string name="launch_log">السجل</string>
+    <string name="launch_refused_title">التطبيق ما قدرش يبدأ التشغيل</string>
+    <string name="launch_refused_body">الخطة سليمة، بس التطبيق ما قدرش يبدأها. السبب:</string>
+    <string name="outcome_ok">اللعبة رسمت إطار وخرجت بشكل سليم</string>
+    <string name="outcome_crashed">اللعبة كراشت بعد ما بدأت</string>
+    <string name="outcome_died">التشغيل وقف قبل ما ترسم أي إطار</string>
+    <string name="outcome_cancelled">التشغيل اتلغى</string>
+    <string name="outcome_rejected">الخطة مرفوضة</string>
+    <string name="stage_parsing">بنقرا الخطة</string>
+    <string name="stage_binding">بنربط مقابض التشغيل</string>
+    <string name="stage_environment">بنظبط البيئة</string>
+    <string name="stage_libraries">بنحمّل المكتبات</string>
+    <string name="stage_working_directory">بنغيّر مجلد التشغيل</string>
+    <string name="stage_starting">بنبدأ الجافا</string>
+    <string name="stage_finished">خلص</string>
     <string name="plan_refused">الخطة مرفوضة</string>
 
     <string name="loading">بنحمّل…</string>

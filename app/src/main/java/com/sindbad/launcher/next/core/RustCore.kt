@@ -63,6 +63,7 @@ object RustCore {
 
     external fun nativeRuntimeList(runtimesRoot: String): String
 
+    /** The plan reply, unchanged, so the executor can parse it once itself. */
     external fun nativeLaunchPlanForDevice(
         targetJson: String,
         inputsJson: String,

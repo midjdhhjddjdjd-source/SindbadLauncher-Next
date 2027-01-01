@@ -42,11 +42,13 @@ import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.LaunchPlanner
+import com.sindbad.launcher.next.data.LaunchRunner
 import com.sindbad.launcher.next.data.RuntimeController
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
+import com.sindbad.launcher.next.ui.launch.LaunchScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
 import com.sindbad.launcher.next.ui.runtimes.RuntimesScreen
 import com.sindbad.launcher.next.ui.settings.SettingsScreen
@@ -63,7 +65,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, Plan, Runtimes, Settings }
+private enum class Destination { Play, Versions, Instances, Plan, Runtimes, Launch, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -73,6 +75,7 @@ fun SindbadApp() {
     val installEngine = remember { InstallEngine(store) }
     val planner = remember { LaunchPlanner(context, store) }
     val runtimeController = remember { RuntimeController(context) }
+    val launchRunner = remember { LaunchRunner() }
     var planInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }
@@ -151,6 +154,10 @@ fun SindbadApp() {
                         planInstance = instanceId
                         push(Destination.Plan)
                     },
+                    onLaunch = { instanceId ->
+                        planInstance = instanceId
+                        push(Destination.Launch)
+                    },
                 )
 
                 Destination.Plan -> PlanScreen(
@@ -158,6 +165,13 @@ fun SindbadApp() {
                     instanceId = planInstance,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                     onOpenRuntimes = { push(Destination.Runtimes) },
+                )
+
+                Destination.Launch -> LaunchScreen(
+                    planner = planner,
+                    runner = launchRunner,
+                    instanceId = planInstance,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
                 Destination.Runtimes -> RuntimesScreen(

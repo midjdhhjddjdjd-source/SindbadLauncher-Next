@@ -20,7 +20,7 @@ import java.io.File
 class LaunchPlanner(private val context: Context, private val store: InstanceStore) {
 
     sealed interface Outcome {
-        data class Ready(val plan: PlanPreview) : Outcome
+        data class Ready(val plan: PlanPreview, val planJson: String) : Outcome
         data class Refused(val reason: String) : Outcome
     }
 
@@ -38,14 +38,14 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             return Outcome.Refused(error.message ?: "تعذّر بناء هدف التشغيل")
         }
         return try {
+            val reply = RustCore.nativeLaunchPlanForDevice(
+                target,
+                inputs(instanceId).toString(),
+                versionJson.readText(),
+            )
             Outcome.Ready(
-                CoreJson.parsePlan(
-                    RustCore.nativeLaunchPlanForDevice(
-                        target,
-                        inputs(instanceId).toString(),
-                        versionJson.readText(),
-                    ),
-                ),
+                plan = CoreJson.parsePlan(reply),
+                planJson = CoreJson.planJson(reply),
             )
         } catch (error: CoreException) {
             Outcome.Refused(error.message ?: "تعذّر بناء خطة التشغيل")
