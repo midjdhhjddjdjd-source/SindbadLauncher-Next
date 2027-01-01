@@ -34,19 +34,21 @@ sealed interface RuntimeProbeResult {
  * that says which file is missing.
  */
 object RuntimeProbe {
-    /** Where JDK 8 keeps the JRE inside the runtime root. */
-    const val JDK8_SUBDIR = "jre"
-
-    fun javaHome(root: String, isJdk8: Boolean): String =
-        if (isJdk8) "$root/$JDK8_SUBDIR" else root
-
     /**
+     * @param javaHome the plan's `java.home`, already resolved by Rust. For a JDK 8
+     *   runtime that is the `jre/` directory, and the engine must not append it: the
+     *   layout is Rust's to know, the same way every other path is.
      * @param libraries the plan's `java.dlopen_libraries`: the files the engine will load
+     * @param isJdk8 only affects what the result reports, never the path
      */
-    fun check(files: FileProbe, root: String, isJdk8: Boolean, libraries: List<String>): RuntimeProbeResult {
-        val home = javaHome(root, isJdk8)
+    fun check(
+        files: FileProbe,
+        javaHome: String,
+        libraries: List<String>,
+        isJdk8: Boolean = false,
+    ): RuntimeProbeResult {
         val missing = buildList {
-            if (!files.exists("$home/bin/java")) add("$home/bin/java")
+            if (!files.exists("$javaHome/bin/java")) add("$javaHome/bin/java")
             libraries.forEach { if (!files.exists(it)) add(it) }
         }
         return when {

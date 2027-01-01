@@ -376,22 +376,25 @@ fun main() {
     }
     check(
         "a runtime with java and its library is ready",
-        RuntimeProbe.check(present, "/data/jre21", isJdk8 = false, libraries = listOf("/data/jre21/lib/server/libjvm.so")) == RuntimeProbeResult.Ready
+        RuntimeProbe.check(present, "/data/jre21", libraries = listOf("/data/jre21/lib/server/libjvm.so")) == RuntimeProbeResult.Ready
     )
     val halfUnpacked = RuntimeProbe.check(
         object : FileProbe { override fun exists(path: String) = false },
-        "/data/jre21", isJdk8 = false, libraries = listOf("/data/jre21/lib/server/libjvm.so")
+        "/data/jre21", libraries = listOf("/data/jre21/lib/server/libjvm.so")
     ) as? RuntimeProbeResult.NotAJavaHome
     check("a half-unpacked runtime names the missing files", halfUnpacked?.missing?.size == 2)
     check(
-        "the JDK 8 layout puts the JRE under jre/",
-        RuntimeProbe.javaHome("/data/jre8", isJdk8 = true) == "/data/jre8/jre"
+        "the engine takes the java home as given and does not append jre/",
+        RuntimeProbe.check(
+            object : FileProbe { override fun exists(path: String) = true },
+            "/data/jre8/jre", libraries = listOf("/data/jre8/jre/lib/server/libjvm.so")
+        ) == RuntimeProbeResult.Ready
     )
     check(
         "a JDK 8 runtime is reported as such",
         RuntimeProbe.check(
             object : FileProbe { override fun exists(path: String) = true },
-            "/data/jre8", isJdk8 = true, libraries = listOf("/data/jre8/jre/lib/server/libjvm.so")
+            "/data/jre8/jre", libraries = listOf("/data/jre8/jre/lib/server/libjvm.so"), isJdk8 = true
         ) == RuntimeProbeResult.Jdk8Layout
     )
 
