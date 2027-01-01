@@ -13,6 +13,7 @@ file, with no dependency beyond the standard library:
 
 Usage: scripts/check-strings.py [file ...]   (default: every values*/strings.xml)
 """
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -42,6 +43,14 @@ def check(path: Path) -> list[str]:
             problems.append(
                 f"{path}: '{name}' contains a <{child.tag}> element; its text would render as markup"
             )
+        # aapt refuses an unescaped apostrophe, and the error names a line rather
+        # than the mistake. A value wrapped in double quotes is exempt: that is
+        # aapt's own way of saying "take this literally".
+        text = (element.text or "")
+        if text.startswith('"') and text.endswith('"'):
+            continue
+        if re.search(r"(?<!\\)'", text):
+            problems.append(f"{path}: '{name}' has an unescaped apostrophe; write \\' instead")
     return problems
 
 
