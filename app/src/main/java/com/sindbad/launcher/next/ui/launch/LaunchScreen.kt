@@ -59,7 +59,7 @@ fun LaunchScreen(
     instanceId: String,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val appContext = LocalContext.current
     var stage by remember { mutableStateOf<LaunchRun.Stage?>(null) }
     var result by remember { mutableStateOf<LaunchRun.Result?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
@@ -197,11 +197,11 @@ fun LaunchScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     StackedRow(stringResource(R.string.launch_log), outcome.logPath)
-                    ShareLogButton(context, outcome.logPath)
+                    ShareLogButton(appContext, outcome.logPath)
                     ShareErrorButton(
-                        context,
+                        appContext,
                         launchReport(
-                            context = context,
+                            context = appContext,
                             instanceId = instanceId,
                             plan = planPreview,
                             headline = stringResource(R.string.launch_refused_title),
@@ -244,11 +244,11 @@ fun LaunchScreen(
                                 modifier = Modifier.padding(top = 4.dp),
                             )
                         }
-                        ShareLogButton(context, finished.logPath)
+                        ShareLogButton(appContext, finished.logPath)
                         ShareErrorButton(
-                            context,
+                            appContext,
                             launchReport(
-                                context = context,
+                                context = appContext,
                                 instanceId = instanceId,
                                 plan = planPreview,
                                 headline = title,
@@ -294,7 +294,7 @@ private fun launchReport(
         )
     }
     return diagnosticReport(
-        context = context,
+        context = appContext,
         area = "launch of " + instanceId,
         headline = headline,
         message = reason.orEmpty(),
@@ -346,7 +346,7 @@ private fun describe(finished: LaunchRun.Result.Finished): Pair<String, String?>
  * says so instead of offering a button that hands over a dead path.
  */
 @Composable
-private fun ShareLogButton(context: Context, logPath: String) {
+private fun ShareLogButton(appContext: Context, logPath: String) {
     if (logPath.isBlank()) return
     val file = remember(logPath) { File(logPath) }
     if (!file.isFile) {
@@ -360,9 +360,9 @@ private fun ShareLogButton(context: Context, logPath: String) {
     }
     Button(
         onClick = {
-            val authority = context.packageName + ".fileprovider"
+            val authority = appContext.packageName + ".fileprovider"
             val uri = runCatching {
-                FileProvider.getUriForFile(context, authority, file)
+                FileProvider.getUriForFile(appContext, authority, file)
             }.getOrNull()
             if (uri == null) return@Button
             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -372,7 +372,7 @@ private fun ShareLogButton(context: Context, logPath: String) {
                 clipData = ClipData.newRawUri(null, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, null))
+            appContext.startActivity(Intent.createChooser(intent, null))
         },
         modifier = Modifier
             .fillMaxWidth()

@@ -87,7 +87,7 @@ fun VersionsScreen(
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<VersionRow?>(null) }
 
-    val context = LocalContext.current
+    val appContext = LocalContext.current
     val installState = remember { MutableStateFlow<InstallUiState>(InstallUiState.Idle) }
     val state by installState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -148,12 +148,12 @@ fun VersionsScreen(
         val versions = list
         when {
             error != null -> FailureCard(
-                context = context,
+                context = appContext,
                 title = stringResource(R.string.versions_error),
                 blame = Blame.Connection,
                 message = error,
                 report = diagnosticReport(
-                    context = context,
+                    context = appContext,
                     area = "version list",
                     headline = stringResource(R.string.versions_error),
                     message = error,
@@ -264,6 +264,7 @@ private fun InstallSheet(
     onInstall: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val appContext = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -345,12 +346,12 @@ private fun InstallSheet(
 
             is InstallUiState.Failed -> {
                 FailureCard(
-                    context = context,
+                    context = appContext,
                     title = stringResource(R.string.install_error_title),
                     blame = Blame.Download,
                     message = state.message,
                     report = diagnosticReport(
-                        context = context,
+                        context = appContext,
                         area = "install of " + row.id,
                         headline = stringResource(R.string.install_error_title),
                         message = state.message,
