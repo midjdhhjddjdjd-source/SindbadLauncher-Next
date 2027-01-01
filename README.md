@@ -65,6 +65,7 @@ cargo test --manifest-path rust/Cargo.toml
 | `rust/crates/sindbad-hash` | SHA-1 وSHA-256 للملفات والمحتوى |
 | `rust/crates/sindbad-instance` | مجلد الإنستانس، إعداداته، أسماء آمنة، وحساب الرام |
 | `rust/crates/sindbad-launch` | تركيب سطر أوامر التشغيل من الميتاداتا (المرحلة 2 تشغّله) |
+| `rust/crates/sindbad-plan` | خطة التشغيل كاملة بالشكل اللي المحرك يقرأه: الجافا المختارة، حجم الرسم، المانيفست المدمج، الوسائط والبيئة |
 | `rust/crates/sindbad-jni` | الجسر الوحيد بين Kotlin والـRust: JSON داخل، JSON خارج |
 | `app/` | واجهة Compose فقط، بلا منطق لانشر |
 

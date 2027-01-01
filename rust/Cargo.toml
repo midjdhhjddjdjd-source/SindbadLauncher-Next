@@ -6,6 +6,7 @@ members = [
     "crates/sindbad-download",
     "crates/sindbad-instance",
     "crates/sindbad-launch",
+    "crates/sindbad-plan",
     "crates/sindbad-jni",
 ]
 

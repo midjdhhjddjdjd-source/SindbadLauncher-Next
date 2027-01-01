@@ -490,10 +490,10 @@ pub const DEFAULT_RESOLUTION_RATIO: u32 = 80;
 /// The stored value that means "unset, follow the global setting". It must never
 /// reach the plan: `effective_resolution_ratio` resolves it first.
 pub const UNSET_RESOLUTION_RATIO: u32 = 0;
-/// Low-end threshold used for the first-run render default. The old launcher's
-/// exact condition is still being confirmed; this is the boundary we ship until
-/// it comes back, and it only affects the value written at creation.
-pub const LOW_END_RAM_MB: u64 = 3072;
+/// The low-end boundary, from the old launcher: total RAM at or below this is a
+/// weak device. It appears once more in the old code as a per-launch graphics
+/// policy; that is a different thing and is not implemented here.
+pub const LOW_END_RAM_MB: u64 = 3584;
 
 /// What a brand-new instance starts at. Written once, never recomputed.
 pub fn first_run_resolution_ratio(total_ram_mb: u64) -> u32 {
@@ -501,6 +501,67 @@ pub fn first_run_resolution_ratio(total_ram_mb: u64) -> u32 {
         DEFAULT_RESOLUTION_RATIO
     } else {
         100
+    }
+}
+
+/// The weak-device profile is two settings, not one: a lower render scale and
+/// sustained performance. Written together, once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FirstRunProfile {
+    pub resolution_ratio: u32,
+    pub sustained_performance: bool,
+}
+
+pub fn first_run_profile(total_ram_mb: u64) -> FirstRunProfile {
+    let low_end = total_ram_mb <= LOW_END_RAM_MB;
+    FirstRunProfile {
+        resolution_ratio: if low_end { DEFAULT_RESOLUTION_RATIO } else { 100 },
+        sustained_performance: low_end,
+    }
+}
+
+/// Launcher-wide settings, as far as the first run is concerned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GlobalDefaults {
+    pub resolution_ratio: Option<u32>,
+    pub sustained_performance: Option<bool>,
+    pub first_run_profile_applied: bool,
+}
+
+impl Default for GlobalDefaults {
+    fn default() -> Self {
+        Self {
+            resolution_ratio: None,
+            sustained_performance: None,
+            first_run_profile_applied: false,
+        }
+    }
+}
+
+impl GlobalDefaults {
+    /// Write the weak-device profile exactly once, and only into keys that were
+    /// never written. Returns true when it wrote anything, so the caller can log
+    /// the decision instead of guessing whether it ran.
+    pub fn apply_first_run_profile(&mut self, total_ram_mb: u64) -> bool {
+        if self.first_run_profile_applied {
+            return false;
+        }
+        let profile = first_run_profile(total_ram_mb);
+        let mut wrote = false;
+        if self.resolution_ratio.is_none() {
+            self.resolution_ratio = Some(profile.resolution_ratio);
+            wrote = true;
+        }
+        if self.sustained_performance.is_none() {
+            self.sustained_performance = Some(profile.sustained_performance);
+            wrote = true;
+        }
+        self.first_run_profile_applied = true;
+        wrote
+    }
+
+    pub fn resolution_ratio_or_default(&self) -> u32 {
+        self.resolution_ratio.unwrap_or(100)
     }
 }
 
@@ -955,8 +1016,8 @@ mod resolution_tests {
     #[test]
     fn the_first_run_default_is_80_on_low_end_and_100_elsewhere() {
         assert_eq!(LaunchSettings::for_device(2048).resolution_ratio, 80);
-        assert_eq!(LaunchSettings::for_device(3072).resolution_ratio, 80);
-        assert_eq!(LaunchSettings::for_device(4096).resolution_ratio, 100);
+        assert_eq!(LaunchSettings::for_device(3584).resolution_ratio, 80);
+        assert_eq!(LaunchSettings::for_device(3585).resolution_ratio, 100);
         assert_eq!(LaunchSettings::for_device(8192).resolution_ratio, 100);
         assert_eq!(
             LaunchSettings::for_device(3072).resolution_rule,
@@ -964,6 +1025,37 @@ mod resolution_tests {
         );
         assert_eq!(first_run_resolution_ratio(3000), 80);
         assert_eq!(first_run_resolution_ratio(6144), 100);
+    }
+
+    #[test]
+    fn the_weak_device_profile_is_two_settings_written_once() {
+        let mut global = GlobalDefaults::default();
+        assert!(global.apply_first_run_profile(3000));
+        assert_eq!(global.resolution_ratio, Some(80));
+        assert_eq!(global.sustained_performance, Some(true));
+
+        // A second run changes nothing, even on a different device reading.
+        assert!(!global.apply_first_run_profile(8192));
+        assert_eq!(global.resolution_ratio, Some(80));
+
+        // A strong device gets the plain values and still only once.
+        let mut strong = GlobalDefaults::default();
+        assert!(strong.apply_first_run_profile(8192));
+        assert_eq!(strong.resolution_ratio, Some(100));
+        assert_eq!(strong.sustained_performance, Some(false));
+        assert!(!strong.apply_first_run_profile(2048));
+    }
+
+    #[test]
+    fn the_profile_never_overwrites_a_key_the_user_already_set() {
+        let mut global = GlobalDefaults {
+            resolution_ratio: Some(150),
+            sustained_performance: None,
+            first_run_profile_applied: false,
+        };
+        assert!(global.apply_first_run_profile(3000));
+        assert_eq!(global.resolution_ratio, Some(150), "the user's value wins");
+        assert_eq!(global.sustained_performance, Some(true), "the unset key is filled");
     }
 
     #[test]
