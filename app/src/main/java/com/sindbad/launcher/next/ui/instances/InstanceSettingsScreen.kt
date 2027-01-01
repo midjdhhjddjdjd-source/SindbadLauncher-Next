@@ -31,6 +31,7 @@ import com.sindbad.launcher.next.core.RendererOption
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.FailureCard
+import com.sindbad.launcher.next.ui.components.OpenFolderButton
 import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.components.diagnosticReport
 import com.sindbad.launcher.next.ui.components.ltrNumber
@@ -234,6 +235,23 @@ fun InstanceSettingsScreen(
                     )
                 }
             }
+
+            Text(
+                text = stringResource(R.string.instance_folder_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = ltrNumber(store.gameDir(instanceId).path),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OpenFolderButton(context = appContext, path = store.gameDir(instanceId).path)
+            Text(
+                text = stringResource(R.string.instance_folder_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             Text(
                 text = stringResource(R.string.settings_player_title),

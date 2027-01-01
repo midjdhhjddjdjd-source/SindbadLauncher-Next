@@ -449,6 +449,14 @@ pub fn renderers() -> String {
     serde_json::json!({ "ok": true, "renderers": rows }).to_string()
 }
 
+/// Records a launch of this instance, which is what orders the list.
+pub fn instance_mark_played(root: &str, id: &str, now: &str) -> String {
+    match sindbad_instance::mark_played(std::path::Path::new(root), id, now) {
+        Ok(config) => serde_json::json!({ "ok": true, "instance": config }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
 /// Applies the graphics backend setting to one instance's options.txt.
 ///
 /// The setting arrives as the word the settings screen shows. Whether the client

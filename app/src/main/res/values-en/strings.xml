@@ -147,7 +147,11 @@
     <string name="settings_render_height">Height</string>
     <string name="settings_graphics_title">Graphics backend</string>
     <string name="settings_graphics_body">This is written into options.txt before the game starts, and only when the version reads it.</string>
-    <string name="settings_player_title">Player name (offline)</string>
+    <string name="settings_player_title">    <string name="instance_folder_title">Game folder</string>
+    <string name="instance_folder_open">Open the folder</string>
+    <string name="instance_folder_no_app">No app on this device opens folders. The path is above.</string>
+    <string name="instance_folder_hint">Mods, worlds and resource packs go here: drop the files inside the game folder.</string>
+Player name (offline)</string>
     <string name="settings_player_label">Name</string>
     <string name="graphics_api_auto">Auto</string>
     <string name="graphics_api_default">The game decides</string>

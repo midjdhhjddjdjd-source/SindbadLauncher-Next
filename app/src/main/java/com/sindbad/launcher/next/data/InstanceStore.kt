@@ -64,6 +64,13 @@ class InstanceStore(private val context: Context) {
     fun rename(instanceId: String, newName: String): JSONObject =
         CoreJson.parseInstanceConfig(RustCore.nativeInstanceRename(root.path, instanceId, newName))
 
+    /** Records a launch, which is what orders the list and what Home shows first. */
+    fun markPlayed(instanceId: String) {
+        CoreJson.checkOk(
+            RustCore.nativeInstanceMarkPlayed(root.path, instanceId, Instant.now().toString()),
+        )
+    }
+
     /** Removes the instance and everything under it. */
     fun delete(instanceId: String) {
         CoreJson.checkOk(RustCore.nativeInstanceDelete(root.path, instanceId))

@@ -154,7 +154,11 @@
     <string name="settings_render_height">الارتفاع</string>
     <string name="settings_graphics_title">طريقة الرسوميات</string>
     <string name="settings_graphics_body">هذا الخيار ينكتب في options.txt قبل التشغيل، وبس إذا كانت النسخة تدعمه.</string>
-    <string name="settings_player_title">اسم اللاعب (بدون حساب)</string>
+    <string name="settings_player_title">    <string name="instance_folder_title">مجلد اللعبة</string>
+    <string name="instance_folder_open">افتح المجلد</string>
+    <string name="instance_folder_no_app">ما في تطبيق على هذا الجهاز يفتح المجلدات. المسار مكتوب فوق.</string>
+    <string name="instance_folder_hint">من هنا تحط المودات والعوالم والموارد: الملفات تروح داخل مجلد اللعبة.</string>
+اسم اللاعب (بدون حساب)</string>
     <string name="settings_player_label">الاسم</string>
     <string name="graphics_api_auto">تلقائي</string>
     <string name="graphics_api_default">اللعبة تقرر</string>

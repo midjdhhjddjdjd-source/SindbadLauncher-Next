@@ -219,6 +219,20 @@ pub fn is_valid_instance_id(id: &str) -> bool {
         && id != ".."
 }
 
+/// Records that this instance was launched now, which is what orders the list.
+pub fn mark_played(root: &Path, id: &str, now: &str) -> Result<InstanceConfig, InstanceError> {
+    if !is_valid_instance_id(id) {
+        return Err(InstanceError::Io(format!(
+            "'{id}' is not an instance id: it has to be one plain folder name"
+        )));
+    }
+    let layout = InstanceLayout::new(root.join(id));
+    let mut config = InstanceConfig::load(&layout)?;
+    config.last_played_at = Some(now.to_string());
+    config.save(&layout)?;
+    Ok(config)
+}
+
 /// Deletes an instance and everything under it.
 ///
 /// The name is checked before anything is removed, and the path is checked to be
@@ -315,6 +329,10 @@ pub struct InstanceSummary {
     pub version_id: String,
     pub ram_mb: u32,
     pub size_bytes: u64,
+    /// When this instance was last launched, if it ever was. A list sorts on it
+    /// so the install a person used last is the one in front of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_played_at: Option<String>,
 }
 
 /// A folder name that is safe on every file system and still reads like the name
@@ -409,9 +427,18 @@ pub fn list_instances(root: &Path) -> io::Result<Vec<InstanceSummary>> {
             version_id: config.version_id,
             ram_mb: config.settings.ram_mb,
             size_bytes: dir_size(&layout.game_dir()),
+            last_played_at: config.last_played_at.clone(),
         });
     }
-    found.sort_by(|a, b| a.name.cmp(&b.name));
+    // Most recent first, and anything never played after anything that was. The
+    // name breaks a tie so the order does not shuffle between two runs.
+    found.sort_by(|a, b| match (&a.last_played_at, &b.last_played_at) {
+        // Newest timestamp first: compare the other way round on purpose.
+        (Some(one), Some(other)) => other.cmp(one).then_with(|| a.name.cmp(&b.name)),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a.name.cmp(&b.name),
+    });
     Ok(found)
 }
 
@@ -1429,6 +1456,38 @@ mod instance_lifecycle_tests {
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn the_list_puts_the_most_recently_played_first() {
+        let root = temp_root("order");
+        let first = instance_with_version_files(&root, "First");
+        let second = instance_with_version_files(&root, "Second");
+
+        let names = |root: &Path| -> Vec<String> {
+            list_instances(root)
+                .unwrap()
+                .into_iter()
+                .map(|row| row.name)
+                .collect()
+        };
+        assert_eq!(names(&root), vec!["First".to_string(), "Second".to_string()]);
+
+        mark_played(&root, &second.id, "2027-01-02T01:00:00Z").unwrap();
+        assert_eq!(names(&root), vec!["Second".to_string(), "First".to_string()]);
+
+        mark_played(&root, &first.id, "2027-01-02T02:00:00Z").unwrap();
+        assert_eq!(names(&root), vec!["First".to_string(), "Second".to_string()]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn playing_an_instance_that_is_not_there_changes_nothing() {
+        let root = temp_root("played-missing");
+        fs::create_dir_all(&root).unwrap();
+        assert!(mark_played(&root, "ghost", "2027-01-02T01:00:00Z").is_err());
+        assert!(mark_played(&root, "..", "2027-01-02T01:00:00Z").is_err());
+        fs::remove_dir_all(&root).unwrap();
     }
 
     fn options_layout(name: &str) -> (PathBuf, InstanceLayout) {
