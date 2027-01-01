@@ -171,25 +171,6 @@ fun EmptyState(title: String, body: String, actionText: String?, onAction: (() -
 }
 
 @Composable
-fun ErrorBox(message: String, retryText: String, onRetry: () -> Unit) {
-    Panel {
-        Column(verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap)) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-            OutlinedButton(
-                onClick = onRetry,
-                modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
-            ) {
-                Text(retryText, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-}
-
-@Composable
 fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier

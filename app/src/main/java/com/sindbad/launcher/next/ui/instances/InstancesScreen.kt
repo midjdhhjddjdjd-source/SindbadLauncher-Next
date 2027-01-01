@@ -32,7 +32,11 @@ import com.sindbad.launcher.next.core.InstanceRow
 import com.sindbad.launcher.next.core.VersionFilterKind
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.VersionRepository
+import androidx.compose.ui.platform.LocalContext
+import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.EmptyState
+import com.sindbad.launcher.next.ui.components.FailureCard
+import com.sindbad.launcher.next.ui.components.diagnosticReport
 import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.Panel
@@ -233,10 +237,17 @@ private fun CreateInstanceDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+                    FailureCard(
+                        context = LocalContext.current,
+                        title = stringResource(R.string.instances_create_error_title),
+                        blame = Blame.App,
+                        message = error,
+                        report = diagnosticReport(
+                            context = LocalContext.current,
+                            area = "create instance",
+                            headline = stringResource(R.string.instances_create_error_title),
+                            message = error,
+                        ),
                     )
                 }
             }

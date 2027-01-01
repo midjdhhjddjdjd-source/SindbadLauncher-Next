@@ -41,7 +41,10 @@ import com.sindbad.launcher.next.core.VersionFilterKind
 import com.sindbad.launcher.next.core.VersionRow
 import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.VersionRepository
-import com.sindbad.launcher.next.ui.components.ErrorBox
+import androidx.compose.ui.platform.LocalContext
+import com.sindbad.launcher.next.ui.components.Blame
+import com.sindbad.launcher.next.ui.components.FailureCard
+import com.sindbad.launcher.next.ui.components.diagnosticReport
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.ProgressBlock
 import com.sindbad.launcher.next.ui.components.ScreenHeader
@@ -84,6 +87,7 @@ fun VersionsScreen(
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<VersionRow?>(null) }
 
+    val context = LocalContext.current
     val installState = remember { MutableStateFlow<InstallUiState>(InstallUiState.Idle) }
     val state by installState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -143,8 +147,17 @@ fun VersionsScreen(
         val error = loadError
         val versions = list
         when {
-            error != null -> ErrorBox(
-                message = stringResource(R.string.versions_error) + "\n" + error,
+            error != null -> FailureCard(
+                context = context,
+                title = stringResource(R.string.versions_error),
+                blame = Blame.Connection,
+                message = error,
+                report = diagnosticReport(
+                    context = context,
+                    area = "version list",
+                    headline = stringResource(R.string.versions_error),
+                    message = error,
+                ),
                 retryText = stringResource(R.string.retry),
                 onRetry = { reloadToken += 1 },
             )
@@ -331,20 +344,21 @@ private fun InstallSheet(
             }
 
             is InstallUiState.Failed -> {
-                Text(
-                    text = stringResource(R.string.install_failed),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    text = state.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                FailureCard(
+                    context = context,
+                    title = stringResource(R.string.install_error_title),
+                    blame = Blame.Download,
+                    message = state.message,
+                    report = diagnosticReport(
+                        context = context,
+                        area = "install of " + row.id,
+                        headline = stringResource(R.string.install_error_title),
+                        message = state.message,
+                    ),
+                    retryText = stringResource(R.string.retry),
+                    onRetry = onInstall,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onInstall, modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget)) {
-                        Text(stringResource(R.string.retry))
-                    }
                     OutlinedButton(onClick = onClose, modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget)) {
                         Text(stringResource(R.string.close))
                     }
