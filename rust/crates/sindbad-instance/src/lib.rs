@@ -482,10 +482,10 @@ impl GraphicsApi {
     /// nothing at all.
     pub fn options_value(&self) -> Option<&'static str> {
         match self {
-            Self::Default => Some("DEFAULT"),
-            Self::Opengl => Some("OPENGL"),
-            Self::DefaultOpengl => Some("DEFAULT_OPENGL"),
-            Self::Vulkan => Some("VULKAN"),
+            Self::Default => Some("default"),
+            Self::Opengl => Some("opengl"),
+            Self::DefaultOpengl => Some("default_opengl"),
+            Self::Vulkan => Some("vulkan"),
             Self::Auto => None,
         }
     }
@@ -1037,10 +1037,10 @@ mod resolution_tests {
 
     #[test]
     fn graphics_api_is_the_options_switch_not_the_renderer() {
-        assert_eq!(GraphicsApi::Default.options_value(), Some("DEFAULT"));
-        assert_eq!(GraphicsApi::Opengl.options_value(), Some("OPENGL"));
-        assert_eq!(GraphicsApi::DefaultOpengl.options_value(), Some("DEFAULT_OPENGL"));
-        assert_eq!(GraphicsApi::Vulkan.options_value(), Some("VULKAN"));
+        assert_eq!(GraphicsApi::Default.options_value(), Some("default"));
+        assert_eq!(GraphicsApi::Opengl.options_value(), Some("opengl"));
+        assert_eq!(GraphicsApi::DefaultOpengl.options_value(), Some("default_opengl"));
+        assert_eq!(GraphicsApi::Vulkan.options_value(), Some("vulkan"));
         assert_eq!(GraphicsApi::Auto.options_value(), None, "AUTO writes nothing");
         assert_eq!(
             LaunchSettings::for_device(3000).graphics_api,
