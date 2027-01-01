@@ -201,7 +201,7 @@ fun LaunchScreen(
                     ShareErrorButton(
                         appContext,
                         launchReport(
-                            context = appContext,
+                            appContext = appContext,
                             instanceId = instanceId,
                             plan = planPreview,
                             headline = stringResource(R.string.launch_refused_title),
@@ -248,7 +248,7 @@ fun LaunchScreen(
                         ShareErrorButton(
                             appContext,
                             launchReport(
-                                context = appContext,
+                                appContext = appContext,
                                 instanceId = instanceId,
                                 plan = planPreview,
                                 headline = title,
@@ -268,7 +268,7 @@ fun LaunchScreen(
 
 /** The launch facts that go on top of the shared report block. */
 private fun launchReport(
-    context: Context,
+    appContext: Context,
     instanceId: String,
     plan: com.sindbad.launcher.next.core.PlanPreview?,
     headline: String,
