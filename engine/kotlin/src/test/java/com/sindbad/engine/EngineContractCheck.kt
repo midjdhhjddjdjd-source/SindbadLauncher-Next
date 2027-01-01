@@ -242,7 +242,7 @@ fun main() {
         "settings" to mutableMapOf<String, Any?>(
             "renderer" to "opengles3_ltw",
             "driver" to "turnip",
-            "graphics_api" to "ltw",
+            "graphics_api" to "default_opengl",
             "java_runtime" to "jre21",
             "jvm_args" to "",
             "game_args" to "",
@@ -270,6 +270,16 @@ fun main() {
         @Suppress("UNCHECKED_CAST")
         (it["settings"] as MutableMap<String, Any?>)["resolution_ratio"] = ratio
     }
+    val rendererAsApi = targetMap.toMutableMap().also { outer ->
+        @Suppress("UNCHECKED_CAST")
+        val settings = (outer["settings"] as Map<String, Any?>).toMutableMap()
+        settings["graphics_api"] = "ltw"
+        outer["settings"] = settings
+    }
+    check(
+        "the graphics api is the options.txt rule, not a renderer",
+        runCatching { LaunchTarget.parse(Reader(rendererAsApi)) }.isFailure
+    )
     check("the stored 0 sentinel is refused by the target", runCatching { LaunchTarget.parse(Reader(targetWith(0))) }.isFailure)
     check("a ratio above 300 is refused", runCatching { LaunchTarget.parse(Reader(targetWith(301))) }.isFailure)
     check("a ratio of 25 is allowed, so the UI can downscale hard", runCatching { LaunchTarget.parse(Reader(targetWith(25))) }.isSuccess)

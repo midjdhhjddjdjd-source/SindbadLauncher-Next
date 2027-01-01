@@ -31,20 +31,21 @@ data class LaunchTarget(
 ) {
     enum class VersionType { RELEASE, SNAPSHOT, OLD, UNKNOWN }
 
+    /**
+     * How options.txt is forced before the game starts. This is not the renderer
+     * choice, which is [LaunchSettings.renderer]: the old tree keeps them apart and so
+     * does this contract.
+     */
     enum class GraphicsApi {
-        EGL, VIRGL, LTW, NG_GL4ES, GL4ES, KOPPER_ZINK, MOBILE_GLUES, FREEDRENO, PANFRONT;
+        DEFAULT, OPENGL, DEFAULT_OPENGL, VULKAN, AUTO;
 
         companion object {
             fun parse(raw: String): GraphicsApi? = when (raw.lowercase()) {
-                "egl" -> EGL
-                "virgl" -> VIRGL
-                "ltw" -> LTW
-                "ng_gl4es" -> NG_GL4ES
-                "gl4es" -> GL4ES
-                "kopper_zink" -> KOPPER_ZINK
-                "mobile_glues" -> MOBILE_GLUES
-                "freedreno" -> FREEDRENO
-                "panfrost" -> PANFRONT
+                "default" -> DEFAULT
+                "opengl" -> OPENGL
+                "default_opengl" -> DEFAULT_OPENGL
+                "vulkan" -> VULKAN
+                "auto" -> AUTO
                 else -> null
             }
         }

@@ -88,7 +88,8 @@
       ],
       "properties": {
         "renderer": {
-          "type": "string"
+          "type": "string",
+          "description": "The renderer's stable id (a UUID in the old tree). The engine refuses an id it does not know."
         },
         "driver": {
           "type": "string"
@@ -96,16 +97,13 @@
         "graphics_api": {
           "type": "string",
           "enum": [
-            "egl",
-            "virgl",
-            "ltw",
-            "ng_gl4es",
-            "gl4es",
-            "kopper_zink",
-            "mobile_glues",
-            "freedreno",
-            "panfrost"
-          ]
+            "default",
+            "opengl",
+            "default_opengl",
+            "vulkan",
+            "auto"
+          ],
+          "description": "How options.txt is forced before the game starts: default uses the game's own setting, opengl/vulkan force it, default_opengl only sets it when unset, auto leaves the file alone. This is NOT the renderer choice; that is settings.renderer."
         },
         "java_runtime": {
           "type": "string"
