@@ -1,0 +1,197 @@
+/*
+ * Sindbad Launcher Next - launch engine
+ * Copyright (C) 2026 Sindbad Launcher contributors
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version. See the LICENSE file at the repository root.
+ */
+
+package com.sindbad.engine
+
+import com.sindbad.engine.plan.LaunchPlan
+import com.sindbad.engine.plan.PlanParseResult
+import com.sindbad.engine.watch.PreFrameRule
+
+/**
+ * Runs on the JVM with no Android and no test framework, so the contract can be
+ * checked on any machine: `kotlinc ... && java com.sindbad.engine.EngineContractCheckKt`.
+ *
+ * Every case here is a refusal the engine must make. A plan that is half understood
+ * must never reach a JVM, so these are the checks that matter most.
+ */
+private fun validPlan(): MutableMap<String, Any?> = mutableMapOf(
+    "schema_version" to 1,
+    "launch_id" to "launch-1",
+    "target" to mutableMapOf(
+        "version_dir_name" to "26-4-1",
+        "game_home" to "/data/mc",
+    ),
+    "java" to mutableMapOf(
+        "home" to "/data/jre21",
+        "runtime_name" to "jre21",
+        "is_jdk8" to false,
+        "arch" to "arm64",
+        "classpath" to listOf("/data/mc/26-4-1/26-4-1.jar"),
+        "jna_library_path" to null,
+    ),
+    "files" to mutableMapOf(
+        "merged_manifest_json" to "{\"id\":\"26.4.1\"}",
+        "natives_dir" to "/data/mc/26-4-1/natives",
+        "lwjgl_natives_dir" to "/data/mc/26-4-1/lwjgl",
+        "lwjgl_version" to "3.4.3",
+        "resolv_conf" to "/data/mc/resolv.conf",
+    ),
+    "renderer" to mutableMapOf(
+        "id" to "opengles3_ltw",
+        "plugin_path" to null,
+        "egl_library" to "libEGL.so",
+        "gl_library" to "libltw.so",
+        "driver" to "turnip",
+    ),
+    "derived" to mutableMapOf(
+        "offline_account_login" to false,
+        "enable_touch_proxy" to true,
+        "fpe_emulator_mod_detected" to false,
+        "use_local_language" to true,
+        "device_total_ram_mb" to 3000,
+        "screen_width" to 2400,
+        "screen_height" to 1080,
+        "has_vulkan_backend" to true,
+    ),
+    "account" to mutableMapOf(
+        "username" to "Moza",
+        "uuid" to "00000000000000000000000000000001",
+        "token_substituted" to true,
+    ),
+    "exec" to mutableMapOf(
+        "args" to listOf("/data/jre21/bin/java", "-Duser.home=/data/mc", "-cp", "/data/mc/26-4-1/26-4-1.jar", "net.minecraft.client.main.Main"),
+        "env" to mutableMapOf("JAVA_HOME" to "/data/jre21", "PATH" to "/data/jre21/bin:/system/bin"),
+        "runtime_bound_env" to listOf("DALVIK_JAVAVM", "DALVIK_APPLICATION"),
+        "cwd" to "/data/mc",
+        "log_path" to "/data/mc/logs/latest_jvm.log",
+        "marker_dir" to "/data/cache/launch-markers",
+        "launch_record_path" to "/data/cache/launch/record-1.json",
+    ),
+)
+
+private var failures = 0
+
+private fun check(name: String, condition: Boolean, detail: String = "") {
+    if (condition) {
+        println("PASS  $name")
+    } else {
+        failures++
+        println("FAIL  $name${if (detail.isEmpty()) "" else "  ($detail)"}")
+    }
+}
+
+private fun rejectedReason(plan: Map<String, Any?>): String? =
+    (LaunchPlan.parse(plan) as? PlanParseResult.Rejected)?.reason
+
+fun main() {
+    // The happy path.
+    val ok = LaunchPlan.parse(validPlan())
+    check("a complete plan parses", ok is PlanParseResult.Ok)
+    if (ok is PlanParseResult.Ok) {
+        check("args survive in order", ok.plan.exec.args.first() == "/data/jre21/bin/java")
+        check("runtime bound keys are carried", ok.plan.exec.runtimeBoundEnv.size == 2)
+    }
+
+    // Schema version: missing, wrong.
+    val noSchema = validPlan().also { it.remove("schema_version") }
+    val noSchemaResult = LaunchPlan.parse(noSchema) as? PlanParseResult.Rejected
+    check("a plan with no schema_version is refused", noSchemaResult != null)
+    check("the refusal names the expected version", noSchemaResult?.expectedSchema == 1)
+    check("the refusal says the field was missing", noSchemaResult?.foundSchema == null)
+
+    val wrongSchema = validPlan().also { it["schema_version"] = 2 }
+    val wrongSchemaResult = LaunchPlan.parse(wrongSchema) as? PlanParseResult.Rejected
+    check("schema version 2 is refused", wrongSchemaResult?.foundSchema == 2)
+    check("the refusal names both versions", wrongSchemaResult?.reason?.contains("2") == true && wrongSchemaResult.reason.contains("1"))
+
+    // Missing fields, at the top and nested.
+    val noLaunchId = validPlan().also { it.remove("launch_id") }
+    check("a missing launch_id is refused by name", rejectedReason(noLaunchId)?.contains("launch_id") == true)
+    val noRendererId = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["renderer"] as MutableMap<String, Any?>).remove("id")
+    }
+    check("a missing nested field is refused by path", rejectedReason(noRendererId)?.contains("renderer.id") == true)
+
+    // Types are not coerced.
+    val stringSchema = validPlan().also { it["schema_version"] = "1" }
+    check("a string schema version is refused, not coerced", LaunchPlan.parse(stringSchema) is PlanParseResult.Rejected)
+
+    // runtime_bound_env rules.
+    val unknownBound = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["exec"] as MutableMap<String, Any?>)["runtime_bound_env"] = listOf("DALVIK_JAVAVM", "SOMETHING_ELSE")
+    }
+    check("an unknown runtime bound key is refused", rejectedReason(unknownBound)?.contains("SOMETHING_ELSE") == true)
+
+    val doubleBound = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        val exec = it["exec"] as MutableMap<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val env = exec["env"] as MutableMap<String, Any?>
+        env["DALVIK_JAVAVM"] = "0x1234"
+    }
+    check("a key in both env and runtime_bound_env is refused", rejectedReason(doubleBound)?.contains("one value, one source") == true)
+
+    // Arguments and the token flag.
+    val noArgs = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["exec"] as MutableMap<String, Any?>)["args"] = emptyList<String>()
+    }
+    check("an empty argument array is refused", rejectedReason(noArgs)?.contains("no arguments") == true)
+
+    val noToken = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["account"] as MutableMap<String, Any?>)["token_substituted"] = false
+    }
+    check("an unsubstituted token is refused", rejectedReason(noToken)?.contains("token_substituted") == true)
+
+    // LWJGL version and RAM floor.
+    val badLwjgl = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["files"] as MutableMap<String, Any?>)["lwjgl_version"] = "3.2.0"
+    }
+    check("an unknown LWJGL version is refused", rejectedReason(badLwjgl)?.contains("3.3.3") == true)
+
+    // The pre-frame rule.
+    check(
+        "exit 0 is a normal end",
+        PreFrameRule.decide(0, false, drewAFrame = true, logPath = "/l") is LaunchOutcome.DrewAFrameExitedCleanly
+    )
+    check(
+        "a non-zero exit with no frame is not a crash",
+        PreFrameRule.decide(1, false, drewAFrame = false, logPath = "/l") is LaunchOutcome.DiedBeforeAFrame
+    )
+    check(
+        "a signal with no frame is a crash",
+        PreFrameRule.decide(9, true, drewAFrame = false, logPath = "/l") is LaunchOutcome.Crashed
+    )
+    check(
+        "a non-zero exit after a frame is a crash",
+        PreFrameRule.decide(1, false, drewAFrame = true, logPath = "/l") is LaunchOutcome.Crashed
+    )
+    check(
+        "a cancelled launch is cancelled, not a failure",
+        PreFrameRule.decide(-1, false, drewAFrame = false, logPath = "/l", cancelled = true) is LaunchOutcome.Cancelled
+    )
+    check(
+        "the pre-frame outcome carries the log path",
+        (PreFrameRule.decide(1, false, drewAFrame = false, logPath = "/data/mc/logs/latest_jvm.log") as? LaunchOutcome.DiedBeforeAFrame)
+            ?.logPath == "/data/mc/logs/latest_jvm.log"
+    )
+
+    println()
+    if (failures == 0) {
+        println("all checks passed")
+    } else {
+        println("$failures check(s) failed")
+        kotlin.system.exitProcess(1)
+    }
+}

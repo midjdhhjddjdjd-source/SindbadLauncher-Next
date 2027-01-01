@@ -25,7 +25,6 @@ never display text, and no path may be built from it inside the engine.
 | `launcher_version_path` | string | the per-version folder the launcher owns: log, icon, config, renderer config |
 | `client_jar` | string | path to the client jar |
 | `version_type` | enum | `release`, `snapshot`, `old`, `unknown` |
-| `merged_manifest_json` | string | the resolved manifest, inheritance already merged, as JSON text |
 | `settings` | object | see below |
 | `quick_play` | object? | `{ mode, target }`, mode is `singleplayer` or `server` |
 
@@ -55,6 +54,10 @@ happened to see.
 
 ## What is deliberately not here
 
+- The merged manifest. It is assembled per launch by Rust and arrives in the plan as
+  `files.merged_manifest_json`, because inheritance is merged at launch time and a
+  stored copy would be a second source of truth for it.
+
 - The three launch-derived values, `offline_account_login`, `enable_touch_proxy` and
   `fpe_emulator_mod_detected`. They are recomputed on every launch from the network
   state and the mod scan, and they live in `LaunchPlan.derived`, filled by Rust.
@@ -81,5 +84,5 @@ manifest's own `id`, not the folder name.
 
 The one place a name is used as a lookup key is inheritance: `inheritsFrom` resolves
 to `<versions_home>/<inheritsFrom>/<inheritsFrom>.json`. So the merged manifest that
-arrives in `merged_manifest_json` should have `inheritsFrom` stripped once Rust has
+arrives in `files.merged_manifest_json` should have `inheritsFrom` stripped once Rust has
 merged it, or the parent folder must exist under exactly that name.
