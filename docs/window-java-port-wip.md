@@ -54,3 +54,20 @@ behaviour is already defined.
 Write the five adapters, drop the duplicate LoggerBridge, and let the compiler drive the
 rest. Then `scripts/check-native-classes.sh` goes into CI, as agreed, with the date and
 the reason for the deferral beside it.
+
+## Progress after the adapters
+
+92 compile errors to 10, and all of them are in two of their files:
+
+- `bridge/ZLNativeInvoker.kt` — calls `Launcher.openPath`, `Activity.openLink(url, extra)`,
+  `Launcher.onExit { ... }` as a callback, and `killProgress(...)` with an argument.
+- `context/Contexts.kt` — imports their `ui` and `commons` packages and uses a few file
+  extensions with different shapes than ours.
+
+The adapters written so far: `BuildKeys`, `utils.logging.Logger`, `utils.killProgress`,
+`utils.file` (ensureParentDirectory, readString, shareFile), `utils.network`
+(openLink, openPath), `path.PathManager`, `game.launch.Launcher`. Each carries a header
+saying it is ours and which of our classes does the real work.
+
+Their `game/sdl/` package is not in the branch: it needs `org.libsdl.app` from the SDL3
+AAR, and the SDL controller is its own feature line. It arrives with that, not here.
