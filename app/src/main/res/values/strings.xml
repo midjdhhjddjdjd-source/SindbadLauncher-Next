@@ -107,8 +107,9 @@
     <string name="launch_running">بنشغّل…</string>
     <string name="launch_share_log">شارك السجل</string>
     <string name="launch_log">السجل</string>
-    <string name="launch_refused_title">التطبيق ما قدرش يبدأ التشغيل</string>
-    <string name="launch_refused_body">الخطة سليمة، بس التطبيق ما قدرش يبدأها. السبب:</string>
+    <string name="launch_refused_title">البناء ده لسه ما يقدرش يبدأ التشغيل</string>
+    <string name="launch_refused_body">الخطة سليمة، وما في حاجة غلط في إعداداتك. اللي ناقص في البناء نفسه:</string>
+    <string name="launch_refused_note">ده نقص في التطبيق، مش في جهازك ولا في اللعبة.</string>
     <string name="outcome_ok">اللعبة رسمت إطار وخرجت بشكل سليم</string>
     <string name="outcome_crashed">اللعبة كراشت بعد ما بدأت</string>
     <string name="outcome_died">التشغيل وقف قبل ما ترسم أي إطار</string>

@@ -101,8 +101,9 @@
     <string name="launch_running">Starting…</string>
     <string name="launch_share_log">Share log</string>
     <string name="launch_log">Log</string>
-    <string name="launch_refused_title">The app could not start this launch</string>
-    <string name="launch_refused_body">The plan was fine; the app could not start it. The reason:</string>
+    <string name="launch_refused_title">This build cannot start a launch yet</string>
+    <string name="launch_refused_body">The plan is fine, and nothing in your setup is wrong. What this build is missing:</string>
+    <string name="launch_refused_note">This is a gap in the app, not in your device or the game.</string>
     <string name="outcome_ok">The game drew a frame and exited cleanly</string>
     <string name="outcome_crashed">The game crashed after it started</string>
     <string name="outcome_died">The launch stopped before drawing a frame</string>
