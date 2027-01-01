@@ -65,17 +65,13 @@ class LaunchPlanExecutor(
         // dependencies are not, which reads as a bare failure. Every directory below is
         // a value from the plan; the engine joins nothing.
         onStage(LaunchRun.Stage.LIBRARIES)
-        platform.setLdLibraryPath(loaderPath(plan))
+        // The loader path and the runtime's own libraries, in the one place both this and
+        // the self-check go through.
+        RuntimeLoader.prepare(platform, plan.java)?.let { return Result.Refused(it) }
 
         // The order is the old engine's: the runtime's libraries first, then everything
         // under the runtime root, then the engine's own libraries, then the working
         // directory changes, and only then does the JVM start.
-        for (library in plan.java.dlopenLibraries) {
-            val error = platform.dlopen(library)
-            if (error != null) {
-                return Result.Refused("dlopen of $library failed: $error")
-            }
-        }
         val skipped = ArrayList<String>()
         for (dir in plan.java.dlopenAllUnder) {
             for (library in platform.listSharedLibraries(dir)) {
@@ -117,14 +113,4 @@ class LaunchPlanExecutor(
      * then the natives the plan names. The runtime part follows the JRE layout, which
      * is the one thing here the plan does not spell out field by field.
      */
-    private fun loaderPath(plan: LaunchPlan): String {
-        val dirs = listOf(
-            plan.java.libDir,
-            File(plan.java.libDir, "jli").path,
-            File(plan.java.libDir, "server").path,
-            plan.files.nativesDir,
-            plan.files.lwjglNativesDir,
-        )
-        return dirs.joinToString(":")
-    }
 }

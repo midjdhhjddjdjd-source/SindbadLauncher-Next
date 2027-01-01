@@ -162,22 +162,16 @@ class LaunchService : Service() {
         // order they happened, instead of two files that each look complete.
         val log = LaunchProtocol.logPath(this, instance)
         try {
-            if (NativeBridge.ensureLoaded() != null) {
-                LaunchProtocol.writeSelfCheck(this, LaunchProtocol.SelfCheck(false, null, "the launch native library did not load"))
-                return
-            }
-            log.parentFile?.mkdirs()
             log.parentFile?.mkdirs()
             log.appendText("--- sindbad: runtime self-check, before the launch\n")
             NativeBridge.redirectStdio(log.path)
-            val java = org.json.JSONObject(planJson).optJSONObject("java")
-            val home = java?.optString("home").orEmpty()
-            val binary = File(File(home, "bin"), "java").path
-            LaunchLog.note(log.path, "running $binary -version -XshowSettings:properties")
-            val code = VmLauncher.launchJVM(
-                arrayOf(binary, "-version", "-XshowSettings:properties"),
-            )
-            LaunchLog.note(log.path, "the runtime returned $code")
+            val (code, failure) = LaunchRunner(this).selfCheck(planJson, instance)
+            if (failure != null) {
+                LaunchLog.note(log.path, "the self-check could not start the runtime: $failure")
+                LaunchProtocol.writeSelfCheck(this, LaunchProtocol.SelfCheck(false, code, failure))
+                return
+            }
+            LaunchLog.note(log.path, "the runtime returned $code" + if (code == -1) " (the launcher failed before the JVM started)" else "")
             LaunchProtocol.writeSelfCheck(
                 this,
                 LaunchProtocol.SelfCheck(ok = code == 0, exitCode = code, firstLine = firstComplaint(log)),
@@ -193,9 +187,18 @@ class LaunchService : Service() {
         }
     }
 
-    /** The first line the runtime wrote that is not one of ours. */
+    /**
+     * The line worth quoting: the runtime's own complaint, not its first debug line.
+     *
+     * JLI prints `[DEBUG] Done processing args` before it fails, so taking the first line
+     * of the log quoted a line that says nothing. An ERROR or an exception is the answer;
+     * without one, the last thing written is the closest we get.
+     */
     private fun firstComplaint(log: File): String = runCatching {
-        log.readLines().firstOrNull { it.isNotBlank() && !it.startsWith("--- sindbad:") }.orEmpty()
+        val lines = log.readLines().filter { it.isNotBlank() && !it.startsWith("--- sindbad:") }
+        lines.firstOrNull { line ->
+            line.contains("[ERROR]") || line.startsWith("Error") || line.contains("Exception")
+        } ?: lines.lastOrNull().orEmpty()
     }.getOrDefault("")
 
     private fun describe(result: LaunchRun.Result): LaunchResult = when (result) {

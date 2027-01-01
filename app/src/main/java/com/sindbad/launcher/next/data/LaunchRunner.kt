@@ -2,6 +2,10 @@ package com.sindbad.launcher.next.data
 
 import android.content.Context
 import com.sindbad.engine.exec.LaunchRun
+import com.sindbad.engine.exec.RuntimeLoader
+import com.sindbad.engine.exec.VmLauncher
+import com.sindbad.engine.plan.LaunchPlan
+import com.sindbad.engine.plan.PlanParseResult
 import com.sindbad.engine.exec.NativeBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,6 +44,24 @@ class LaunchRunner(private val context: Context) {
                 onStage(stage)
             },
         )
+    }
+
+    /**
+     * Runs the smallest JVM invocation there is, through the same preparation and the same
+     * entry point the launch uses. Returns the exit code and, when it failed before the JVM
+     * started, the reason.
+     */
+    fun selfCheck(planJson: String, instanceId: String): Pair<Int, String?> {
+        NativeBridge.ensureLoaded()?.let { return -1 to "the launch native library did not load: $it" }
+        val parsed = LaunchPlan.parse(toMap(JSONObject(planJson)))
+        if (parsed !is PlanParseResult.Ok) {
+            return -1 to "the plan did not parse, so there was nothing to start"
+        }
+        val platform = AndroidPlatformExec(context, instanceId)
+        RuntimeLoader.prepare(platform, parsed.plan.java)?.let { return -1 to it }
+        val binary = java.io.File(java.io.File(parsed.plan.java.home, "bin"), "java").path
+        val code = VmLauncher.launchJVM(arrayOf(binary, "-version", "-XshowSettings:properties"))
+        return code to null
     }
 
     private fun toMap(json: JSONObject): Map<String, Any?> {
