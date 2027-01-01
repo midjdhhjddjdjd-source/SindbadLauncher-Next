@@ -71,6 +71,9 @@ kotlin {
 }
 
 dependencies {
+    // The engine module owns the runtime packs and the unpack; the app only
+    // drives it. Rust still decides what counts as an installed runtime.
+    implementation(project(":engine"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

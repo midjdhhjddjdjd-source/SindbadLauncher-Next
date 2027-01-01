@@ -42,13 +42,13 @@ import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.LaunchPlanner
+import com.sindbad.launcher.next.data.RuntimeController
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
 import com.sindbad.launcher.next.ui.runtimes.RuntimesScreen
-import java.io.File
 import com.sindbad.launcher.next.ui.settings.SettingsScreen
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import com.sindbad.launcher.next.ui.versions.VersionsScreen
@@ -72,6 +72,7 @@ fun SindbadApp() {
     val repository = remember { VersionRepository() }
     val installEngine = remember { InstallEngine(store) }
     val planner = remember { LaunchPlanner(context, store) }
+    val runtimeController = remember { RuntimeController(context) }
     var planInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }
@@ -160,7 +161,7 @@ fun SindbadApp() {
                 )
 
                 Destination.Runtimes -> RuntimesScreen(
-                    runtimesRoot = File(context.filesDir, "runtimes").path,
+                    controller = runtimeController,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 

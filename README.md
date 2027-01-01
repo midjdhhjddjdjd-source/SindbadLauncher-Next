@@ -6,9 +6,9 @@
 
 ## ما تم اختباره فعليًا
 
-آخر تحديث: 1 يناير 2027، مع أول دفعة كود.
+آخر تحديث: 1 يناير 2027، بعد الرحلة الثالثة على المحاكي.
 
-**ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، مرتين في 1 يناير 2027. وقبله على المضيف: `cargo test` (75 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
+**ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، ثلاث مرات في 1 يناير 2027. وقبله على المضيف: `cargo test` (117 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
 
 **ما يشتغل كما لوحظ على المحاكي:** التطبيق اتثبت وفتح من أول مرة، وما في طلب صلاحيات ولا كراش. الشاشات الأربع ترسم، وقائمة النسخ توصل من داخل التطبيق في 2.2 ثانية (105 نسخ، الأحدث 26.4.1). التثبيت كمل بالكامل: 584.80 ميجا من 584.80، و5473 من 5473 ملف، في حوالي دقيقتين، والحجم على شاشة التثبيتات 584.80 ميجا. شريط التنقل فوق أزرار النظام، والحجم في العربي يقرأ "584.80 MB" بالترتيب، والنوع "إصدار"، والأرقام لاتينية، وتحكم اللغة شغال والتطبيق ظهر في قائمة اللغة لكل تطبيق، وأزرار الشريط عندها أوصاف لقارئ الشاشة.
 
@@ -16,7 +16,11 @@
 
 **عيوب ظهرت في الرحلة الثانية ومصلحة في كوميت لاحق وغير متحققة:** زر "تثبيت جديد" كان مقصوص من فوق، ورقم النسخة كان مكررًا على البطاقة، ومسار التخزين كان فيه شرطتين.
 
-**ما لم يُختبر:** التشغيل، الحسابات، الرندرات، فلتر Snapshots وAll، تثبيت ثانٍ، والوضع الأفقي.
+**الرحلة الثالثة، شاشة خطة التشغيل:** الشاشة ترسم صح، وترفض صح. على 26.4.1 تقول «no Java 25 runtime is installed (installed: none)»، وعلى 1.21.11 نفس الرسالة مع جافا 21. ده يثبت مسار الرفض وإن كل نسخة بتطلب نسخة جافا معينة. ويثبت كمان إن التطبيق ما عندهوش طريقة يثبّت جافا، فما في خطة تقدر تنجح على أي جهاز لحد ما التثبيت ده يوصل.
+
+**عيوب ظهرت في الرحلة الثالثة ومصلحة في كوميت لاحق وغير متحققة:** حجم بطاقة التثبيت كان يقرأ أعلى من إجمالي التنزيل (584.85 مقابل 584.80)، وصفحة الرفض ما كان فيها أي إجراء. البطاقة صارت تعرض رقمين منفصلين: المخطط تنزيله، وعلى القرص. وصفحة الرفض صار فيها زر يفتح شاشة الجافا.
+
+**ما لم يُختبر:** التشغيل، الحسابات، الرندرات، فلتر Snapshots وAll، تثبيت ثانٍ، والوضع الأفقي، وتثبيت الجافا على جهاز، وخطة تنجح بلا رفض.
 
 **ما يشتغل كما لوحظ:** على المضيف فقط: قراءة قائمة نسخ Mojang وفلترتها وترتيبها، بناء خطة التثبيت وحساب البايتات، التحقق بـSHA-1، مسارات الإنستانس وأسماء المجلدات وحساب الرام.
 
@@ -80,9 +84,9 @@ The old repository (`SindbadLauncher`) is frozen at 10.8.11; this is its success
 
 ## What has actually been tested
 
-Last updated: 1 January 2027, with the first drop of code.
+Last updated: 1 January 2027, after the third emulator run.
 
-**What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, twice on 1 January 2027. Before that, on the host: `cargo test` (75 tests) and `cargo check` for `aarch64-linux-android`.
+**What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, three times on 1 January 2027. Before that, on the host: `cargo test` (117 tests) and `cargo check` for `aarch64-linux-android`.
 
 **What works as observed on the emulator:** the app installed and opened on the first try, with no permission prompt and no crash. All four screens render, and the version list arrives from inside the app in 2.2 s (105 versions, latest 26.4.1). An install now completes: 584.80 MB of 584.80 and 5473 of 5473 files in about two minutes, with the size on the Installs screen reading 584.80 MB afterwards. The bottom bar sits above the system buttons, the Arabic size reads "584.80 MB" in order, the kind is "إصدار", digits are Western, the language control works and the app appears in the per-app language list, and the bar cells carry accessibility labels.
 
@@ -90,7 +94,11 @@ Last updated: 1 January 2027, with the first drop of code.
 
 **Defects found on the second run, fixed in a later commit and not yet re-tested:** the New install button was clipped along its top edge, the version number appeared twice on the install card, and the storage path rendered with a double slash.
 
-**Not tested:** launching, accounts, renderers, the Snapshots and All filters, a second install, and landscape.
+**Third run, the launch plan screen:** the screen renders cleanly and refuses correctly. On 26.4.1 it says "no Java 25 runtime is installed (installed: none)", and on 1.21.11 the same with Java 21. That proves the refusal path and the per-version requirement: each version needs the Java it declares. It also proves the app has no way to install a Java runtime yet, so no plan can succeed on any device until that lands.
+
+**Defects found on the third run, fixed in a later commit and not yet re-tested:** the instance card's size read slightly above the download total (584.85 against 584.80), and the refusal screen had no action on it. The card now shows two numbers, the planned download and the on-disk size; the refusal carries a button that opens the Java screen.
+
+**Not tested:** launching, accounts, renderers, the Snapshots and All filters, a second install, landscape, installing a Java runtime on a device, and a plan that succeeds without a refusal.
 
 **What works as observed:** on the host only: reading, filtering and sorting the Mojang version list; building the install plan and its byte accounting; SHA-1 verification; instance paths, folder names and the RAM choice.
 
