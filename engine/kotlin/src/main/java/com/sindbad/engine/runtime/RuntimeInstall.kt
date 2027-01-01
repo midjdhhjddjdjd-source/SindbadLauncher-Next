@@ -41,7 +41,36 @@ data class RuntimePack(
     val packSha256: String? = null,
     /** Where this pack came from: `assets` or `download`. Written into the manifest. */
     val source: String? = null,
-)
+) {
+    /**
+     * The spec the Rust seal takes, as the JSON it parses into `RuntimeSpec`.
+     * The field names are the Rust struct's, so nothing has to be renamed on the
+     * way across.
+     */
+    fun specJson(): String = buildString {
+        append("{\"id\":\"").append(escape(id)).append("\",")
+        append("\"java_major\":").append(javaMajor).append(',')
+        append("\"arch\":\"").append(escape(arch)).append("\",")
+        append("\"jdk8\":").append(jdk8).append(',')
+        append("\"pack_sha256\":").append(packSha256?.let { "\"" + escape(it) + "\"" } ?: "null").append(',')
+        append("\"source\":").append(source?.let { "\"" + escape(it) + "\"" } ?: "null")
+        append("}")
+    }
+}
+
+private fun escape(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
+
+/**
+ * The Rust side of an install. Rust checks the id, checks that the java binary is
+ * where the spec says it is, writes `runtime.json` atomically and returns the
+ * manifest it wrote. The engine never writes that file, so there is one
+ * definition of "installed" in the tree and it lives in Rust.
+ */
+fun interface RuntimeSeal {
+    /** [specJson] is [RuntimePack.specJson]; the return value is the manifest JSON. */
+    fun seal(runtimesRoot: String, id: String, specJson: String): String
+}
 
 /** What an install has done so far, in the shape the game install reports. */
 data class RuntimeInstallProgress(
@@ -71,10 +100,11 @@ data class InstalledRuntime(
  * Installs a runtime pack under `root/<id>/`.
  *
  * The order is the whole point. Everything is unpacked into `<id>.partial`, the
- * `runtime.json` manifest is written last, and only then does the directory take
- * its real name. A directory without that manifest is not installed as far as
- * discovery is concerned, so an interrupted install can never be launched: the
- * old launcher's bug was writing the marker first and unpacking after it.
+ * directory takes its real name only when the unpack finished, and the
+ * `runtime.json` manifest is written last, by Rust. A directory without that
+ * manifest is not installed as far as discovery is concerned, so an interrupted
+ * install can never be launched: the old launcher's bug was writing the marker
+ * first and unpacking after it.
  *
  * The packs carry symlinks (the 21 pack has 133 of them, all relative, for
  * example `legal/jdk.management/LICENSE -> ../java.base/LICENSE`), so an install
@@ -105,7 +135,7 @@ object RuntimeInstaller {
         root: File,
         pack: RuntimePack,
         open: (String) -> InputStream,
-        installedAt: String,
+        seal: RuntimeSeal,
         onProgress: (RuntimeInstallProgress) -> Unit = {},
     ): InstalledRuntime {
         require(pack.id.matches(Regex("[a-z0-9]+"))) { "bad runtime id: ${pack.id}" }
@@ -199,20 +229,22 @@ object RuntimeInstaller {
                 emit(file.name)
             }
 
-            val home = javaHome(staging, pack.jdk8)
-            if (!File(home, "bin/java").isFile) {
-                throw RuntimeInstallException(
-                    "${pack.id}: unpacked without bin/java under ${home.name}"
-                )
-            }
-
-            writeManifest(staging, pack, installedAt)
-
+            // The directory takes its real name first, then Rust seals it: the id
+            // check, the java-binary check and the atomic runtime.json write are all
+            // Rust's. Between the rename and the seal the directory has no manifest,
+            // so discovery does not count it as installed, and a seal that refuses
+            // leaves nothing behind for a later launch to trip over.
             if (target.exists() && !target.deleteRecursively()) {
                 throw RuntimeInstallException("cannot clear the half-unpacked $target")
             }
             if (!staging.renameTo(target)) {
                 throw RuntimeInstallException("cannot move $staging to $target")
+            }
+            try {
+                seal.seal(root.absolutePath, pack.id, pack.specJson())
+            } catch (error: Throwable) {
+                target.deleteRecursively()
+                throw error
             }
             emit(null, finished = true)
             return InstalledRuntime(pack.id, target, javaHome(target, pack.jdk8))
@@ -265,30 +297,6 @@ object RuntimeInstaller {
             }
         }
     }
-
-    private fun writeManifest(dir: File, pack: RuntimePack, installedAt: String) {
-        val text = buildString {
-            append("{\n")
-            append("  \"id\": \"").append(escape(pack.id)).append("\",\n")
-            append("  \"java_major\": ").append(pack.javaMajor).append(",\n")
-            append("  \"arch\": \"").append(escape(pack.arch)).append("\",\n")
-            append("  \"jdk8\": ").append(pack.jdk8).append(",\n")
-            append("  \"pack_sha256\": ")
-            append(pack.packSha256?.let { "\"" + escape(it) + "\"" } ?: "null").append(",\n")
-            append("  \"installed_at\": \"").append(escape(installedAt)).append("\",\n")
-            append("  \"source\": ")
-            append(pack.source?.let { "\"" + escape(it) + "\"" } ?: "null").append("\n")
-            append("}\n")
-        }
-        val temp = File(dir, "$RUNTIME_MANIFEST.tmp")
-        temp.writeText(text)
-        if (!temp.renameTo(File(dir, RUNTIME_MANIFEST))) {
-            throw RuntimeInstallException("cannot write $RUNTIME_MANIFEST in $dir")
-        }
-    }
-
-    private fun escape(value: String): String =
-        value.replace("\\", "\\\\").replace("\"", "\\\"")
 
     /** Counts the bytes read and hashes the same bytes in one pass. */
     private class CountingDigestStream(private val inner: InputStream) : InputStream() {
