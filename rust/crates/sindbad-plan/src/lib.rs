@@ -129,6 +129,41 @@ pub fn discover_runtimes(root: &Path) -> Vec<InstalledRuntime> {
 /// The id is the folder under the runtimes root and nothing else: no prefix, no
 /// display text. `jdk8` is true only for the Java 8 layout, where `java.home` is
 /// the `jre/` child rather than the runtime root.
+/// The install time, in RFC 3339 UTC.
+///
+/// The seal writes the manifest, so the seal stamps the time: that is what gives
+/// the clock one owner. No date crate is pulled in for it; a calendar conversion is
+/// a dozen lines and this crate stays dependency-light.
+pub fn now_rfc3339() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    let days = (seconds / 86_400) as i64;
+    let of_day = seconds % 86_400;
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        of_day / 3600,
+        (of_day % 3600) / 60,
+        of_day % 60
+    )
+}
+
+/// Days since the Unix epoch to a civil date, by Howard Hinnant's algorithm.
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if month <= 2 { year + 1 } else { year }, month as u32, day as u32)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeSpec {
     pub id: String,
@@ -154,7 +189,7 @@ impl RuntimeSpec {
             arch: self.arch.clone(),
             jdk8: self.jdk8,
             pack_sha256: self.pack_sha256.clone(),
-            installed_at: self.installed_at.clone(),
+            installed_at: Some(self.installed_at.clone().unwrap_or_else(now_rfc3339)),
             source: self.source.clone(),
         }
     }
@@ -644,6 +679,26 @@ pub fn build_plan(
             launch_record_path: inputs.launch_record_path.clone(),
         },
     })
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::{civil_from_days, now_rfc3339};
+
+    #[test]
+    fn the_stamp_is_rfc3339_utc() {
+        let stamp = now_rfc3339();
+        assert_eq!(stamp.len(), 20, "{stamp}");
+        assert!(stamp.ends_with('Z'), "{stamp}");
+        assert_eq!(&stamp[4..5], "-");
+        assert_eq!(&stamp[10..11], "T");
+    }
+
+    #[test]
+    fn civil_dates_land_where_they_should() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(20_454), (2026, 1, 1));
+    }
 }
 
 #[cfg(test)]
