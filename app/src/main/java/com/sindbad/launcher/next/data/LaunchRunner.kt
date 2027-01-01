@@ -31,7 +31,7 @@ class LaunchRunner(private val context: Context) {
         val planMap = toMap(JSONObject(planJson))
         return LaunchRun.run(
             planMap = planMap,
-            platform = AndroidPlatformExec(context),
+            platform = AndroidPlatformExec(context, instanceId),
             cancelled = cancelled,
             onStage = { stage ->
                 // The record and the logcat line happen here rather than in the

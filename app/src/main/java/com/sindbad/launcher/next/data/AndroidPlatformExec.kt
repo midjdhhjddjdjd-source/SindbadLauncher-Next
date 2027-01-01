@@ -18,7 +18,10 @@ import java.io.File
  * for the second therefore gets the engine's refusal naming it, which is the
  * honest answer rather than an invented pointer.
  */
-class AndroidPlatformExec(private val context: Context) : PlatformExec {
+class AndroidPlatformExec(
+    private val context: Context,
+    private val instanceId: String = "",
+) : PlatformExec {
 
     override fun setEnv(key: String, value: String) {
         Os.setenv(key, value, true)
@@ -73,6 +76,21 @@ class AndroidPlatformExec(private val context: Context) : PlatformExec {
             .map { it.absolutePath }
             .sorted()
             .toList()
+    }
+
+    /**
+     * The record is written here, on the line before the JVM starts, and not left to the
+     * stage callback alone: the callback fires in the same instant, and the file has to
+     * be on disk before a process that can end without warning takes over.
+     */
+    override fun beforeJvmStart() {
+        if (instanceId.isBlank()) return
+        LaunchAttempt.record(
+            context,
+            instanceId,
+            stage = com.sindbad.engine.exec.LaunchRun.Stage.STARTING,
+            step = "entering the JVM",
+        )
     }
 
     override fun launchJvm(args: Array<String>): Int = VmLauncher.launchJVM(args)

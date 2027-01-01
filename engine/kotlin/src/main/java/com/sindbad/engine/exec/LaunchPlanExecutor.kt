@@ -109,6 +109,9 @@ class LaunchPlanExecutor(
         platform.chdir(plan.exec.cwd)
 
         onStage(LaunchRun.Stage.STARTING)
+        // The last thing written before the JVM takes the process over. After this line
+        // nothing of ours runs again if the JVM ends the process.
+        platform.beforeJvmStart()
         return Result.Ran(platform.launchJvm(plan.exec.args.toTypedArray()), skipped)
     }
 
