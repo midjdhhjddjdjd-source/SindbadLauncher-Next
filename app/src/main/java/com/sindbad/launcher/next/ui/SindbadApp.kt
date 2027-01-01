@@ -25,8 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,10 +41,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.InstallEngine
+import com.sindbad.launcher.next.data.LaunchPlanner
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
+import com.sindbad.launcher.next.ui.plan.PlanScreen
 import com.sindbad.launcher.next.ui.settings.SettingsScreen
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import com.sindbad.launcher.next.ui.versions.VersionsScreen
@@ -56,7 +61,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, Settings }
+private enum class Destination { Play, Versions, Instances, Plan, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -64,6 +69,8 @@ fun SindbadApp() {
     val store = remember { InstanceStore(context) }
     val repository = remember { VersionRepository() }
     val installEngine = remember { InstallEngine(store) }
+    val planner = remember { LaunchPlanner(context, store) }
+    var planInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }
     val current = stack.last()
@@ -137,6 +144,16 @@ fun SindbadApp() {
                     store = store,
                     repository = repository,
                     onOpenSettings = { push(Destination.Settings) },
+                    onOpenPlan = { instanceId ->
+                        planInstance = instanceId
+                        push(Destination.Plan)
+                    },
+                )
+
+                Destination.Plan -> PlanScreen(
+                    planner = planner,
+                    instanceId = planInstance,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
                 Destination.Settings -> SettingsScreen(

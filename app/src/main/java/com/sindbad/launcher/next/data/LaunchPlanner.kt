@@ -1,0 +1,91 @@
+package com.sindbad.launcher.next.data
+
+import android.content.Context
+import com.sindbad.launcher.next.core.CoreException
+import com.sindbad.launcher.next.core.CoreJson
+import com.sindbad.launcher.next.core.PlanPreview
+import com.sindbad.launcher.next.core.RustCore
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Asks Rust for the launch plan of an installed instance.
+ *
+ * Everything that is a decision lives on the other side of the bridge: the
+ * runtime choice, the render size, the classpath, the argument array. This class
+ * only collects the facts a device has, and passes on Rust's answer, including a
+ * refusal, unchanged.
+ */
+class LaunchPlanner(private val context: Context, private val store: InstanceStore) {
+
+    sealed interface Outcome {
+        data class Ready(val plan: PlanPreview) : Outcome
+        data class Refused(val reason: String) : Outcome
+    }
+
+    fun plan(instanceId: String): Outcome {
+        val gameDir = store.gameDir(instanceId)
+        val versionJson = File(gameDir, "versions/$instanceId/$instanceId.json")
+        if (!versionJson.isFile) {
+            return Outcome.Refused("نسخة اللعبة غير مثبتة كاملة: ${versionJson.name} مو موجود")
+        }
+        val target = try {
+            CoreJson.parseTarget(
+                RustCore.nativeLaunchTarget(File(store.root, instanceId).path, "release", 100L),
+            )
+        } catch (error: CoreException) {
+            return Outcome.Refused(error.message ?: "تعذّر بناء هدف التشغيل")
+        }
+        return try {
+            Outcome.Ready(
+                CoreJson.parsePlan(
+                    RustCore.nativeLaunchPlanForDevice(
+                        target,
+                        inputs(instanceId).toString(),
+                        versionJson.readText(),
+                    ),
+                ),
+            )
+        } catch (error: CoreException) {
+            Outcome.Refused(error.message ?: "تعذّر بناء خطة التشغيل")
+        }
+    }
+
+    private fun inputs(instanceId: String): JSONObject {
+        val gameDir = store.gameDir(instanceId)
+        val metrics = context.resources.displayMetrics
+        val runtimesRoot = File(context.filesDir, "runtimes")
+        return JSONObject()
+            .put("launchId", "preview-${System.currentTimeMillis()}")
+            .put("runtimesRoot", runtimesRoot.path)
+            .put("deviceTotalRamMb", store.deviceRamMb())
+            .put("screenWidth", metrics.widthPixels)
+            .put("screenHeight", metrics.heightPixels)
+            .put("globalResolutionRatio", 100)
+            .put("assetsDir", File(gameDir, "assets").path)
+            .put("nativesDir", File(gameDir, "natives/$instanceId").path)
+            .put("lwjglNativesDir", File(gameDir, "lwjgl").path)
+            .put("lwjglVersion", "3.4.3")
+            .put("resolvConf", File(gameDir, "resolv.conf").path)
+            .put("classpath", JSONArray())
+            .put("archHint", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64")
+            .put("rendererId", "ltw")
+            .put("accountUsername", "Moza")
+            .put("accountUuid", "00000000-0000-0000-0000-000000000000")
+            .put("accountTokenSubstituted", true)
+            .put("args", JSONArray())
+            .put("env", JSONObject())
+            .put("runtimeBoundEnv", JSONArray())
+            .put("engineLibraries", JSONArray().put(File(context.applicationInfo.nativeLibraryDir, "libopenal.so").path))
+            .put("cwd", gameDir.path)
+            .put("logPath", File(gameDir, "logs/latest_jvm.log").path)
+            .put("markerDir", File(context.cacheDir, "launch-markers").path)
+            .put("launchRecordPath", File(context.cacheDir, "launch/record.json").path)
+            .put("offlineAccountLogin", true)
+            .put("enableTouchProxy", true)
+            .put("fpeEmulatorModDetected", false)
+            .put("useLocalLanguage", true)
+            .put("hasVulkanBackend", false)
+    }
+}

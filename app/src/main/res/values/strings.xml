@@ -69,6 +69,18 @@
     <string name="settings_language_system">على أندرويد 12 وما قبله، اللغة تتبع لغة الجهاز.</string>
     <string name="settings_core">مكتوب بـRust</string>
 
+    <string name="plan_title">خطة التشغيل</string>
+    <string name="plan_button">خطة التشغيل</string>
+    <string name="plan_runtime">الجافا المختارة</string>
+    <string name="plan_java_home">مسار الجافا</string>
+    <string name="plan_render_size">حجم الرسم</string>
+    <string name="plan_libraries">مكتبات الجافا</string>
+    <string name="plan_arguments">عدد الوسائط</string>
+    <string name="plan_valid">فحص الخطة</string>
+    <string name="plan_valid_yes">سليمة</string>
+    <string name="plan_valid_no">ما عدّت الفحص</string>
+    <string name="plan_refused">الخطة مرفوضة</string>
+
     <string name="loading">بنحمّل…</string>
     <string name="error_generic">صار خطأ غير متوقع.</string>
     <string name="error_no_network">ما في اتصال بالإنترنت.</string>

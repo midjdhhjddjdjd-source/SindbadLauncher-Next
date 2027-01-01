@@ -440,6 +440,16 @@ pub enum VersionType {
 }
 
 impl VersionType {
+    /// The word the engine and the plan use for this kind.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Release => "release",
+            Self::Snapshot => "snapshot",
+            Self::Old => "old",
+            Self::Unknown => "unknown",
+        }
+    }
+
     /// Mojang writes `release`, `snapshot`, `old_beta` and `old_alpha`; the
     /// engine only needs to know old from current.
     pub fn from_manifest_kind(kind: &str) -> Self {

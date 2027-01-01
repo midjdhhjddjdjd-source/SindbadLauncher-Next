@@ -38,7 +38,15 @@ class InstallEngine(private val store: InstanceStore) {
             .orEmpty()
         val assetIndexJson = if (assetIndexUrl.isBlank()) "" else MinecraftNet.fetchText(assetIndexUrl)
 
-        val request = JSONObject().put("arch", currentArch()).toString()
+        // The plan reads this file, so the install has to leave it behind.
+        val versionFile = File(gameDir, "versions/${instance.id}/${instance.id}.json")
+        versionFile.parentFile?.mkdirs()
+        versionFile.writeText(versionJson)
+
+        val request = JSONObject()
+            .put("arch", currentArch())
+            .put("versionDirName", instance.id)
+            .toString()
         val planReply = RustCore.nativeInstallPlan(versionJson, request, assetIndexJson)
         val plan = CoreJson.parseInstallPlan(planReply)
         val planJson = JSONObject(planReply).getJSONObject("plan").toString()

@@ -63,6 +63,18 @@
     <string name="settings_language_system">On Android 12 and older the app follows the device language.</string>
     <string name="settings_core">Written in Rust</string>
 
+    <string name="plan_title">Launch plan</string>
+    <string name="plan_button">Launch plan</string>
+    <string name="plan_runtime">Chosen Java</string>
+    <string name="plan_java_home">Java home</string>
+    <string name="plan_render_size">Render size</string>
+    <string name="plan_libraries">Java libraries</string>
+    <string name="plan_arguments">Argument count</string>
+    <string name="plan_valid">Plan check</string>
+    <string name="plan_valid_yes">valid</string>
+    <string name="plan_valid_no">did not pass</string>
+    <string name="plan_refused">The plan was refused</string>
+
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong.</string>
     <string name="error_no_network">No internet connection.</string>

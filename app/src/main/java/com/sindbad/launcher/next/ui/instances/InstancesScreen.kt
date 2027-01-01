@@ -47,6 +47,7 @@ fun InstancesScreen(
     store: InstanceStore,
     repository: VersionRepository,
     onOpenSettings: () -> Unit,
+    onOpenPlan: (String) -> Unit,
 ) {
     var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
     var sizes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -139,6 +140,15 @@ fun InstancesScreen(
                                 label = stringResource(R.string.label_size),
                                 value = sizes[instance.id]?.let { ltrNumber(it) } ?: "—",
                             )
+                            androidx.compose.material3.TextButton(
+                                onClick = { onOpenPlan(instance.id) },
+                                modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.plan_button),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
                         }
                     }
                 }

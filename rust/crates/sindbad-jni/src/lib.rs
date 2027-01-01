@@ -546,11 +546,20 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         Err(error) => return error_reply(&format!("invalid plan inputs: {error}")),
     };
 
+    let arch_hint = if inputs.arch_hint.is_empty() {
+        "aarch64".to_string()
+    } else {
+        inputs.arch_hint.clone()
+    };
     let mut classpath = inputs.classpath;
+    let mut args = inputs.args;
     if classpath.is_empty() {
-        let game_dir = target.game_home.clone();
-        let arch = if inputs.arch_hint.is_empty() { "aarch64".to_string() } else { inputs.arch_hint.clone() };
-        classpath = sindbad_plan::classpath_for(&version, &game_dir, &target.version_dir_name, &arch);
+        classpath = sindbad_plan::classpath_for(
+            &version,
+            &target.game_home,
+            &target.version_dir_name,
+            &arch_hint,
+        );
     }
     let plan_inputs = PlanInputs {
         launch_id: inputs.launch_id,
@@ -577,7 +586,7 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
             uuid: inputs.account_uuid,
             token_substituted: inputs.account_token_substituted,
         },
-        args: inputs.args,
+        args: args.clone(),
         env: inputs.env,
         runtime_bound_env: inputs.runtime_bound_env,
         engine_libraries: inputs.engine_libraries,
@@ -592,6 +601,46 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         use_local_language: inputs.use_local_language,
         has_vulkan_backend: inputs.has_vulkan_backend,
     };
+
+    // A preview carries no argument array of its own: Rust builds it from the
+    // version and the target, so the screen shows the real command line rather
+    // than one Kotlin assembled by hand.
+    let mut plan_inputs = plan_inputs;
+    if plan_inputs.args.is_empty() {
+        let index_name = version
+            .asset_index
+            .as_ref()
+            .map(|index| index.id.clone())
+            .or_else(|| version.assets.clone())
+            .unwrap_or_default();
+        let launch_ctx = LaunchContext {
+            player_name: plan_inputs.account.username.clone(),
+            uuid: plan_inputs.account.uuid.clone(),
+            access_token: "0".to_string(),
+            user_type: "legacy".to_string(),
+            game_dir: target.game_home.clone(),
+            assets_dir: plan_inputs.assets_dir.clone(),
+            asset_index: index_name,
+            natives_dir: plan_inputs.natives_dir.clone(),
+            classpath: plan_inputs.classpath.clone(),
+            ram_mb: target.settings.clamped_ram_mb(),
+            launcher_name: "Sindbad".to_string(),
+            launcher_version: "0.1.0".to_string(),
+            version_name: version.id.clone(),
+            version_type: target.version_type.label().to_string(),
+            width: plan_inputs.screen_width,
+            height: plan_inputs.screen_height,
+            clientid: String::new(),
+            xuid: String::new(),
+            extra_jvm_args: Vec::new(),
+            extra_game_args: Vec::new(),
+        };
+        let rule_ctx = sindbad_manifest::rules::RuleContext::android(&arch_hint);
+        match sindbad_launch::build(&version, &launch_ctx, &rule_ctx) {
+            Ok(launch) => plan_inputs.args = launch.argv(),
+            Err(error) => return error_reply(&error.to_string()),
+        }
+    }
 
     let plan: EnginePlan = match sindbad_plan::build_plan(&target, &version, &plan_inputs) {
         Ok(plan) => plan,

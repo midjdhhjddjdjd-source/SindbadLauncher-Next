@@ -52,4 +52,16 @@ object RustCore {
     external fun nativeVerifyFile(path: String, expectedSha1: String): String
 
     external fun nativeFormatBytes(bytes: Long): String
+
+    external fun nativeLaunchTarget(
+        instanceRoot: String,
+        versionType: String,
+        globalRatio: Long,
+    ): String
+
+    external fun nativeLaunchPlanForDevice(
+        targetJson: String,
+        inputsJson: String,
+        versionJson: String,
+    ): String
 }

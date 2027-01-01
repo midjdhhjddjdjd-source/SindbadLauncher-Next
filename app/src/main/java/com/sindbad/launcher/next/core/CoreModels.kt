@@ -47,6 +47,19 @@ data class InstallProgress(
     val fraction: Float get() = (percentBp / 10_000f).coerceIn(0f, 1f)
 }
 
+/** What the plan screen shows: the decision Rust reached, not a guess. */
+data class PlanPreview(
+    val runtimeName: String,
+    val javaHome: String,
+    val isJdk8: Boolean,
+    val renderWidth: Int,
+    val renderHeight: Int,
+    val dlopenCount: Int,
+    val engineLibraryCount: Int,
+    val argCount: Int,
+    val valid: Boolean,
+)
+
 data class InstanceRow(
     val id: String,
     val name: String,
@@ -154,6 +167,28 @@ object CoreJson {
     }
 
     fun parseMatches(json: String): Boolean = JSONObject(json).requireOk().optBoolean("matches", false)
+
+    /** The target JSON out of a `launch_target` reply, ready to hand back to Rust. */
+    fun parseTarget(json: String): String = JSONObject(json).requireOk().getJSONObject("target").toString()
+
+    fun parsePlan(json: String): PlanPreview {
+        val root = JSONObject(json).requireOk()
+        val plan = root.getJSONObject("plan")
+        val java = plan.getJSONObject("java")
+        val derived = plan.getJSONObject("derived")
+        val exec = plan.getJSONObject("exec")
+        return PlanPreview(
+            runtimeName = java.optString("runtime_name", ""),
+            javaHome = java.optString("home", ""),
+            isJdk8 = java.optBoolean("is_jdk8", false),
+            renderWidth = derived.optInt("render_width", 0),
+            renderHeight = derived.optInt("render_height", 0),
+            dlopenCount = java.optJSONArray("dlopen_libraries")?.length() ?: 0,
+            engineLibraryCount = exec.optJSONArray("engine_libraries")?.length() ?: 0,
+            argCount = exec.optJSONArray("args")?.length() ?: 0,
+            valid = root.optBoolean("valid", false),
+        )
+    }
 
     fun filterJson(kind: VersionFilterKind, query: String): String {
         val kinds = when (kind) {
