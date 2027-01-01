@@ -37,7 +37,7 @@ happened to see.
 |---|---|
 | `renderer` | string, renderer id |
 | `driver` | string, Vulkan driver id |
-| `graphics_api` | enum: `egl`, `virgl`, `ltw`, `ng_gl4es`, `gl4es`, `kopper_zink`, `mobile_glues`, `freedreno`, `panfrost` |
+| `graphics_api` | enum: `default`, `opengl`, `default_opengl`, `vulkan`, `auto` (how options.txt is forced, never a renderer) |
 | `java_runtime` | string |
 | `jvm_args` | string, verbatim |
 | `game_args` | string, verbatim |
@@ -119,6 +119,31 @@ Three points that matter more than the table:
    rule, not a port: forcing Vulkan only makes sense where the renderer can present
    Vulkan, which is the two Vulkan drivers.
 3. `graphics_api` and `renderer` are never interchangeable. See the enum above.
+
+## The graphics API option
+
+`settings.graphics_api` reaches the game through the instance's `options.txt`, as the key
+`preferredGraphicsBackend`. It is written only when the version's client jar contains
+`net/minecraft/client/PreferredGraphicsApi.class`. When that entry is missing the key is
+not written at all, whatever the setting says, because the game would ignore it.
+
+The value is the setting name in lower case and quoted, since `options.txt` stores a
+string option with its quotes:
+
+| setting | written | when |
+|---|---|---|
+| `default` | `"default"` | only when the key is absent |
+| `opengl` | `"opengl"` | always |
+| `default_opengl` | `"opengl"` | only when the key is absent |
+| `vulkan` | `"vulkan"` | always |
+| `auto` | nothing | never, the file is left untouched |
+
+`default_opengl` writes the same literal as `opengl`; the two differ only in whether an
+existing value is overwritten. There is no `default_opengl` value in the file, and a
+written `"default_opengl"` is not something the game reads.
+
+Old code: `game/launch/GraphicsApiChoice.kt` for the key, the support check and the write
+rules, `game/version/installed/VersionConfig.kt:406` for the literals.
 
 ## The manifest id
 
