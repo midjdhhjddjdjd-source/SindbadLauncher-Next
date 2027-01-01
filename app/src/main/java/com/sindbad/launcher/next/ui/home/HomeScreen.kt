@@ -22,9 +22,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.InstanceRow
+import androidx.compose.ui.platform.LocalContext
 import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.LaunchAttempt
 import com.sindbad.launcher.next.ui.components.BigPrimaryButton
+import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.EmptyState
+import com.sindbad.launcher.next.ui.components.FailureCard
+import com.sindbad.launcher.next.ui.components.diagnosticReport
 import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.Panel
@@ -42,8 +47,13 @@ fun HomeScreen(
     store: InstanceStore,
     onOpenInstances: () -> Unit,
     onOpenSettings: () -> Unit,
+    onLaunch: (String) -> Unit,
 ) {
+    val appContext = LocalContext.current
     var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
+    // A launch runs the JVM in this process, so an attempt that ended the app
+    // leaves nothing but its record. That is what this shows on the next start.
+    val interrupted = remember { LaunchAttempt.read(appContext) }
 
     LaunchedEffect(Unit) {
         instances = withContext(Dispatchers.IO) { runCatching { store.list() }.getOrDefault(emptyList()) }
@@ -96,10 +106,27 @@ fun HomeScreen(
                     Spacer(Modifier.height(SindbadDimens.Gap))
                     BigPrimaryButton(
                         text = stringResource(R.string.home_play),
-                        enabled = false,
-                        onClick = {},
-                        caption = stringResource(R.string.home_launch_next_milestone),
+                        enabled = true,
+                        onClick = { onLaunch(instance.id) },
+                        caption = stringResource(R.string.home_launch_caption),
                     )
+                    interrupted?.let { attempt ->
+                        Spacer(Modifier.height(SindbadDimens.Gap))
+                        FailureCard(
+                            context = appContext,
+                            title = stringResource(R.string.home_last_attempt_title),
+                            blame = Blame.App,
+                            message = stringResource(R.string.home_last_attempt_stage) + " " +
+                                attempt.stage + " · " + attempt.step,
+                            report = diagnosticReport(
+                                context = appContext,
+                                area = "launch of " + attempt.instance,
+                                headline = stringResource(R.string.home_last_attempt_title),
+                                message = attempt.reason ?: "",
+                                extra = "Stage reached: " + attempt.stage + "\nStep: " + attempt.step,
+                            ),
+                        )
+                    }
                     if (current.size > 1) {
                         Spacer(Modifier.height(SindbadDimens.SectionGap))
                         Text(

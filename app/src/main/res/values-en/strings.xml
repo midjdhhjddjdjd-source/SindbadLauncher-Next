@@ -12,7 +12,9 @@
     <string name="home_no_instance_body">Install a Minecraft version, and the Play button becomes ready.</string>
     <string name="home_create_instance">Install a version</string>
     <string name="home_play">Play</string>
-    <string name="home_launch_next_milestone">This build launches from Installs: open an instance there and press Launch.</string>
+<string name="home_launch_caption">Launches the first instance, same path as the Installs screen</string>
+    <string name="home_last_attempt_title">The last launch did not finish</string>
+    <string name="home_last_attempt_stage">Stopped at:</string>
 
     <string name="versions_title">Versions</string>
     <string name="versions_filter_all">All</string>
@@ -101,9 +103,10 @@
     <string name="launch_title">Launch</string>
     <string name="launch_running">Starting…</string>
     <string name="launch_share_log">Share log</string>
-    <string name="launch_previous_attempt">The last attempt did not return</string>
     <string name="launch_log_missing">No log was written: the run stopped before the JVM started, so there is nothing to send.</string>
     <string name="launch_share_error">Share this error</string>
+    <string name="launch_died_title">The launch ended without a result</string>
+    <string name="launch_died_body">The launch process went without returning an outcome. That is not a fault in your setup. The last stage it reached:</string>
     <string name="failure_blame_app">This is a gap or a bug in the app, not in your device.</string>
     <string name="failure_blame_setup">This is about your setup on this device, and there is something you can do.</string>
     <string name="failure_blame_connection">This is about the connection, not the app.</string>

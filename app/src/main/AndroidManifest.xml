@@ -24,6 +24,14 @@
             </intent-filter>
         </activity>
 
+        <!-- The launch runs here, not in the app's process: the JVM ends the
+             process it runs in, and in the main process that is the launcher
+             disappearing. -->
+        <service
+            android:name=".launch.LaunchService"
+            android:exported="false"
+            android:process=":game" />
+
         <!-- The launch log is shared as a file, so it needs a content URI. The
              provider exposes only the app's own files and cache directories. -->
         <provider
