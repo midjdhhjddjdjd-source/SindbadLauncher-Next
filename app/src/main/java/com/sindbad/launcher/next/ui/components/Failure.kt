@@ -133,6 +133,7 @@ fun diagnosticReport(
     headline: String,
     message: String,
     extra: String? = null,
+    warnings: List<String> = emptyList(),
 ): String = buildString {
     appendLine("Sindbad Launcher " + BuildConfig.VERSION_NAME + " (pack: " + BuildConfig.PACK_MODE + ")")
     appendLine("Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")")
@@ -144,4 +145,8 @@ fun diagnosticReport(
     appendLine("What: " + headline)
     message.takeIf { it.isNotBlank() }?.let { appendLine("Detail: " + it) }
     extra?.takeIf { it.isNotBlank() }?.let { appendLine(it) }
+    if (warnings.isNotEmpty()) {
+        appendLine("Warnings (" + warnings.size + "):")
+        warnings.forEach { appendLine("  " + it) }
+    }
 }

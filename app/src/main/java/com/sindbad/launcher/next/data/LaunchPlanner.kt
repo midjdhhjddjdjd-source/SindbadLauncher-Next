@@ -20,7 +20,12 @@ import java.io.File
 class LaunchPlanner(private val context: Context, private val store: InstanceStore) {
 
     sealed interface Outcome {
-        data class Ready(val plan: PlanPreview, val planJson: String) : Outcome
+        data class Ready(
+            val plan: PlanPreview,
+            val planJson: String,
+            /** What the seal noted about the runtime the plan chose. */
+            val runtimeWarnings: List<String> = emptyList(),
+        ) : Outcome
         data class Refused(val reason: String) : Outcome
     }
 
@@ -43,9 +48,17 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
                 inputs(instanceId).toString(),
                 versionJson.readText(),
             )
+            val plan = CoreJson.parsePlan(reply)
+            val warnings = runCatching {
+                CoreJson.parseRuntimes(RustCore.nativeRuntimeList(File(context.filesDir, "runtimes").path))
+                    .firstOrNull { it.id == plan.runtimeName }
+                    ?.warnings
+                    ?: emptyList()
+            }.getOrDefault(emptyList())
             Outcome.Ready(
-                plan = CoreJson.parsePlan(reply),
+                plan = plan,
                 planJson = CoreJson.planJson(reply),
+                runtimeWarnings = warnings,
             )
         } catch (error: CoreException) {
             Outcome.Refused(error.message ?: "تعذّر بناء خطة التشغيل")
