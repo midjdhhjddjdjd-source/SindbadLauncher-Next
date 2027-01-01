@@ -369,6 +369,12 @@ fn arch_candidates(segment: &str) -> Vec<String> {
 /// segment matches a real directory the answer is plain `lib`, not a failure: an
 /// unknown arch should still produce a plan, and a missing library then names
 /// itself instead of dlopen failing blind.
+///
+/// The plain `lib` answer is the normal case for our own packs, not an edge case.
+/// Their ABI pack lays the libraries flat: `lib/libjli.so` and
+/// `lib/server/libjvm.so`, with no `lib/<arch>/` directory anywhere. `lib/<arch>`
+/// is the old launcher's JDK 8 layout, and the walk above is there for a runtime
+/// that still has it.
 pub fn runtime_lib_dir(runtime: &InstalledRuntime) -> PathBuf {
     let base = runtime_base(runtime);
     let lib = base.join("lib");
@@ -991,6 +997,42 @@ mod dlopen_tests {
     fn touch(path: &Path) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::File::create(path).unwrap();
+    }
+
+    fn flat_root(name: &str, id: &str, major: u32) -> PathBuf {
+        let mut root = std::env::temp_dir();
+        root.push(format!("sindbad-plan-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&root);
+        let dir = root.join(id);
+        fs::create_dir_all(&dir).unwrap();
+        let mut manifest = fs::File::create(dir.join(RUNTIME_MANIFEST)).unwrap();
+        write!(
+            manifest,
+            r#"{{"id":"{id}","java_major":{major},"arch":"x86_64","jdk8":false,"source":"test"}}"#
+        )
+        .unwrap();
+        root
+    }
+
+    #[test]
+    fn a_pack_with_a_flat_lib_directory_resolves_to_it() {
+        let root = flat_root("flatlib", "jre25", 25);
+        let dir = root.join("jre25");
+        fs::create_dir_all(dir.join("lib/server")).unwrap();
+        fs::write(dir.join("lib/libjli.so"), b"x").unwrap();
+        fs::write(dir.join("lib/server/libjvm.so"), b"x").unwrap();
+
+        let runtime = discover_runtimes(&root)
+            .into_iter()
+            .find(|runtime| runtime.manifest.id == "jre25")
+            .expect("the runtime is installed");
+
+        // Our packs have no lib/<arch> directory, so the fallback is the answer.
+        assert_eq!(runtime_lib_dir(&runtime), dir.join("lib"));
+
+        let libraries = dlopen_libraries(&runtime);
+        assert_eq!(libraries[0], dir.join("lib/libjli.so").to_string_lossy());
+        assert_eq!(libraries[1], dir.join("lib/server/libjvm.so").to_string_lossy());
     }
 
     #[test]

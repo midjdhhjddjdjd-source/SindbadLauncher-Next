@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,14 +120,18 @@ fun BigPrimaryButton(
 }
 
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    // A card stacks its contents. This was a Box, which drew every child at the
+    // same origin: a card with a title, a value and a button printed all three on
+    // top of each other, and every caller that looked broken was one of these.
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(SindbadDimens.CardRadius))
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(SindbadDimens.CardRadius))
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
     ) {
         content()
     }

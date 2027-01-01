@@ -40,7 +40,18 @@ class AndroidPlatformExec(private val context: Context) : PlatformExec {
         NativeBridge.setLdLibraryPath(path)
     }
 
-    override fun dlopen(path: String): String? = NativeBridge.dlopen(path)
+    /**
+     * The loader's own words, plus whether the file was there at all. A missing
+     * file and a library whose dependency is missing both fail here, and they
+     * look identical without that second fact, which is what makes one device run
+     * enough to tell them apart.
+     */
+    override fun dlopen(path: String): String? {
+        val error = NativeBridge.dlopen(path) ?: return null
+        val file = File(path)
+        val present = if (file.isFile) "present, ${file.length()} bytes" else "not on disk"
+        return "$error [$present]"
+    }
 
     override fun listSharedLibraries(dir: String): List<String> {
         val root = File(dir)
