@@ -6,9 +6,9 @@
 
 ## ما تم اختباره فعليًا
 
-آخر تحديث: 1 يناير 2027، بعد الرحلة السادسة على المحاكي.
+آخر تحديث: 1 يناير 2027، بعد الرحلة السابعة عشرة على المحاكي. الرحلة 18 موقوفة على حد التجارب المجانية في خدمة المحاكي.
 
-**ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، ست مرات في 1 يناير 2027. وقبله على المضيف: `cargo test` (117 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
+**ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، سبع عشرة مرة في 1 يناير 2027. وقبله على المضيف: `cargo test` (137 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
 
 **ما يشتغل كما لوحظ على المحاكي:** التطبيق اتثبت وفتح من أول مرة، وما في طلب صلاحيات ولا كراش. الشاشات الأربع ترسم، وقائمة النسخ توصل من داخل التطبيق في 2.2 ثانية (105 نسخ، الأحدث 26.4.1). التثبيت كمل بالكامل: 584.80 ميجا من 584.80، و5473 من 5473 ملف، في حوالي دقيقتين، والحجم على شاشة التثبيتات 584.80 ميجا. شريط التنقل فوق أزرار النظام، والحجم في العربي يقرأ "584.80 MB" بالترتيب، والنوع "إصدار"، والأرقام لاتينية، وتحكم اللغة شغال والتطبيق ظهر في قائمة اللغة لكل تطبيق، وأزرار الشريط عندها أوصاف لقارئ الشاشة.
 
@@ -24,11 +24,15 @@
 
 **الرحلة السادسة، سبب محدد:** نفس المسار، بس الرسالة بقت تقول السبب: `libc++_shared.so` مش موجود وهو مطلوب لـ`libjli.so`، والملف نفسه موجود (56,832 بايت). كمان بطاقة النتيجة بقت مقروءة بعد ما اتصلح `Panel` (كان `Box`، وكل بطاقة فيها أكتر من عنصر كانت بترسمهم فوق بعض). وعيب ظهر في نفس الرحلة: زر "شارك السجل" كان يبعت مسار الملف كنص، والملف أصلاً ما كانش موجود؛ صار يبعت الملف نفسه كـcontent URI، ولما ما يكون في سجل يقول كده بدل ما يبعت مسار ميت.
 
+**الرحلات من السابعة إلى السابعة عشرة، من سجل التشغيل:** الرحلة 7 ركّبت حزمة ARM64 على محاكي x86_64؛ والرحلة 10 انتهت بعملية خرجت بالكود 1؛ والرحلة 12 مات فيها الابن وبقيت الشاشة معلّقة؛ والرحلة 13 رمت `UnsatisfiedLinkError` على `redirectStdio` ودخلت حلقة كراش؛ والرحلة 14 أظهرت بطاقة DIED بشكل صحيح؛ والرحلة 16 تجمّدت العملية؛ والرحلة 17 بدأت الجافا فعليًا وماتت على `ClassNotFoundException: net.minecraft.client.main.Main`، والسبب أن serde كان يقرأ `version_dir_name` والتطبيق يبعت `versionDirName`، فالجار اتثبت في مجلد والكلاس باث كان يشير لغيره، وهو مصلَّح ومغطى باختبارين.
+
+**والنتيجة الأهم من السجل:** ما في نافذة لعبة في هذا الكود أصلًا: لا EGL ولا سطح ولا جسر إدخال، لا في `app/` ولا في `engine/`. الجافا تبدأ وماين كرافت ما عنده وين ترسم. كل رحلة لحد الآن كانت تصلّح الطريق لحد الحافة.
+
 **عيوب ظهرت في الرحلة الرابعة ومصلحة في كوميت لاحق وغير متحققة:** شاشة الجافا كانت مكسورة التخطيط (زر التثبيت فوق الصف، والحجم فوق نص تاني، ومسار الجافا يلتف فوق النص) وأعيد بناؤها بصف اسم وحالة على الشمال وحجم على اليمين والزر في سطر لوحده والمسار في سطر تحته؛ ولافتة "مع التطبيق" كانت غلط في بناء التنزيل وصارت تتبع وضع الحزمة في البناء؛ وحجم الرسم طلع 576 × 1157 على شاشة 720 × 1616 لأن الارتفاع اتاخد من نافذة التطبيق (1446) مش من الشاشة، والصح 576 × 1292؛ وعلى شاشة الخطة مسار الجافا كان يلتف تحت عمود اللافتة وصار اللافتة فوق القيمة.
 
 **عيوب ظهرت في الرحلة الثالثة ومصلحة في كوميت لاحق وغير متحققة:** حجم بطاقة التثبيت كان يقرأ أعلى من إجمالي التنزيل (584.85 مقابل 584.80)، وصفحة الرفض ما كان فيها أي إجراء. البطاقة صارت تعرض رقمين منفصلين: المخطط تنزيله، وعلى القرص. وصفحة الرفض صار فيها زر يفتح شاشة الجافا.
 
-**ما لم يُختبر:** التشغيل، الحسابات، الرندرات، فلتر Snapshots وAll، تثبيت ثانٍ، والوضع الأفقي، وتثبيت الجافا على جهاز، وخطة تنجح بلا رفض.
+**ما لم يُختبر:** التشغيل (ما في نافذة لعبة بعد)، الحسابات، الرندرات، فلتر Snapshots وAll، تثبيت ثانٍ، والوضع الأفقي، وإدارة الإنستانسات وإعداداتها وصفحة السجل (كتبت بعد آخر رحلة، وما شُغّلت على محاكي)، وخطة تنجح بلا رفض.
 
 **ما يشتغل كما لوحظ:** على المضيف فقط: قراءة قائمة نسخ Mojang وفلترتها وترتيبها، بناء خطة التثبيت وحساب البايتات، التحقق بـSHA-1، مسارات الإنستانس وأسماء المجلدات وحساب الرام.
 
@@ -44,13 +48,17 @@
 - قائمة نسخ ماين كرافت: تُجلب من Mojang، وتُقرأ وتُفلتر وتُرتَّب داخل الـRust (`sindbad-manifest`).
 - تثبيت نسخة: الخطة تُبنى في الـRust (العميل + المكتبات + Assets)، والعدّاد يعرض البايتات المنزّلة من الإجمالي وعدد الملفات، وكل رقم يجي من نفس مصدر الحساب في الـRust (`sindbad-download`).
 - التحقق من الملفات بـSHA-1 قبل استخدامها (`sindbad-hash`).
-- إنشاء إنستانس: مجلد لكل إنستانس، إعداداته، وحساب الرام حسب ذاكرة الجهاز (1024 ميجا على جهاز 3 جيجا، و0.8 من دقة العرض).
+- إنشاء إنستانس: مجلد لكل إنستانس، إعداداته، وحساب الرام حسب ذاكرة الجهاز (1024 ميجا على جهاز 3 جيجا، و0.8 من دقة العرض). النسخة تختار من قائمة Mojang بفلتر بحث، والرام تختار من أزرار أو «تلقائي»، والنسخة اللي عندها إنستانس ما تنعاد.
+- إدارة الإنستانس: إعادة تسمية (الاسم والمجلد ومجلد النسخة مع json وjar)، وحذف خلف تأكيد يسمّي اللي بينحذف. البطاقة اللي نسختها مو مثبتة تقول كده وتعرض «ثبّت النسخة» بدل زر العب.
+- إعدادات لكل إنستانس: الرام، الرندرر، طريقة الرسوميات (`options.txt`، وبس إذا كانت النسخة تقرا المفتاح)، واسم اللاعب بدون حساب. البطاقة والخطة تقرا نفس الإعدادات.
+- صفحة سجل لكل إنستانس: عدد الأسطر، المسار، آخر الملف، تحديث، ومشاركة الملف كامل.
 - بناء APK لكل معمارية من GitHub Actions، واختبارات Rust على المضيف.
 
 ## اللي ما يشتغل بعد
 
 - **التشغيل.** زر «العب» موجود ومقفول، ومكتوب تحته إن التشغيل في المرحلة الجاية. ما في تشغيل وهمي ولا شاشة لعبة مزيفة.
-- الحسابات (مايكروسوفت/ely.by)، الرندرات (LTW وغيرها)، الجافا على الطلب، صفحة اللوج والمشاركة، الاستيراد من لانشرات ثانية.
+- **نافذة اللعبة** (EGL والسطح وجسر الإدخال): بدونها الجافا تبدأ وما في وين ترسم. هذا أكبر شي ناقص.
+- الحسابات (مايكروسوفت/ely.by)، المودات، الشيدرات، حزم الموارد، ومدير التنزيلات، والاستيراد من لانشرات ثانية.
 - توقيع الإصدار: البناء الحالي debug، وتوقيع الإصدار يحتاج مفتاح سندباد الخاص اللي مو موجود في هذا المستودع.
 
 ## التحميل
@@ -92,9 +100,9 @@ The old repository (`SindbadLauncher`) is frozen at 10.8.11; this is its success
 
 ## What has actually been tested
 
-Last updated: 1 January 2027, after the sixth emulator run.
+Last updated: 1 January 2027, after the seventeenth emulator run. Run 18 is held on the emulator service's free-trial limit.
 
-**What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, six times on 1 January 2027. Before that, on the host: `cargo test` (117 tests) and `cargo check` for `aarch64-linux-android`.
+**What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, seventeen times on 1 January 2027. Before that, on the host: `cargo test` (137 tests) and `cargo check` for `aarch64-linux-android`.
 
 **What works as observed on the emulator:** the app installed and opened on the first try, with no permission prompt and no crash. All four screens render, and the version list arrives from inside the app in 2.2 s (105 versions, latest 26.4.1). An install now completes: 584.80 MB of 584.80 and 5473 of 5473 files in about two minutes, with the size on the Installs screen reading 584.80 MB afterwards. The bottom bar sits above the system buttons, the Arabic size reads "584.80 MB" in order, the kind is "إصدار", digits are Western, the language control works and the app appears in the per-app language list, and the bar cells carry accessibility labels.
 
@@ -110,11 +118,15 @@ Last updated: 1 January 2027, after the sixth emulator run.
 
 **Sixth run, a specific reason:** same path, but the message now says why: `libc++_shared.so` is missing and `libjli.so` needs it, and the file itself is there at 56,832 bytes. The outcome card is readable too, after `Panel` was fixed (it was a `Box`, so every card with more than one child drew them on top of each other). One defect from the same run: Share log sent the log's path as text, and on that failure the file did not exist at all. It now sends the file itself as a content URI, and says there is no log when there is none, instead of handing over a dead path.
 
+**Runs seven to seventeen, from the run log:** run 7 installed an ARM64 pack on an x86_64 emulator; run 10 ended with the process exiting with code 1; run 12's child died and the screen stayed stuck; run 13 threw `UnsatisfiedLinkError` on `redirectStdio` and entered a crash loop; run 14 showed the DIED card correctly; run 16 froze the process; run 17 finally started the JVM and died on `ClassNotFoundException: net.minecraft.client.main.Main`, because serde read `version_dir_name` while the app sent `versionDirName`, so the jar was installed in one folder and the classpath pointed at another. That is fixed and covered by two tests.
+
+**The finding that matters most from that log:** there is no game window in this code at all. No EGL, no surface, no input bridge, in `app/` or in `engine/`. The JVM starts and Minecraft has nowhere to draw, so every run so far was repairing the road up to a cliff.
+
 **Defects found on the fourth run, fixed in a later commit and not yet re-tested:** the Java screen's layout was broken (the install pill sat over the row, the size text printed over another string, and the java home wrapped over its label) and is rebuilt with the name and state on the left, the size on the right, the pill on its own line and the java home on its own line below; the "Ships with the app" label was wrong in a download build and now follows the build's pack mode; the render size read 576 x 1157 on a 720 x 1616 screen because the height came from the app window (1446) rather than the screen, and should be 576 x 1292; and on the plan screen the java home wrapped under the label column, so long values now sit under their label instead of beside it.
 
 **Defects found on the third run, fixed in a later commit and not yet re-tested:** the instance card's size read slightly above the download total (584.85 against 584.80), and the refusal screen had no action on it. The card now shows two numbers, the planned download and the on-disk size; the refusal carries a button that opens the Java screen.
 
-**Not tested:** launching, accounts, renderers, the Snapshots and All filters, a second install, landscape, installing a Java runtime on a device, and a plan that succeeds without a refusal.
+**Not tested:** launching (there is no game window yet), accounts, renderers, the Snapshots and All filters, a second install, landscape, instance management, instance settings and the log page (all written after the last run and never run on an emulator), and a plan that succeeds without a refusal.
 
 **What works as observed:** on the host only: reading, filtering and sorting the Mojang version list; building the install plan and its byte accounting; SHA-1 verification; instance paths, folder names and the RAM choice.
 
@@ -130,13 +142,17 @@ The available emulator is x86_64, Android 17, about 2.4 GB of RAM. It proves the
 - The Minecraft version list is fetched from Mojang, then parsed, filtered and sorted inside Rust (`sindbad-manifest`).
 - Installing a version: the plan is built in Rust (client, libraries, assets) and the progress line shows bytes done of total plus the file count, all computed in `sindbad-download`.
 - Files are verified by SHA-1 before they are used (`sindbad-hash`).
-- Instances: one folder each, its config, and RAM chosen from the device's memory (1024 MB on a 3 GB phone, 0.8 render scale).
+- Instances: one folder each, its config, and RAM chosen from the device's memory (1024 MB on a 3 GB phone, 0.8 render scale). The version is picked from the Mojang list with a search filter, the RAM is picked from chips or Auto, and a version that already has an instance is refused.
+- Instance management: rename (the name, the folder, and the version folder with its json and jar) and delete behind a confirmation that names what goes. A card whose version is not installed says so and offers the install instead of a Play that would refuse.
+- Per-instance settings: RAM, renderer, the graphics backend written into `options.txt` (only when the version reads the key), and an offline player name. The card and the plan read the same settings.
+- A log page per instance: the line count, the path, the end of the file, a refresh, and the whole file behind Share.
 - Per-ABI APKs built in GitHub Actions, and Rust tests on the host.
 
 ## What does not work yet
 
 - **Launching.** The Play button is present and disabled, with a line saying launching arrives in the next milestone. Nothing is faked.
-- Accounts, renderers (LTW and friends), on-demand Java, the log page with share and crash report, imports from other launchers.
+- **The game window** (EGL, surface, input bridge): without it the JVM starts and there is nowhere to draw. This is the largest missing piece.
+- Accounts, mods, shaders, resource packs, the downloads manager, and imports from other launchers.
 - Release signing: the current build is debug-signed. Release signing needs Sindbad's private key, which is not in this repository.
 
 ## Download
