@@ -96,7 +96,7 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("runtimeBoundEnv", JSONArray().put("DALVIK_JAVAVM"))
             .put("engineLibraries", JSONArray().put(File(context.applicationInfo.nativeLibraryDir, "libopenal.so").path))
             .put("cwd", gameDir.path)
-            .put("logPath", File(gameDir, "logs/latest_jvm.log").path)
+            .put("logPath", LaunchProtocol.logPath(context, instanceId).path)
             .put("markerDir", File(context.cacheDir, "launch-markers").path)
             // One record, one path: the app writes the attempt as it goes, and the
             // plan carries the same file so the engine and the app cannot disagree

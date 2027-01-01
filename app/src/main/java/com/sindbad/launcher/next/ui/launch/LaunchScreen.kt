@@ -304,9 +304,21 @@ private fun launchReport(
             )
         }
         stage?.let { appendLine("Stage reached: " + it) }
-        appendLine(
-            "Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath,
-        )
+        val log = File(logPath)
+        if (logPath.isBlank() || !log.isFile) {
+            appendLine("Log: none written")
+        } else {
+            appendLine("Log: " + logPath)
+            // The JVM's own words are the only thing that can explain a silent
+            // exit, so the tail travels with the report rather than behind a
+            // second action the reader may not have.
+            val tail = runCatching { log.readText().lines().takeLast(30).joinToString("\n") }
+                .getOrNull()
+            if (!tail.isNullOrBlank()) {
+                appendLine("Log tail:")
+                appendLine(tail)
+            }
+        }
     }
     return diagnosticReport(
         context = appContext,

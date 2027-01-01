@@ -49,17 +49,83 @@ object LaunchProtocol {
 
     /** The result the child writes, and the app reads. */
     const val EXTRA_PLAN = "com.sindbad.launcher.next.PLAN"
+    const val EXTRA_MODE = "com.sindbad.launcher.next.MODE"
+
+    /** The real launch. */
+    const val MODE_LAUNCH = "launch"
+
+    /**
+     * The runtime self-check: the smallest JVM invocation there is, through the same
+     * entry point the launch uses, in its own process. It answers one question the launch
+     * cannot: whether this runtime starts at all on this device, separately from
+     * Minecraft, the renderer and the classpath.
+     */
+    const val MODE_SELF_CHECK = "selfcheck"
     const val EXTRA_INSTANCE = "com.sindbad.launcher.next.INSTANCE"
 
     fun resultFile(context: Context): File =
         File(File(context.filesDir, "launch"), "result.json")
 
-    /** Where the child points the JVM's stdout and stderr. */
-    fun stdioPath(context: Context): File =
-        File(File(context.filesDir, "launch"), "stdio.log")
+    /**
+     * The launch log: one path, used by the plan, by the child's stdio redirect,
+     * by the card and by the share.
+     *
+     * It lives with the instance rather than with the launch, because it is the
+     * instance's log: the same file a person would look for after any attempt.
+     */
+    fun logPath(context: Context, instance: String): File =
+        File(File(File(context.filesDir, "instances"), instance), "logs/latest_jvm.log")
+
+    /** The last [lines] lines of that log, or null when there is no log yet. */
+    fun logTail(context: Context, instance: String, lines: Int = 30): String? {
+        val file = logPath(context, instance)
+        if (!file.isFile) return null
+        val text = runCatching { file.readText() }.getOrNull() ?: return null
+        return text.lines().takeLast(lines).joinToString("\n").ifBlank { null }
+    }
 
     fun clearResult(context: Context) {
         runCatching { resultFile(context).delete() }
+    }
+
+    /** Where the self-check writes what the runtime said. */
+    fun selfCheckLog(context: Context): File =
+        File(File(context.filesDir, "launch"), "selfcheck.log")
+
+    fun selfCheckResult(context: Context): File =
+        File(File(context.filesDir, "launch"), "selfcheck.json")
+
+    /** The self-check's answer: did the runtime start, and what did it say first. */
+    data class SelfCheck(val ok: Boolean, val exitCode: Int?, val firstLine: String)
+
+    fun writeSelfCheck(context: Context, check: SelfCheck) {
+        runCatching {
+            selfCheckResult(context).writeText(
+                JSONObject()
+                    .put("ok", check.ok)
+                    .put("exit_code", check.exitCode ?: JSONObject.NULL)
+                    .put("first_line", check.firstLine)
+                    .toString(),
+            )
+        }
+    }
+
+    fun readSelfCheck(context: Context): SelfCheck? {
+        val file = selfCheckResult(context)
+        if (!file.isFile) return null
+        return runCatching {
+            val json = JSONObject(file.readText())
+            SelfCheck(
+                ok = json.optBoolean("ok", false),
+                exitCode = if (json.isNull("exit_code")) null else json.optInt("exit_code"),
+                firstLine = json.optString("first_line", "").takeIf { it != "null" }.orEmpty(),
+            )
+        }.getOrNull()
+    }
+
+    fun clearSelfCheck(context: Context) {
+        runCatching { selfCheckResult(context).delete() }
+        runCatching { selfCheckLog(context).delete() }
     }
 
     /** Written by the child, once, when the engine returns. */
@@ -89,15 +155,18 @@ object LaunchProtocol {
         val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
         val kind = runCatching { LaunchResult.Kind.valueOf(json.optString("kind")) }.getOrNull()
             ?: return null
+        fun text(key: String): String? =
+            if (json.isNull(key)) null else json.optString(key, "").ifBlank { null }
+
         return LaunchResult(
             kind = kind,
             outcome = json.optString("outcome", ""),
             exitCode = if (json.isNull("exit_code")) null else json.optInt("exit_code"),
-            reason = json.optString("reason", "").ifBlank { null },
+            reason = text("reason"),
             logPath = json.optString("log_path", ""),
-            stage = json.optString("stage", "").ifBlank { null },
-            runtimeName = json.optString("runtime_name", "").ifBlank { null },
-            javaHome = json.optString("java_home", "").ifBlank { null },
+            stage = text("stage"),
+            runtimeName = text("runtime_name"),
+            javaHome = text("java_home"),
             skippedLibraries = json.optString("skipped_libraries", "")
                 .split('\u001f')
                 .filter { it.isNotBlank() },
@@ -112,7 +181,7 @@ object LaunchProtocol {
             outcome = "",
             exitCode = null,
             reason = attempt?.reason,
-            logPath = "",
+            logPath = logPath(context, instance).takeIf { it.isFile }?.path.orEmpty(),
             stage = attempt?.stage,
             runtimeName = null,
             javaHome = null,

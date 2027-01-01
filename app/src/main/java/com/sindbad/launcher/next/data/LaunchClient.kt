@@ -29,8 +29,79 @@ import com.sindbad.launcher.next.launch.LaunchService
  */
 class LaunchClient(private val context: Context) {
 
+    /**
+     * Runs the runtime self-check first, then the launch.
+     *
+     * The self-check is a separate process on purpose: it starts a JVM, and a JVM that
+     * ends its process takes that process down. If it fails, the launch is refused with
+     * the runtime's own first line, which is the difference between "the runtime cannot
+     * start" and "the launch cannot start".
+     */
     fun launch(planJson: String, instanceId: String, onFinished: (LaunchResult) -> Unit) {
         LaunchProtocol.clearResult(context)
+        LaunchProtocol.clearSelfCheck(context)
+        selfCheck(planJson, instanceId) { check ->
+            if (check == null || !check.ok) {
+                val reason = when {
+                    check == null -> "the runtime self-check ended without an answer, so the runtime may not start on this device"
+                    check.firstLine.isBlank() -> "the runtime could not start: it exited with code ${check.exitCode} and said nothing"
+                    else -> "the runtime could not start: " + check.firstLine
+                }
+                onFinished(
+                    LaunchResult(
+                        kind = LaunchResult.Kind.REFUSED,
+                        outcome = "",
+                        exitCode = check?.exitCode,
+                        reason = reason,
+                        logPath = LaunchProtocol.logPath(context, instanceId).path,
+                        stage = "SELF_CHECK",
+                        runtimeName = null,
+                        javaHome = null,
+                    ),
+                )
+                return@selfCheck
+            }
+            startLaunch(planJson, instanceId, onFinished)
+        }
+    }
+
+    /** Starts the runtime with `-version` in its own process and reports what it said. */
+    private fun selfCheck(
+        planJson: String,
+        instanceId: String,
+        onFinished: (LaunchProtocol.SelfCheck?) -> Unit,
+    ) {
+        val intent = Intent(context, LaunchService::class.java)
+            .putExtra(LaunchProtocol.EXTRA_PLAN, planJson)
+            .putExtra(LaunchProtocol.EXTRA_INSTANCE, instanceId)
+            .putExtra(LaunchProtocol.EXTRA_MODE, LaunchProtocol.MODE_SELF_CHECK)
+        val main = Handler(Looper.getMainLooper())
+        var delivered = false
+        val startedAt = System.currentTimeMillis()
+
+        fun finish(check: LaunchProtocol.SelfCheck?) {
+            if (delivered) return
+            delivered = true
+            runCatching { context.stopService(intent) }
+            onFinished(check ?: LaunchProtocol.readSelfCheck(context))
+        }
+
+        runCatching { context.startService(intent) }
+        val poll = object : Runnable {
+            override fun run() {
+                if (delivered) return
+                LaunchProtocol.readSelfCheck(context)?.let { finish(it); return }
+                if (!childAlive() || System.currentTimeMillis() - startedAt > SELF_CHECK_MS) {
+                    finish(null)
+                    return
+                }
+                main.postDelayed(this, 200L)
+            }
+        }
+        main.postDelayed(poll, 200L)
+    }
+
+    private fun startLaunch(planJson: String, instanceId: String, onFinished: (LaunchResult) -> Unit) {
         val intent = Intent(context, LaunchService::class.java)
             .putExtra(LaunchProtocol.EXTRA_PLAN, planJson)
             .putExtra(LaunchProtocol.EXTRA_INSTANCE, instanceId)
@@ -122,6 +193,9 @@ class LaunchClient(private val context: Context) {
     companion object {
         private const val TAG = "SindbadLaunch"
         private const val POLL_MS = 1_000L
+
+        /** A runtime that has not answered `-version` in this long is not going to. */
+        private const val SELF_CHECK_MS = 60_000L
 
         /** No stage for this long means the launch is not going anywhere. */
         private const val STALL_MS = 2 * 60 * 1000L
