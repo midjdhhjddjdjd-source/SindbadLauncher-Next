@@ -32,11 +32,6 @@ import androidx.annotation.Keep;
  */
 @Keep
 public final class ZLBridge {
-    static {
-        // The window first, then the SDL and exit hooks, which link against it.
-        System.loadLibrary("sindbad_window");
-        System.loadLibrary("sindbad_exithook");
-    }
 
     //AWT
     public static final int EVENT_TYPE_CHAR = 1000;
@@ -107,8 +102,11 @@ public final class ZLBridge {
     public static native String jObjectToString(Object object);
 
     static {
-        NativeLibraryLoader.loadExitHookLib();
-        NativeLibraryLoader.loadPojavLib();
-        NativeLibraryLoader.loadPojavAWTLib();
+        // The window first, then the SDL and exit hooks, which link against it. The old
+        // tree loaded these through its own NativeLibraryLoader, which had to cope with
+        // downloaded libraries; here they are in the APK's lib/<abi> like the rest.
+        System.loadLibrary("sindbad_window");
+        System.loadLibrary("sindbad_exithook");
+        System.loadLibrary("sindbad_awt");
     }
 }
