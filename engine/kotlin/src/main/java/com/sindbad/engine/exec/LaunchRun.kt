@@ -65,8 +65,6 @@ object LaunchRun {
              * for the report rather than a reason the launch ended.
              */
             val skippedLibraries: List<String> = emptyList(),
-            /** The runtime's foreign natives, as the plan recorded them at the seal. */
-            val foreignNatives: List<String> = emptyList(),
         ) : Result
 
         /**
@@ -166,6 +164,5 @@ object LaunchRun {
             runtimeName = plan.java.runtimeName,
             exitCode = exitCode,
             skippedLibraries = skipped,
-            foreignNatives = plan.java.foreignNatives,
         )
 }
