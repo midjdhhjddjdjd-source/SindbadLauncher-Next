@@ -2,6 +2,7 @@ package com.sindbad.launcher.next.ui.launch
 
 import android.content.ClipData
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -252,6 +253,8 @@ fun LaunchScreen(
                                 reason = body,
                                 logPath = finished.logPath,
                                 stage = stage?.name,
+                                foreignNatives = finished.foreignNatives,
+                                skippedLibraries = finished.skippedLibraries,
                             ),
                         )
                     }
@@ -270,6 +273,8 @@ private fun launchReport(
     reason: String?,
     logPath: String,
     stage: String?,
+    foreignNatives: List<String> = emptyList(),
+    skippedLibraries: List<String> = emptyList(),
 ): String {
     val extra = buildString {
         plan?.let {
@@ -281,6 +286,11 @@ private fun launchReport(
             )
         }
         stage?.let { appendLine("Stage reached: " + it) }
+        if (plan != null) {
+            appendLine("Runtime ABI: " + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"))
+        }
+        foreignNatives.forEach { appendLine("Foreign native: " + it) }
+        skippedLibraries.forEach { appendLine("Skipped library: " + it) }
         appendLine(
             "Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath,
         )
