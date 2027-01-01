@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.IBinder
 import android.util.Log
 import com.sindbad.engine.exec.LaunchRun
+import com.sindbad.engine.exec.NativeBridge
 import com.sindbad.launcher.next.data.LaunchAttempt
+import com.sindbad.launcher.next.data.LaunchLog
 import com.sindbad.launcher.next.data.LaunchProtocol
 import com.sindbad.launcher.next.data.LaunchResult
 import com.sindbad.launcher.next.data.LaunchRunner
@@ -32,13 +34,32 @@ class LaunchService : Service() {
         }
 
         Thread({
+            // Before the JVM is called, and before anything can exit: the header and the
+            // redirection are what make the JVM's own complaint survive a child that dies.
+            val logPath = runCatching {
+                org.json.JSONObject(planJson).optJSONObject("exec")?.optString("log_path").orEmpty()
+            }.getOrDefault("")
+            val target = LaunchLog.open(this, planJson, logPath)
+            if (NativeBridge.redirectStdio(target)) {
+                LaunchLog.note(target, "stdio capture on, this process")
+            } else {
+                LaunchLog.note(target, "stdio capture FAILED; the JVM's own output is going nowhere")
+            }
+
             try {
                 val runner = LaunchRunner(this)
                 val result = runner.run(planJson, instance, onStage = {})
+                LaunchLog.note(
+                    target,
+                    "engine returned ${result.javaClass.simpleName}, " +
+                        "exit code ${(result as? LaunchRun.Result.Finished)?.exitCode}, " +
+                        "stage ${LaunchAttempt.read(this)?.stage}",
+                )
                 LaunchProtocol.writeResult(this, instance, describe(result))
                 LaunchAttempt.clear(this)
             } catch (error: Throwable) {
                 Log.e(TAG, "the launch ended without a result: ${error.message}", error)
+                LaunchLog.note(target, "the engine threw: ${error.message ?: error.toString()}")
                 LaunchAttempt.record(
                     this,
                     instance,

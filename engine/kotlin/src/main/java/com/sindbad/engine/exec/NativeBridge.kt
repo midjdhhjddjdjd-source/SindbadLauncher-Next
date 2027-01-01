@@ -53,6 +53,14 @@ object NativeBridge {
     @JvmStatic
     external fun setLdLibraryPath(path: String)
 
+    /**
+     * Points this process's stdout and stderr at [path], appending, and returns whether
+     * it worked. The JVM reports a failure to start on stderr; in a service process
+     * there is no console, so without this the reason is written to nothing.
+     */
+    @JvmStatic
+    external fun redirectStdio(path: String): Boolean
+
     /** The process's JavaVM pointer, as `DALVIK_JAVAVM` wants it. */
     @JvmStatic
     external fun getJavaVMPointer(): Long

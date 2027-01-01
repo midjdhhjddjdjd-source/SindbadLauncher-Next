@@ -7,6 +7,7 @@ project(sindbad_jvm C)
 add_library(sindbad_jvm SHARED
     jre_launcher.c
     exit_report.c
+    stdio_capture.c
     jni_strings.c
     dalvik_env.c
     logger/logger.c
