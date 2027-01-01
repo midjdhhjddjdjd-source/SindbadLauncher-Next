@@ -52,14 +52,6 @@ interface PlatformExec {
     /** Shared libraries under [dir], recursively, sorted. */
     fun listSharedLibraries(dir: String): List<String>
 
-    /**
-     * Called once, immediately before [launchJvm] and after every stage has been
-     * announced. The host writes its last record here, so a child that dies inside the
-     * JVM leaves STARTING behind rather than the stage before it. The default does
-     * nothing, for hosts with no record to write.
-     */
-    fun beforeJvmStart() = Unit
-
     /** Starts the JVM and returns its exit code. */
     fun launchJvm(args: Array<String>): Int
 

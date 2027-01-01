@@ -20,7 +20,7 @@ import java.io.File
  */
 class AndroidPlatformExec(
     private val context: Context,
-    private val instanceId: String = "",
+    private val instanceId: String,
 ) : PlatformExec {
 
     override fun setEnv(key: String, value: String) {
@@ -56,18 +56,6 @@ class AndroidPlatformExec(
         return "$error [$present]"
     }
 
-    /**
-     * Loads a library the app ships by its bare name. `System.loadLibrary` resolves it
-     * through the classloader, so it works when the natives sit inside the APK as well as
-     * when they were extracted.
-     */
-    override fun loadShippedLibrary(name: String): String? = try {
-        System.loadLibrary(name)
-        null
-    } catch (error: UnsatisfiedLinkError) {
-        error.message ?: error.toString()
-    }
-
     override fun listSharedLibraries(dir: String): List<String> {
         val root = File(dir)
         if (!root.isDirectory) return emptyList()
@@ -78,22 +66,17 @@ class AndroidPlatformExec(
             .toList()
     }
 
-    /**
-     * The record is written here, on the line before the JVM starts, and not left to the
-     * stage callback alone: the callback fires in the same instant, and the file has to
-     * be on disk before a process that can end without warning takes over.
-     */
-    override fun beforeJvmStart() {
-        if (instanceId.isBlank()) return
+    override fun launchJvm(args: Array<String>): Int {
+        // The last record before the JVM takes over: if it ends the process, this
+        // is the line that says the launch got as far as starting.
         LaunchAttempt.record(
             context,
             instanceId,
             stage = com.sindbad.engine.exec.LaunchRun.Stage.STARTING,
-            step = "entering the JVM",
+            step = "calling the JVM launcher",
         )
+        return VmLauncher.launchJVM(args)
     }
-
-    override fun launchJvm(args: Array<String>): Int = VmLauncher.launchJVM(args)
 
     override fun lastExitWasSignal(): Boolean = AndroidExitTrap.lastWasSignal()
 }
