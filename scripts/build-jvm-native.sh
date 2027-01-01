@@ -42,5 +42,18 @@ for abi in "${ABIS[@]}"; do
     cmake --build "$build" --parallel
     mkdir -p "$ROOT/app/src/main/jniLibs/$abi"
     cp "$build/libsindbad_jvm.so" "$ROOT/app/src/main/jniLibs/$abi/libsindbad_jvm.so"
-    echo "libsindbad_jvm.so -> app/src/main/jniLibs/$abi"
+    # The JRE packs' libjli.so needs libc++_shared.so and the packs do not carry it.
+    # The app's lib/<abi> is in the app's linker namespace, so the runtime's copy of
+    # libc++ resolves there. The old launcher got this from `APP_STL := c++_shared`;
+    # here the NDK's CMake puts the same file in the build directory.
+    stl="$build/libc++_shared.so"
+    if [[ ! -f "$stl" ]]; then
+        stl="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$abi/libc++_shared.so"
+    fi
+    if [[ ! -f "$stl" ]]; then
+        echo "no libc++_shared.so for $abi; the runtime's libjli would fail to load" >&2
+        exit 1
+    fi
+    cp "$stl" "$ROOT/app/src/main/jniLibs/$abi/libc++_shared.so"
+    echo "libsindbad_jvm.so and libc++_shared.so -> app/src/main/jniLibs/$abi"
 done

@@ -15,4 +15,11 @@ add_library(sindbad_jvm SHARED
 target_include_directories(sindbad_jvm PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(sindbad_jvm PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # liblog for android/log.h, libdl for dlopen/dlsym.
-target_link_libraries(sindbad_jvm log dl)
+#
+# c++_shared is here for the runtime, not for us: this library is pure C, but the JRE
+# packs' libjli.so links against libc++_shared.so and the packs do not carry it. The
+# old launcher solved this the same way, with `APP_STL := c++_shared` in
+# `src/main/jni/Application.mk`, which makes ndk-build ship the NDK's copy in the
+# APK's lib/<abi>/. The app's own library directory is in the app's linker namespace,
+# which is why the runtime finds it there and nowhere else.
+target_link_libraries(sindbad_jvm log dl c++_shared)
