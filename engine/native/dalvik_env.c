@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include <dlfcn.h>
+#include <stdio.h>
 #include <unistd.h>
 
 #include "dalvik_env.h"
