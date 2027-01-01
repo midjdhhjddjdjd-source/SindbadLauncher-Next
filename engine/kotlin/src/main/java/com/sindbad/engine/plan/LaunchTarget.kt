@@ -79,6 +79,9 @@ data class LaunchTarget(
 }
 
 /** Persisted per-instance settings: what the user chose, not what a launch saw. */
+private const val MIN_RATIO = 25
+private const val MAX_RATIO = 300
+
 data class LaunchSettings(
     val renderer: String,
     val driver: String,
@@ -87,7 +90,11 @@ data class LaunchSettings(
     val jvmArgs: String,
     val gameArgs: String,
     val ramMb: Int,
+    /** Percent of the real screen: 25 to 300, and it may upscale. Never 0. */
     val resolutionRatio: Int,
+    val resolutionRule: ResolutionRule,
+    val customWidth: Int?,
+    val customHeight: Int?,
     val isolation: Boolean,
     val skipIntegrityCheck: Boolean,
     val sfpewPluginLayer: Boolean,
@@ -97,6 +104,8 @@ data class LaunchSettings(
     val customInfo: String,
     val controlLayout: String?,
 ) {
+    enum class ResolutionRule { PERCENTAGE, CUSTOM }
+
     companion object {
         internal fun parse(reader: Reader): LaunchSettings {
             val api = reader.string("graphics_api")
@@ -111,7 +120,21 @@ data class LaunchSettings(
                 ramMb = reader.int("ram_mb").also {
                     if (it < 256) throw PlanException("field 'settings.ram_mb' must be at least 256, was $it")
                 },
-                resolutionRatio = reader.int("resolution_ratio"),
+                resolutionRatio = reader.int("resolution_ratio").also { ratio ->
+                    if (ratio < MIN_RATIO || ratio > MAX_RATIO) {
+                        throw PlanException(
+                            "field 'settings.resolution_ratio' must be $MIN_RATIO to $MAX_RATIO, was $ratio" +
+                                if (ratio == 0) " (0 means unset in storage and must be resolved before the plan)" else ""
+                        )
+                    }
+                },
+                resolutionRule = when (val rule = reader.string("resolution_rule").lowercase()) {
+                    "percentage" -> ResolutionRule.PERCENTAGE
+                    "custom" -> ResolutionRule.CUSTOM
+                    else -> throw PlanException("field 'settings.resolution_rule' must be percentage or custom, was '$rule'")
+                },
+                customWidth = reader.intOrNull("custom_width"),
+                customHeight = reader.intOrNull("custom_height"),
                 isolation = reader.bool("isolation"),
                 skipIntegrityCheck = reader.bool("skip_integrity_check"),
                 sfpewPluginLayer = reader.bool("sfpew_plugin_layer"),

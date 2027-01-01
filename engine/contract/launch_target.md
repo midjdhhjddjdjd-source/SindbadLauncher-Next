@@ -42,7 +42,10 @@ happened to see.
 | `jvm_args` | string, verbatim |
 | `game_args` | string, verbatim |
 | `ram_mb` | int, already clamped, 256 minimum |
-| `resolution_ratio` | int |
+| `resolution_ratio` | int, percent of the real screen |
+| `resolution_rule` | enum: `percentage`, `custom` |
+| `custom_width` | int?, used when the rule is custom |
+| `custom_height` | int?, used when the rule is custom |
 | `isolation` | bool |
 | `skip_integrity_check` | bool |
 | `sfpew_plugin_layer` | bool |
@@ -51,6 +54,20 @@ happened to see.
 | `server_ip` | string? |
 | `custom_info` | string |
 | `control_layout` | string?, path |
+
+## Two rules about the resolution, both launch-time bugs waiting
+
+1. **The ratio is 25 to 300 and may upscale.** It is a percentage of the real screen,
+   and values above 100 are legal and used. Nothing in the engine or the UI may clamp
+   at 100; doing so silently removes supersampling on a phone that can afford it.
+2. **0 is a sentinel, not a ratio.** In storage, 0 on an instance means "not set,
+   follow the global setting". It must be resolved before a plan is written. A target
+   or plan that carries 0 is a bug, and the engine refuses it rather than rendering a
+   zero-pixel surface.
+
+The finished render surface is computed by Rust, from the rule and the real screen,
+and arrives in the plan as `derived.render_width` and `derived.render_height`. The
+engine does no arithmetic with the ratio at all.
 
 ## What is deliberately not here
 

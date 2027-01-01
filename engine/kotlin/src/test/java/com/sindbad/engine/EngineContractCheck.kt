@@ -12,7 +12,12 @@ package com.sindbad.engine
 
 import com.sindbad.engine.exec.LaunchPlanExecutor
 import com.sindbad.engine.exec.PlatformExec
+import com.sindbad.engine.lwjgl.LwjglRule
+import com.sindbad.engine.lwjgl.NativeSet
 import com.sindbad.engine.plan.LaunchPlan
+import com.sindbad.engine.plan.LaunchSettings
+import com.sindbad.engine.plan.LaunchTarget
+import com.sindbad.engine.plan.Reader
 import com.sindbad.engine.runtime.FileProbe
 import com.sindbad.engine.runtime.JavaFirst
 import com.sindbad.engine.runtime.JavaFirstDecision
@@ -75,6 +80,8 @@ private fun validPlan(): MutableMap<String, Any?> = mutableMapOf(
         "screen_width" to 2400,
         "screen_height" to 1080,
         "has_vulkan_backend" to true,
+        "render_width" to 1920,
+        "render_height" to 864,
     ),
     "account" to mutableMapOf(
         "username" to "Moza",
@@ -214,6 +221,58 @@ fun main() {
     }
     check("an unknown LWJGL version is refused", rejectedReason(badLwjgl)?.contains("3.3.3") == true)
 
+    // Resolution: the stored sentinel and the range are both refusals.
+    val zeroRatio = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        ((it["derived"] as MutableMap<String, Any?>))["render_width"] = 0
+    }
+    check("a zero render width is refused", rejectedReason(zeroRatio)?.contains("render_width") == true)
+
+    val targetMap = mutableMapOf<String, Any?>(
+        "version_dir_name" to "26-4-1",
+        "game_home" to "/data/mc",
+        "versions_home" to "/data/mc/versions",
+        "version_path" to "/data/mc/versions/26-4-1",
+        "version_json_path" to "/data/mc/versions/26-4-1/26-4-1.json",
+        "launcher_version_path" to "/data/mc/versions/26-4-1/sindbad",
+        "client_jar" to "/data/mc/versions/26-4-1/26-4-1.jar",
+        "version_type" to "release",
+        "settings" to mutableMapOf<String, Any?>(
+            "renderer" to "opengles3_ltw",
+            "driver" to "turnip",
+            "graphics_api" to "ltw",
+            "java_runtime" to "jre21",
+            "jvm_args" to "",
+            "game_args" to "",
+            "ram_mb" to 1024,
+            "resolution_ratio" to 80,
+            "resolution_rule" to "percentage",
+            "custom_width" to null,
+            "custom_height" to null,
+            "isolation" to true,
+            "skip_integrity_check" to false,
+            "sfpew_plugin_layer" to false,
+            "sfpew_relaxed_context" to false,
+            "zink_prefer_system_driver" to false,
+            "server_ip" to null,
+            "custom_info" to "sindbad",
+            "control_layout" to null,
+        ),
+    )
+    val parsedTarget = runCatching { LaunchTarget.parse(Reader(targetMap)) }
+    check("a full target parses", parsedTarget.isSuccess)
+    check("the low-end ratio survives as 80", parsedTarget.getOrNull()?.settings?.resolutionRatio == 80)
+    check("the default rule is percentage", parsedTarget.getOrNull()?.settings?.resolutionRule == LaunchSettings.ResolutionRule.PERCENTAGE)
+
+    fun targetWith(ratio: Any?): Map<String, Any?> = targetMap.toMutableMap().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["settings"] as MutableMap<String, Any?>)["resolution_ratio"] = ratio
+    }
+    check("the stored 0 sentinel is refused by the target", runCatching { LaunchTarget.parse(Reader(targetWith(0))) }.isFailure)
+    check("a ratio above 300 is refused", runCatching { LaunchTarget.parse(Reader(targetWith(301))) }.isFailure)
+    check("a ratio of 25 is allowed, so the UI can downscale hard", runCatching { LaunchTarget.parse(Reader(targetWith(25))) }.isSuccess)
+    check("a ratio of 300 is allowed, so it can upscale", runCatching { LaunchTarget.parse(Reader(targetWith(300))) }.isSuccess)
+
     // The pre-frame rule.
     check(
         "exit 0 is a normal end",
@@ -334,6 +393,51 @@ fun main() {
             object : FileProbe { override fun exists(path: String) = true },
             "/data/jre8", isJdk8 = true, libraries = listOf("/data/jre8/jre/lib/server/libjvm.so")
         ) == RuntimeProbeResult.Jdk8Layout
+    )
+
+    // LWJGL: which set, and what it must contain.
+    check("3.3.3 encodes to 333", LwjglRule.detectVersion(listOf("org.lwjgl:lwjgl:3.3.3")) == 333)
+    check("3.4.1 encodes to 341", LwjglRule.detectVersion(listOf("org.lwjgl:lwjgl:3.4.1")) == 341)
+    check("the LWJGL 2 coordinates are read too", LwjglRule.detectVersion(listOf("org.lwjgl.lwjgl:lwjgl:2.9.9")) == 299)
+    check(
+        "the first LWJGL core coordinate wins over later ones",
+        LwjglRule.detectVersion(listOf("org.lwjgl:lwjgl:3.4.3", "org.lwjgl:lwjgl:3.3.3")) == 343
+    )
+    check("a manifest with no LWJGL reports 0", LwjglRule.detectVersion(listOf("com.example:thing:1.0")) == 0)
+    check("an implausible version is ignored", LwjglRule.detectVersion(listOf("org.lwjgl:lwjgl:99.9.9")) == 0)
+    check("3.4.1 and up use the 3.4.3 set", LwjglRule.versionDir(341) == LwjglRule.DIR_343)
+    check("3.3.3 stays on the 3.3.3 set", LwjglRule.versionDir(333) == LwjglRule.DIR_333)
+    check("LWJGL 2 uses the 3.3.3 set", LwjglRule.versionDir(299) == LwjglRule.DIR_333)
+    check(
+        "the natives path carries the set and the ABI",
+        LwjglRule.nativesDir("/data/components", 343, "arm64-v8a") == "/data/components/lwjgl/3.4.3/natives/arm64-v8a"
+    )
+
+    val allNatives = object : FileProbe {
+        override fun exists(path: String) = NativeSet.required(LwjglRule.DIR_343).any { path.endsWith("/$it") }
+    }
+    check(
+        "a complete 3.4.3 set is ready",
+        NativeSet.check(allNatives, "/n/3.4.3", LwjglRule.DIR_343) == NativeSet.Result.Ready
+    )
+    check(
+        "the 3.4.3 set requires spirv-cross",
+        NativeSet.SPIRV_CROSS in NativeSet.required(LwjglRule.DIR_343)
+    )
+    check(
+        "the 3.3.3 set does not require spirv-cross",
+        NativeSet.SPIRV_CROSS !in NativeSet.required(LwjglRule.DIR_333)
+    )
+    val empty = object : FileProbe { override fun exists(path: String) = false }
+    val missing = NativeSet.check(empty, "/n/3.4.3", LwjglRule.DIR_343) as? NativeSet.Result.Missing
+    check("an empty natives dir names every missing file", missing?.files?.size == NativeSet.required(LwjglRule.DIR_343).size)
+    val withSpvc = object : FileProbe {
+        override fun exists(path: String) =
+            path.endsWith("/${NativeSet.SPIRV_CROSS}") || NativeSet.required(LwjglRule.DIR_333).any { path.endsWith("/$it") }
+    }
+    check(
+        "spirv-cross inside the 3.3.3 set is refused, not ignored",
+        NativeSet.check(withSpvc, "/n/3.3.3", LwjglRule.DIR_333) == NativeSet.Result.Unexpected(listOf(NativeSet.SPIRV_CROSS))
     )
 
     println()
