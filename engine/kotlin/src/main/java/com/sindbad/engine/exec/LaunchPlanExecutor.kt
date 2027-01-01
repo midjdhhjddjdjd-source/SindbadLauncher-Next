@@ -55,6 +55,7 @@ class LaunchPlanExecutor(
         for ((key, value) in plan.exec.env) {
             platform.setEnv(key, value)
         }
+        onStage(LaunchRun.Stage.ENVIRONMENT)
         for ((key, value) in bound) {
             platform.setEnv(key, value)
         }

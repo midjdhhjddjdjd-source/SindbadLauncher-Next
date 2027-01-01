@@ -88,7 +88,9 @@ object LaunchRun {
         cancelled: () -> Boolean = { false },
         onStage: (Stage) -> Unit = {},
     ): Result {
-        onStage(Stage.PARSING)
+        // PARSING is announced once, by the run that does the parsing. Announcing it here
+        // as well put the same stage in the log twice for one attempt, which makes the
+        // only evidence from a device that dies unreadable.
         return when (val parsed = LaunchPlan.parse(planMap)) {
             is PlanParseResult.Rejected -> {
                 onStage(Stage.FINISHED)
@@ -123,7 +125,9 @@ object LaunchRun {
             return finished(plan, LaunchOutcome.Cancelled, exitCode = null)
         }
 
-        onStage(Stage.ENVIRONMENT)
+        // The executor announces BINDING_HANDLES and then ENVIRONMENT, in the order it
+        // actually does them. Announcing ENVIRONMENT here put it before the handles were
+        // bound, which is not the order the launch runs in.
         val executor = LaunchPlanExecutor(platform, onStage)
         return when (val ran = executor.execute(plan)) {
             is LaunchPlanExecutor.Result.Refused -> {
