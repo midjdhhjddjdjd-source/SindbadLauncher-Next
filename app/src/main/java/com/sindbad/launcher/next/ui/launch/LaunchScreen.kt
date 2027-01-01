@@ -31,6 +31,7 @@ import com.sindbad.engine.LaunchOutcome
 import com.sindbad.engine.exec.LaunchRun
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.LaunchPlanner
+import com.sindbad.launcher.next.data.AttemptRecord
 import com.sindbad.launcher.next.data.LaunchRunner
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
@@ -67,9 +68,13 @@ fun LaunchScreen(
     var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var hostRefusal by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(true) }
+    // A record left by an attempt that ended the app before it could return. Read once,
+    // before this attempt starts, so the card for the new attempt cannot hide it.
+    var previousAttempt by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(instanceId) {
         val main = Handler(Looper.getMainLooper())
+        previousAttempt = withContext(Dispatchers.IO) { AttemptRecord.leftover(appContext) }
         val planned = withContext(Dispatchers.IO) { planner.plan(instanceId) }
         when (planned) {
             is LaunchPlanner.Outcome.Refused -> planRefusal = planned.reason
@@ -108,6 +113,22 @@ fun LaunchScreen(
                 .padding(horizontal = SindbadDimens.ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
         ) {
+            previousAttempt?.let { record ->
+                Panel {
+                    Text(
+                        text = stringResource(R.string.launch_previous_attempt),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = record,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+
             if (running) {
                 Panel {
                     Text(

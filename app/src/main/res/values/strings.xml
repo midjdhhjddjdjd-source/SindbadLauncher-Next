@@ -18,7 +18,7 @@
     <string name="home_no_instance_body">ثبّت نسخة من ماين كرافت، وبعدها زر العب يصير جاهز.</string>
     <string name="home_create_instance">تثبيت نسخة</string>
     <string name="home_play">العب</string>
-    <string name="home_launch_next_milestone">التشغيل يوصل في المرحلة الجاية من إعادة الكتابة.</string>
+    <string name="home_launch_next_milestone">التشغيل في البناء ده من صفحة التثبيت: افتح النسخة هناك واضغط تشغيل.</string>
 
     <string name="versions_title">النسخ</string>
     <string name="versions_filter_all">الكل</string>
@@ -107,6 +107,7 @@
     <string name="launch_title">التشغيل</string>
     <string name="launch_running">بنشغّل…</string>
     <string name="launch_share_log">شارك السجل</string>
+    <string name="launch_previous_attempt">المحاولة اللي فاتت ما رجعتش</string>
     <string name="launch_log_missing">ما في سجل مكتوب: التشغيل وقف قبل ما يبدأ الجافا، فما في حاجة تتبعت.</string>
     <string name="launch_share_error">شارك الخطأ</string>
     <string name="failure_blame_app">ده نقص أو خطأ في التطبيق، مش في جهازك.</string>

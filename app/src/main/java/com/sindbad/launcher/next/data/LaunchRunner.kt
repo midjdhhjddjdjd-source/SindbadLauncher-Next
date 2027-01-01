@@ -28,12 +28,23 @@ class LaunchRunner(private val context: Context) {
         AndroidExitTrap.reset()
 
         val planMap = toMap(JSONObject(planJson))
-        return LaunchRun.run(
+        val instance = (planMap["target"] as? Map<*, *>)?.get("version_dir_name")?.toString().orEmpty()
+
+        // Persist the attempt before anything can end the process, and keep the stage in
+        // the file as the run advances: the JVM ends the process on its own failure paths,
+        // and a launch that dies must still leave the place it died.
+        AttemptRecord.begin(context, instance)
+        val result = LaunchRun.run(
             planMap = planMap,
             platform = AndroidPlatformExec(context),
             cancelled = cancelled,
-            onStage = onStage,
+            onStage = { stage ->
+                AttemptRecord.stage(context, instance, stage.name)
+                onStage(stage)
+            },
         )
+        AttemptRecord.clear(context)
+        return result
     }
 
     private fun toMap(json: JSONObject): Map<String, Any?> {
