@@ -40,7 +40,7 @@ plan itself: `exec.runtime_bound_env`.
 | `account` | Rust |
 | `exec.args` | Rust |
 | `exec.env` | Rust, except the keys listed in `exec.runtime_bound_env` |
-| `exec.runtime_bound_env` | Rust (the list itself) |
+| `exec.runtime_bound_env` | the host (it is the only thing that knows what it can bind); Rust refuses a list it cannot accept |
 | `exec.cwd`, `exec.log_path`, `exec.marker_dir`, `exec.launch_record_path` | Rust |
 
 ### runtime_bound_env
@@ -57,11 +57,21 @@ Neither exists until the process that owns the JVM is running, and a pointer fro
 another process is meaningless. So the plan cannot carry their values, and if the
 engine invented them it would become a second source of truth.
 
-Instead, Rust writes the list of keys that must be bound at exec time. The engine
-binds exactly the keys in that list. A key it does not know how to bind is a hard
-refusal, not a warning, and a key present in `exec.env` that is also in the list
-is a refusal too, because that is two sources for one value. Adding a third such
-key later requires a change in Rust, which is the point.
+Instead, the host supplies the list of keys it can bind at exec time, and the
+engine binds exactly the keys in it. The host owns the list because it is the only
+thing that knows which handles its own process can produce: a list Rust invented
+would be a guess about the host, which is the same mistake in the other direction
+as the host inventing a plan.
+
+What Rust owns is the refusal. A key it does not know, a duplicate in the list, or
+a key that also appears in `exec.env` all fail the plan, the last because that is
+two sources for one value. Adding a third such key later still requires a change
+in Rust, which is the point: the set of bindable handles is closed, and the host
+chooses from it rather than extending it.
+
+A host that can bind only some of the known handles asks for the ones it can. A
+plan that asks for a handle the host cannot produce is refused at exec time by the
+engine, with the handle named, rather than being started with a missing value.
 
 ### PATH is a snapshot
 
