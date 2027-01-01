@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/midjdhhjddjdjd-source/SindbadLauncher-Next/engine/contract/launch_target.schema.json",
+  "title": "Sindbad LaunchTarget",
+  "description": "What to launch. Read-only input from the instance model. Every path arrives as a value; the engine derives nothing from a name.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version_dir_name",
+    "game_home",
+    "versions_home",
+    "version_path",
+    "version_json_path",
+    "launcher_version_path",
+    "client_jar",
+    "version_type",
+    "settings"
+  ],
+  "properties": {
+    "version_dir_name": {
+      "type": "string"
+    },
+    "game_home": {
+      "type": "string"
+    },
+    "versions_home": {
+      "type": "string"
+    },
+    "version_path": {
+      "type": "string"
+    },
+    "version_json_path": {
+      "type": "string"
+    },
+    "launcher_version_path": {
+      "type": "string"
+    },
+    "client_jar": {
+      "type": "string"
+    },
+    "version_type": {
+      "type": "string",
+      "enum": [
+        "release",
+        "snapshot",
+        "old",
+        "unknown"
+      ]
+    },
+    "quick_play": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "target"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "renderer",
+        "driver",
+        "graphics_api",
+        "java_runtime",
+        "jvm_args",
+        "game_args",
+        "ram_mb",
+        "resolution_ratio",
+        "resolution_rule",
+        "isolation",
+        "skip_integrity_check",
+        "sfpew_plugin_layer",
+        "sfpew_relaxed_context",
+        "zink_prefer_system_driver",
+        "custom_info"
+      ],
+      "properties": {
+        "renderer": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "graphics_api": {
+          "type": "string",
+          "enum": [
+            "egl",
+            "virgl",
+            "ltw",
+            "ng_gl4es",
+            "gl4es",
+            "kopper_zink",
+            "mobile_glues",
+            "freedreno",
+            "panfrost"
+          ]
+        },
+        "java_runtime": {
+          "type": "string"
+        },
+        "jvm_args": {
+          "type": "string"
+        },
+        "game_args": {
+          "type": "string"
+        },
+        "ram_mb": {
+          "type": "integer",
+          "minimum": 256
+        },
+        "resolution_ratio": {
+          "type": "integer",
+          "minimum": 25,
+          "maximum": 300,
+          "description": "Percent of the real screen. 25 to 300, may upscale. 0 is the stored 'unset' sentinel and must be resolved before the plan."
+        },
+        "resolution_rule": {
+          "type": "string",
+          "enum": [
+            "percentage",
+            "custom"
+          ]
+        },
+        "custom_width": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "custom_height": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "isolation": {
+          "type": "boolean"
+        },
+        "skip_integrity_check": {
+          "type": "boolean"
+        },
+        "sfpew_plugin_layer": {
+          "type": "boolean"
+        },
+        "sfpew_relaxed_context": {
+          "type": "boolean"
+        },
+        "zink_prefer_system_driver": {
+          "type": "boolean"
+        },
+        "server_ip": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "custom_info": {
+          "type": "string"
+        },
+        "control_layout": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
