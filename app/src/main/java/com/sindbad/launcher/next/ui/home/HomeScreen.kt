@@ -95,7 +95,7 @@ fun HomeScreen(
                             )
                             InfoRow(
                                 label = stringResource(R.string.instance_version),
-                                value = instance.versionId,
+                                value = ltrNumber(instance.versionId),
                             )
                             InfoRow(
                                 label = stringResource(R.string.label_ram),
@@ -117,7 +117,7 @@ fun HomeScreen(
                             title = stringResource(R.string.home_last_attempt_title),
                             blame = Blame.App,
                             message = stringResource(R.string.home_last_attempt_stage) + " " +
-                                attempt.stage + " · " + attempt.step,
+                                ltrNumber(attempt.stage) + " · " + ltrNumber(attempt.step),
                             report = diagnosticReport(
                                 context = appContext,
                                 area = "launch of " + attempt.instance,
@@ -135,7 +135,10 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         for (other in current.drop(1)) {
-                            InfoRow(label = other.name, value = other.versionId)
+                            InfoRow(
+                                label = other.name,
+                                value = ltrNumber(other.versionId),
+                            )
                         }
                     }
                 }

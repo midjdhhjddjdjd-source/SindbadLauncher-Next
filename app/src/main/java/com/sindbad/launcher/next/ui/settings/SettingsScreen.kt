@@ -32,6 +32,7 @@ import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.components.SectionLabel
+import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 
 private const val REPOSITORY_URL = "https://github.com/midjdhhjddjdjd-source/SindbadLauncher-Next"
@@ -108,7 +109,7 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
             Panel {
                 Column {
                     InfoRow(stringResource(R.string.settings_version), versionName)
-                    InfoRow(stringResource(R.string.settings_core), "Rust + Kotlin")
+                    InfoRow(stringResource(R.string.settings_core), ltrNumber("Rust + Kotlin"))
                     InfoRow(
                         stringResource(R.string.settings_licence),
                         stringResource(R.string.settings_licence_value),
@@ -119,7 +120,7 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
             SectionLabel(stringResource(R.string.settings_storage))
             Panel {
                 Text(
-                    text = store.root.path.replace("//", "/"),
+                    text = ltrNumber(store.root.path.replace("//", "/")),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -134,7 +135,7 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
                 }
             }) {
                 Text(
-                    text = REPOSITORY_URL,
+                    text = ltrNumber(REPOSITORY_URL),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier

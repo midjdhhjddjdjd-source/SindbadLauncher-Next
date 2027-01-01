@@ -252,7 +252,9 @@ private fun stageLabel(stage: String?): String = when (stage) {
     "STARTING" -> stringResource(R.string.stage_starting)
     "FINISHED" -> stringResource(R.string.stage_finished)
     "PREPARING" -> stringResource(R.string.launch_running)
-    else -> stage ?: stringResource(R.string.launch_running)
+    // An unknown stage is the child's own token, so it is isolated rather than
+    // dropped: a token a person can read beats a screen that says nothing.
+    else -> stage?.let { ltrNumber(it) } ?: stringResource(R.string.launch_running)
 }
 
 @Composable
@@ -283,7 +285,7 @@ private fun OutcomePanel(headline: String, answered: LaunchResult, report: Strin
         )
         answered.stage?.let {
             Text(
-                text = it,
+                text = ltrNumber(it),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

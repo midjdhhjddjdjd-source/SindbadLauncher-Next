@@ -166,7 +166,10 @@ fun VersionsScreen(
                 item {
                     Text(
                         text = stringResource(R.string.versions_count, ltrNumber(versions.versions.size.toString())) +
-                            " · " + stringResource(R.string.versions_latest, versions.latestRelease),
+                            " · " + stringResource(
+                            R.string.versions_latest,
+                            ltrNumber(versions.latestRelease),
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(
@@ -227,7 +230,7 @@ private fun VersionListRow(row: VersionRow, onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = row.id,
+                text = ltrNumber(row.id),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -256,7 +259,7 @@ private fun InstallSheet(
         verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
     ) {
         Text(
-            text = stringResource(R.string.install_sheet_title, row.id),
+            text = stringResource(R.string.install_sheet_title, ltrNumber(row.id)),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )

@@ -106,8 +106,8 @@ private fun PlanBody(plan: PlanPreview) {
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SectionTitle(stringResource(R.string.plan_section_java))
-            InfoRow(stringResource(R.string.plan_runtime), plan.runtimeName)
-            StackedRow(stringResource(R.string.plan_java_home), plan.javaHome)
+            InfoRow(stringResource(R.string.plan_runtime), ltrNumber(plan.runtimeName))
+            StackedRow(stringResource(R.string.plan_java_home), ltrNumber(plan.javaHome))
             InfoRow(stringResource(R.string.plan_classpath), ltrNumber("${plan.classpathCount}"))
             InfoRow(stringResource(R.string.plan_libraries), ltrNumber("${plan.dlopenCount}"))
         }
@@ -119,7 +119,7 @@ private fun PlanBody(plan: PlanPreview) {
                 stringResource(R.string.plan_render_size),
                 ltrNumber("${plan.renderWidth} × ${plan.renderHeight}"),
             )
-            InfoRow(stringResource(R.string.plan_renderer), plan.rendererId)
+            InfoRow(stringResource(R.string.plan_renderer), ltrNumber(plan.rendererId))
             InfoRow(
                 stringResource(R.string.plan_valid),
                 if (plan.valid) {
@@ -138,9 +138,9 @@ private fun PlanBody(plan: PlanPreview) {
                 stringResource(R.string.plan_engine_libraries),
                 ltrNumber("${plan.engineLibraryCount}"),
             )
-            StackedRow(stringResource(R.string.plan_cwd), plan.cwd)
-            StackedRow(stringResource(R.string.plan_log), plan.logPath)
-            StackedRow(stringResource(R.string.plan_markers), plan.markerDir)
+            StackedRow(stringResource(R.string.plan_cwd), ltrNumber(plan.cwd))
+            StackedRow(stringResource(R.string.plan_log), ltrNumber(plan.logPath))
+            StackedRow(stringResource(R.string.plan_markers), ltrNumber(plan.markerDir))
             InfoRow(stringResource(R.string.plan_schema), ltrNumber("${plan.schemaVersion}"))
         }
     }

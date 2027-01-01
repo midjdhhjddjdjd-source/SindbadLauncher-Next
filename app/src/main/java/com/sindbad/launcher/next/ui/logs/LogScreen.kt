@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.InstanceStore
@@ -132,6 +134,12 @@ fun LogScreen(
                     text = body,
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
+                    // A log line is Latin text with braces, slashes and tabs in it.
+                    // Laid out under the app's right-to-left direction the runs
+                    // reorder and a stack frame reads backwards, so the paragraph
+                    // direction is set here rather than inherited.
+                    textDirection = TextDirection.Ltr,
+                    textAlign = TextAlign.Start,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
