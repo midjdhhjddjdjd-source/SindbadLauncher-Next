@@ -206,6 +206,34 @@ fun InfoRow(label: String, value: String) {
     }
 }
 
+/**
+ * A label with its value underneath.
+ *
+ * [InfoRow] puts them at the two ends of one line, which is right for short
+ * values and wrong for a path: a long value wraps under the label and reads as
+ * if it belongs to nothing. This keeps the two attached however far the value
+ * wraps.
+ */
+@Composable
+fun StackedRow(label: String, value: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 /** One install, as the user reads it: bytes first, then the task count. */
 @Composable
 fun ProgressBlock(

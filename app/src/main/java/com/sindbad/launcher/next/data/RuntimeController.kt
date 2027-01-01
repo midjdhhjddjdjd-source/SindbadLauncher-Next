@@ -36,6 +36,14 @@ class RuntimeController(private val context: Context) {
 
     fun isBundled(id: String): Boolean = RuntimePacks.bundled.contains(id)
 
+    /**
+     * Whether this build carries the pack, which is not the same question as
+     * whether the pack is one of the two we ship: a download-mode build carries
+     * none of them. The label on the screen has to follow the build.
+     */
+    fun shipsWithApp(id: String): Boolean =
+        com.sindbad.launcher.next.BuildConfig.PACK_MODE == "assets" && isBundled(id)
+
     /** The packed bytes for this device, as a label, or null when there is no pack. */
     fun packedLabel(id: String): String? = try {
         val pack = RuntimePacks.forDevice(id, abi())

@@ -67,6 +67,12 @@ data class PlanPreview(
     val engineLibraryCount: Int,
     val argCount: Int,
     val valid: Boolean,
+    val schemaVersion: Int,
+    val rendererId: String,
+    val classpathCount: Int,
+    val cwd: String,
+    val logPath: String,
+    val markerDir: String,
 )
 
 data class InstanceRow(
@@ -210,6 +216,12 @@ object CoreJson {
             engineLibraryCount = exec.optJSONArray("engine_libraries")?.length() ?: 0,
             argCount = exec.optJSONArray("args")?.length() ?: 0,
             valid = root.optBoolean("valid", false),
+            schemaVersion = plan.optInt("schema_version", 0),
+            rendererId = plan.optJSONObject("renderer")?.optString("id", "").orEmpty(),
+            classpathCount = java.optJSONArray("classpath")?.length() ?: 0,
+            cwd = exec.optString("cwd", ""),
+            logPath = exec.optString("log_path", ""),
+            markerDir = exec.optString("marker_dir", ""),
         )
     }
 

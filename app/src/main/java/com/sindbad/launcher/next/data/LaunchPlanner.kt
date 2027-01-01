@@ -54,14 +54,14 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
 
     private fun inputs(instanceId: String): JSONObject {
         val gameDir = store.gameDir(instanceId)
-        val metrics = context.resources.displayMetrics
+        val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
         return JSONObject()
             .put("launchId", "preview-${System.currentTimeMillis()}")
             .put("runtimesRoot", runtimesRoot.path)
             .put("deviceTotalRamMb", store.deviceRamMb())
-            .put("screenWidth", metrics.widthPixels)
-            .put("screenHeight", metrics.heightPixels)
+            .put("screenWidth", screenWidth)
+            .put("screenHeight", screenHeight)
             .put("globalResolutionRatio", 100)
             .put("assetsDir", File(gameDir, "assets").path)
             .put("nativesDir", File(gameDir, "natives/$instanceId").path)
@@ -87,5 +87,27 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("fpeEmulatorModDetected", false)
             .put("useLocalLanguage", true)
             .put("hasVulkanBackend", false)
+    }
+
+    /**
+     * The screen in pixels, not the app's window.
+     *
+     * `resources.displayMetrics` reports the window, which on the emulator was
+     * 720 x 1446 of a 720 x 1616 screen because the system bars are taken out.
+     * The plan scales the render size from these numbers, so a window height
+     * gave 576 x 1157 where the screen's own 0.8 is 576 x 1293, and the game
+     * would have drawn into a letterbox. The maximum window metrics are the
+     * whole screen, which is what the engine needs.
+     */
+    private fun screenSize(): Pair<Int, Int> {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val manager = context.getSystemService(android.view.WindowManager::class.java)
+            val bounds = manager?.maximumWindowMetrics?.bounds
+            if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+                return bounds.width() to bounds.height()
+            }
+        }
+        val metrics = context.resources.displayMetrics
+        return metrics.widthPixels to metrics.heightPixels
     }
 }

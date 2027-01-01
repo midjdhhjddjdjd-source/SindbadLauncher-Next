@@ -3,10 +3,10 @@ package com.sindbad.launcher.next.ui.plan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,10 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.core.PlanPreview
 import com.sindbad.launcher.next.data.LaunchPlanner
 import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.StackedRow
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import kotlinx.coroutines.Dispatchers
@@ -32,9 +34,10 @@ import kotlinx.coroutines.withContext
 /**
  * The launch plan for one installed instance, as Rust decided it.
  *
- * This screen exists so the decision can be seen before anything runs: which
- * runtime, which render size, how many libraries, and, when it refuses, the
- * reason in Rust's own words.
+ * The plan is the one artefact that explains a failed launch, so it is shown
+ * whole rather than summarised: the runtime, the render size, the renderer, what
+ * the executor will load, and where it will run. Paths go on their own line
+ * under their label, because a path wraps and a label beside it does not.
  */
 @Composable
 fun PlanScreen(
@@ -92,33 +95,62 @@ fun PlanScreen(
                     }
                 }
 
-                is LaunchPlanner.Outcome.Ready -> Panel {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        InfoRow(stringResource(R.string.plan_runtime), state.plan.runtimeName)
-                        InfoRow(stringResource(R.string.plan_java_home), state.plan.javaHome)
-                        InfoRow(
-                            stringResource(R.string.plan_render_size),
-                            ltrNumber("${state.plan.renderWidth} × ${state.plan.renderHeight}"),
-                        )
-                        InfoRow(
-                            stringResource(R.string.plan_libraries),
-                            ltrNumber("${state.plan.dlopenCount}"),
-                        )
-                        InfoRow(
-                            stringResource(R.string.plan_arguments),
-                            ltrNumber("${state.plan.argCount}"),
-                        )
-                        InfoRow(
-                            stringResource(R.string.plan_valid),
-                            if (state.plan.valid) {
-                                stringResource(R.string.plan_valid_yes)
-                            } else {
-                                stringResource(R.string.plan_valid_no)
-                            },
-                        )
-                    }
-                }
+                is LaunchPlanner.Outcome.Ready -> PlanBody(state.plan)
             }
         }
     }
+}
+
+@Composable
+private fun PlanBody(plan: PlanPreview) {
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionTitle(stringResource(R.string.plan_section_java))
+            InfoRow(stringResource(R.string.plan_runtime), plan.runtimeName)
+            StackedRow(stringResource(R.string.plan_java_home), plan.javaHome)
+            InfoRow(stringResource(R.string.plan_classpath), ltrNumber("${plan.classpathCount}"))
+            InfoRow(stringResource(R.string.plan_libraries), ltrNumber("${plan.dlopenCount}"))
+        }
+    }
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionTitle(stringResource(R.string.plan_section_render))
+            InfoRow(
+                stringResource(R.string.plan_render_size),
+                ltrNumber("${plan.renderWidth} × ${plan.renderHeight}"),
+            )
+            InfoRow(stringResource(R.string.plan_renderer), plan.rendererId)
+            InfoRow(
+                stringResource(R.string.plan_valid),
+                if (plan.valid) {
+                    stringResource(R.string.plan_valid_yes)
+                } else {
+                    stringResource(R.string.plan_valid_no)
+                },
+            )
+        }
+    }
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionTitle(stringResource(R.string.plan_section_exec))
+            InfoRow(stringResource(R.string.plan_arguments), ltrNumber("${plan.argCount}"))
+            InfoRow(
+                stringResource(R.string.plan_engine_libraries),
+                ltrNumber("${plan.engineLibraryCount}"),
+            )
+            StackedRow(stringResource(R.string.plan_cwd), plan.cwd)
+            StackedRow(stringResource(R.string.plan_log), plan.logPath)
+            StackedRow(stringResource(R.string.plan_markers), plan.markerDir)
+            InfoRow(stringResource(R.string.plan_schema), ltrNumber("${plan.schemaVersion}"))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
 }
