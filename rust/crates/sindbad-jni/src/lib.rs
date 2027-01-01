@@ -487,6 +487,59 @@ mod tests {
         assert!(paths.contains(&"assets/objects/a1/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"));
     }
 
+    /// The request wire, field by field.
+    ///
+    /// Serde ignores a key it does not know and fills a missing field with its default,
+    /// so a request the app writes in camelCase and a struct that reads snake_case fail
+    /// silently: the install writes the client jar to `versions/<minecraft version>/`
+    /// while the classpath asks for `versions/<instance>/`, and the JVM answers
+    /// `ClassNotFoundException` for the main class. That cost a run. This is the test
+    /// that would have caught it in a second, and it covers every field on the wire.
+    #[test]
+    fn every_field_the_app_sends_reaches_the_request() {
+        let request: PlanRequest = serde_json::from_str(
+            r#"{"arch":"x86_64","versionDirName":"minecraft-26-4-1"}"#,
+        )
+        .unwrap();
+        assert_eq!(request.arch, "x86_64");
+        assert_eq!(request.version_dir_name.as_deref(), Some("minecraft-26-4-1"));
+
+        // The snake_case spelling keeps working, for anything already written that way.
+        let snake: PlanRequest =
+            serde_json::from_str(r#"{"arch":"arm64-v8a","version_dir_name":"لعبة"}"#).unwrap();
+        assert_eq!(snake.version_dir_name.as_deref(), Some("لعبة"));
+
+        // An empty request still answers the defaults rather than failing.
+        let empty: PlanRequest = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty.arch, default_arch());
+        assert_eq!(empty.version_dir_name, None);
+    }
+
+    #[test]
+    fn the_client_jar_lands_in_the_instance_folder_the_request_names() {
+        let reply = install_plan(
+            VERSION,
+            r#"{"arch":"aarch64","versionDirName":"minecraft-26-4-1"}"#,
+            ASSETS,
+        );
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true);
+        let paths: Vec<&str> = value["plan"]["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|task| task["path"].as_str().unwrap())
+            .collect();
+        assert!(
+            paths.contains(&"versions/minecraft-26-4-1/minecraft-26-4-1.jar"),
+            "the client jar has to land where the classpath reads it, got {paths:?}"
+        );
+        assert!(
+            !paths.contains(&"versions/26.4.1/26.4.1.jar"),
+            "the folder named after the Minecraft version is the old behaviour: {paths:?}"
+        );
+    }
+
     #[test]
     fn a_session_tracks_bytes_until_it_is_finished() {
         let plan = install_plan(VERSION, r#"{"arch":"aarch64"}"#, ASSETS);
