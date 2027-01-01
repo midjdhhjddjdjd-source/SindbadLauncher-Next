@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: build-${{ github.ref }}-${{ matrix.abi || 'rust' }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
