@@ -290,7 +290,11 @@ private fun launchReport(
         stage?.let { appendLine("Stage reached: " + it) }
         skippedLibraries.forEach { appendLine("Skipped library: " + it) }
         appendLine(
-            "Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath,
+            "Log: " + if (logPath.isBlank() || !File(logPath).isFile) {
+                "none: the run stopped before the JVM started"
+            } else {
+                logPath
+            },
         )
     }
     return diagnosticReport(
