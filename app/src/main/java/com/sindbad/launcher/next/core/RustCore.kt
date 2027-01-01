@@ -49,6 +49,14 @@ object RustCore {
 
     external fun nativeInstanceSize(root: String, id: String): String
 
+    external fun nativeInstanceGet(root: String, id: String): String
+
+    external fun nativeInstanceSave(root: String, id: String, configJson: String): String
+
+    external fun nativeInstanceRename(root: String, id: String, newName: String): String
+
+    external fun nativeInstanceDelete(root: String, id: String): String
+
     external fun nativeVerifyFile(path: String, expectedSha1: String): String
 
     external fun nativeFormatBytes(bytes: Long): String

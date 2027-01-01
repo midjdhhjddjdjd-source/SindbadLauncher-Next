@@ -272,3 +272,49 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeRuntim
     read_or_reply!(env, runtimes_root, id);
     write(&mut env, crate::runtime_get(&runtimes_root, &id))
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceGet(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    id: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, root, id);
+    write(&mut env, crate::instance_get(&root, &id))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceSave(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    id: JString<'_>,
+    config_json: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, root, id, config_json);
+    write(&mut env, crate::instance_save(&root, &id, &config_json))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceRename(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    id: JString<'_>,
+    new_name: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, root, id, new_name);
+    write(&mut env, crate::instance_rename(&root, &id, &new_name))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceDelete(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    id: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, root, id);
+    write(&mut env, crate::instance_delete(&root, &id))
+}

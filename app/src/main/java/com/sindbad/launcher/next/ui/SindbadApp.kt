@@ -152,6 +152,7 @@ fun SindbadApp() {
                     store = store,
                     repository = repository,
                     onOpenSettings = { push(Destination.Settings) },
+                    onOpenVersions = { goTop(Destination.Versions) },
                     onOpenPlan = { instanceId ->
                         planInstance = instanceId
                         push(Destination.Plan)

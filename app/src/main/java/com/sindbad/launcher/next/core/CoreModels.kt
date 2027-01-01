@@ -178,6 +178,15 @@ object CoreJson {
         )
     }
 
+    /** One instance's stored config, kept as json so editing it keeps every field. */
+    fun parseInstanceConfig(json: String): JSONObject =
+        JSONObject(json).requireOk().getJSONObject("instance")
+
+    /** For calls that only report success or failure, like delete. */
+    fun checkOk(json: String) {
+        JSONObject(json).requireOk()
+    }
+
     fun parseSize(json: String): Pair<Long, String> {
         val root = JSONObject(json).requireOk()
         return root.optLong("bytes", 0L) to root.optString("label", "")
