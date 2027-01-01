@@ -36,7 +36,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
  */
 
 JNIEXPORT jint JNICALL
-Java_com_sindbad_engine_exec_NativeBridge_chdir(JNIEnv *env, jclass clazz, jstring path) {
+Java_com_sindbad_engine_exec_NativeBridge_nativeChdir(JNIEnv *env, jclass clazz, jstring path) {
     (void) clazz;
     const char *chars = (*env)->GetStringUTFChars(env, path, NULL);
     int result = chdir(chars);
@@ -45,7 +45,7 @@ Java_com_sindbad_engine_exec_NativeBridge_chdir(JNIEnv *env, jclass clazz, jstri
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_sindbad_engine_exec_NativeBridge_dlopen(JNIEnv *env, jclass clazz, jstring name) {
+Java_com_sindbad_engine_exec_NativeBridge_nativeDlopen(JNIEnv *env, jclass clazz, jstring name) {
     (void) clazz;
     const char *chars = (*env)->GetStringUTFChars(env, name, NULL);
     // Clear any stale error first, so a failure below is this call's own.
@@ -73,7 +73,7 @@ typedef void (*android_update_LD_LIBRARY_PATH_t)(const char *);
  * are found through this path, so without it the first dlopen fails on a device.
  */
 JNIEXPORT void JNICALL
-Java_com_sindbad_engine_exec_NativeBridge_setLdLibraryPath(JNIEnv *env, jclass clazz, jstring path) {
+Java_com_sindbad_engine_exec_NativeBridge_nativeSetLdLibraryPath(JNIEnv *env, jclass clazz, jstring path) {
     (void) clazz;
     void *libdl_handle = dlopen("libdl.so", RTLD_LAZY);
     void *update = dlsym(libdl_handle, "android_update_LD_LIBRARY_PATH");
@@ -93,7 +93,7 @@ Java_com_sindbad_engine_exec_NativeBridge_setLdLibraryPath(JNIEnv *env, jclass c
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_sindbad_engine_exec_NativeBridge_getJavaVMPointer(JNIEnv *env, jclass clazz) {
+Java_com_sindbad_engine_exec_NativeBridge_nativeGetJavaVMPointer(JNIEnv *env, jclass clazz) {
     (void) env;
     (void) clazz;
     if (dalvik_vm == NULL) return 0;
@@ -101,7 +101,7 @@ Java_com_sindbad_engine_exec_NativeBridge_getJavaVMPointer(JNIEnv *env, jclass c
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_sindbad_engine_exec_NativeBridge_jObjectToString(JNIEnv *env, jclass clazz, jobject object) {
+Java_com_sindbad_engine_exec_NativeBridge_nativeJObjectToString(JNIEnv *env, jclass clazz, jobject object) {
     (void) clazz;
     if (object == NULL) return NULL;
     // A global ref, so the handle stays valid in the game process after this call.

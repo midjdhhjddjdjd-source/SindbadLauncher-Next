@@ -19,6 +19,11 @@ import com.sindbad.launcher.next.data.LaunchRunner
  * JVM ends the process it runs in: in the main process that is the launcher
  * disappearing, and here it is a service ending, which the app can see and
  * report.
+ *
+ * Nothing in here is allowed to take the process down before it has written a
+ * result. The library load, the stdio redirect and the engine itself can all
+ * throw, and each of them is inside the same guard: a launch that cannot start is
+ * a REFUSED card with the reason, never a crash and never a restart loop.
  */
 class LaunchService : Service() {
 
@@ -27,39 +32,69 @@ class LaunchService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val planJson = intent?.getStringExtra(LaunchProtocol.EXTRA_PLAN).orEmpty()
         val instance = intent?.getStringExtra(LaunchProtocol.EXTRA_INSTANCE).orEmpty()
+
+        // Evidence before setup: the child's own line, written before anything
+        // that can fail, so a run that dies in start-up still shows where.
+        LaunchAttempt.record(this, instance, stage = null, step = "the launch process started")
+
         if (planJson.isBlank() || instance.isBlank()) {
             Log.w(TAG, "a launch was started without a plan or an instance")
-            stopSelf(startId)
+            finish(
+                instance,
+                refused("the launch process was started without a plan or an instance"),
+                startId,
+            )
             return START_NOT_STICKY
         }
 
         Thread({
-            // Before the JVM is called, and before anything can exit: the header and the
-            // redirection are what make the JVM's own complaint survive a child that dies.
-            val logPath = runCatching {
-                org.json.JSONObject(planJson).optJSONObject("exec")?.optString("log_path").orEmpty()
-            }.getOrDefault("")
-            val target = LaunchLog.open(this, planJson, logPath)
-            if (NativeBridge.redirectStdio(target)) {
-                LaunchLog.note(target, "stdio capture on, this process")
-            } else {
-                LaunchLog.note(target, "stdio capture FAILED; the JVM's own output is going nowhere")
+            try {
+                // The child process does not inherit the main process's loaded
+                // libraries, so this is the first thing that has to happen here.
+                NativeBridge.load()
+            } catch (error: Throwable) {
+                Log.e(TAG, "the launch native library did not load: ${error.message}", error)
+                finish(
+                    instance,
+                    refused("the launch library did not load: ${error.message ?: error}"),
+                    startId,
+                )
+                return@Thread
+            }
+
+            // The stdio redirect, in the same guard as the load and before the engine
+            // runs: a JVM that dies says why on stderr, and this is the only place that
+            // output can go. A failure here is a card, never a crash.
+            try {
+                val log = LaunchProtocol.stdioPath(this)
+                log.parentFile?.mkdirs()
+                LaunchLog.open(this, planJson, log.path)
+                if (NativeBridge.redirectStdio(log.path)) {
+                    LaunchLog.note(log.path, "stdio capture on, this process")
+                } else {
+                    finish(
+                        instance,
+                        refused("the launch log could not be opened, so a failure could not be reported: ${log.path}"),
+                        startId,
+                    )
+                    return@Thread
+                }
+            } catch (error: Throwable) {
+                Log.e(TAG, "the stdio redirect failed: ${error.message}", error)
+                finish(
+                    instance,
+                    refused("the launch log could not be opened: ${error.message ?: error}"),
+                    startId,
+                )
+                return@Thread
             }
 
             try {
                 val runner = LaunchRunner(this)
                 val result = runner.run(planJson, instance, onStage = {})
-                LaunchLog.note(
-                    target,
-                    "engine returned ${result.javaClass.simpleName}, " +
-                        "exit code ${(result as? LaunchRun.Result.Finished)?.exitCode}, " +
-                        "stage ${LaunchAttempt.read(this)?.stage}",
-                )
-                LaunchProtocol.writeResult(this, instance, describe(result))
-                LaunchAttempt.clear(this)
+                finish(instance, describe(result), startId)
             } catch (error: Throwable) {
                 Log.e(TAG, "the launch ended without a result: ${error.message}", error)
-                LaunchLog.note(target, "the engine threw: ${error.message ?: error.toString()}")
                 LaunchAttempt.record(
                     this,
                     instance,
@@ -67,12 +102,36 @@ class LaunchService : Service() {
                     step = "the engine threw before returning",
                     reason = error.message ?: error.toString(),
                 )
-            } finally {
-                stopSelf(startId)
+                finish(
+                    instance,
+                    refused("the engine stopped: ${error.message ?: error}"),
+                    startId,
+                )
             }
         }, "sindbad-launch").start()
         return START_NOT_STICKY
     }
+
+    /** Writes the result once, then ends this service so nothing restarts it. */
+    private fun finish(instance: String, result: LaunchResult, startId: Int) {
+        if (result.kind == LaunchResult.Kind.FINISHED) {
+            LaunchAttempt.clear(this)
+        }
+        runCatching { LaunchProtocol.writeResult(this, instance, result) }
+            .onFailure { error -> Log.e(TAG, "could not write the result: ${error.message}") }
+        stopSelf(startId)
+    }
+
+    private fun refused(reason: String) = LaunchResult(
+        kind = LaunchResult.Kind.REFUSED,
+        outcome = "",
+        exitCode = null,
+        reason = reason,
+        logPath = "",
+        stage = LaunchAttempt.read(this)?.stage,
+        runtimeName = null,
+        javaHome = null,
+    )
 
     private fun describe(result: LaunchRun.Result): LaunchResult = when (result) {
         is LaunchRun.Result.Refused -> LaunchResult(

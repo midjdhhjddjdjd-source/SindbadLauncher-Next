@@ -23,7 +23,7 @@
  * file first, and the JVM may open it too, and neither should erase the other.
  */
 JNIEXPORT jboolean JNICALL
-Java_com_sindbad_engine_exec_NativeBridge_redirectStdio(JNIEnv *env, jclass clazz, jstring path) {
+Java_com_sindbad_engine_exec_NativeBridge_nativeRedirectStdio(JNIEnv *env, jclass clazz, jstring path) {
     (void) clazz;
     if (path == NULL) {
         return JNI_FALSE;
