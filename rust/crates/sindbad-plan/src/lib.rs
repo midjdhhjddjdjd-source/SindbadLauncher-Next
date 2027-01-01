@@ -260,6 +260,65 @@ pub fn java_binary_relative(jdk8: bool) -> PathBuf {
 /// which is why a killed unpack leaves an invisible half-directory rather than a
 /// broken runtime. The manifest goes through a temporary file and a rename so a
 /// torn write cannot produce a manifest that parses halfway.
+/// The ELF `e_machine` value this launcher's runtimes must carry for an architecture.
+///
+/// The names are the ones a plan uses: the device ABI string (`x86_64`,
+/// `arm64-v8a`, `armeabi-v7a`, `x86`) and the bare names the same architectures go
+/// by elsewhere (`aarch64`, `arm64`, `arm`). An unknown name returns `None` and the
+/// seal does not guess an architecture it cannot check.
+fn elf_machine_for_arch(arch: &str) -> Option<u16> {
+    match arch {
+        "x86_64" | "amd64" | "x64" => Some(62),
+        "arm64-v8a" | "aarch64" | "arm64" => Some(183),
+        "armeabi-v7a" | "arm" | "arm32" => Some(40),
+        "x86" | "i386" | "i486" | "i586" | "i686" => Some(3),
+        _ => None,
+    }
+}
+
+fn elf_machine_name(machine: u16) -> &'static str {
+    match machine {
+        3 => "x86",
+        40 => "ARM",
+        62 => "x86-64",
+        183 => "AArch64",
+        243 => "RISC-V",
+        _ => "an unknown architecture",
+    }
+}
+
+/// The `e_machine` field of an ELF file, or `None` when the file is not ELF.
+///
+/// Only the header is needed: the magic, the byte order at offset 5, and the
+/// machine at offset 18. Both 32- and 64-bit ELF put it in the same place.
+fn elf_machine(path: &Path) -> Option<u16> {
+    let header = fs::read(path).ok()?;
+    if header.len() < 20 || &header[0..4] != b"\x7fELF" {
+        return None;
+    }
+    let raw = [header[18], header[19]];
+    Some(if header[5] == 1 {
+        u16::from_le_bytes(raw)
+    } else {
+        u16::from_be_bytes(raw)
+    })
+}
+
+/// Every `.so` under `dir`, at any depth.
+fn collect_shared_objects(dir: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_shared_objects(&path, found);
+        } else if path.extension().map(|ext| ext == "so").unwrap_or(false) {
+            found.push(path);
+        }
+    }
+}
+
 pub fn seal_runtime(
     root: &Path,
     spec: &RuntimeSpec,
@@ -278,6 +337,34 @@ pub fn seal_runtime(
             spec.id,
             java_binary_relative(spec.jdk8).display()
         )));
+    }
+    // A runtime whose natives are for another architecture cannot run, and it must
+    // never be sealed as installed: the launch would fail inside `dlopen` with a
+    // message about a file nobody chose. The packs are built per architecture, but a
+    // pack built wrong can carry a single foreign library, so every native is read.
+    if let Some(expected) = elf_machine_for_arch(&spec.arch) {
+        let mut natives = Vec::new();
+        collect_shared_objects(&dir, &mut natives);
+        let foreign: Vec<String> = natives
+            .iter()
+            .filter_map(|native| elf_machine(native).map(|machine| (native, machine)))
+            .filter(|(_, machine)| *machine != expected)
+            .map(|(native, machine)| {
+                format!(
+                    "{} is {} where this device is {}",
+                    native.strip_prefix(&dir).unwrap_or(native).display(),
+                    elf_machine_name(machine),
+                    elf_machine_name(expected),
+                )
+            })
+            .collect();
+        if !foreign.is_empty() {
+            return Err(RuntimeInstallError::Incomplete(format!(
+                "runtime {} holds libraries for another architecture: {}",
+                spec.id,
+                foreign.join("; ")
+            )));
+        }
     }
     let mut manifest = spec.manifest();
     if manifest.installed_at.is_none() {
@@ -1510,6 +1597,38 @@ mod runtime_install_tests {
         assert_eq!(found[0].manifest.id, "jre25");
         assert_eq!(found[0].manifest.java_major, 25);
         assert!(!dir.join("runtime.json.tmp").exists(), "the temp file is renamed away");
+    }
+
+    fn write_elf(path: &Path, machine: u16) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut header = vec![0u8; 20];
+        header[0..4].copy_from_slice(b"\x7fELF");
+        header[4] = 2;
+        header[5] = 1;
+        header[18..20].copy_from_slice(&machine.to_le_bytes());
+        fs::write(path, header).unwrap();
+    }
+
+    #[test]
+    fn a_runtime_carrying_a_library_for_another_architecture_is_not_sealed() {
+        let temp = temp_root("mixed");
+        let root = temp.join("runtimes");
+        let mut spec = spec("jre25", 25, false);
+        spec.arch = "x86_64".to_string();
+        let dir = runtime_dir(&root, "jre25").unwrap();
+        touch_java(&dir, false);
+        write_elf(&dir.join("lib").join("libjli.so"), 62);
+        write_elf(&dir.join("lib").join("libawt_xawt.so"), 183);
+        let error = seal_runtime(&root, &spec).unwrap_err();
+        let message = format!("{error:?}");
+        assert!(message.contains("lib/libawt_xawt.so"), "names the file: {message}");
+        assert!(message.contains("AArch64"), "names what the file is: {message}");
+        assert!(message.contains("x86-64"), "names what the device is: {message}");
+        assert!(!dir.join("runtime.json").exists(), "a refused runtime is not sealed");
+
+        write_elf(&dir.join("lib").join("libawt_xawt.so"), 62);
+        let sealed = seal_runtime(&root, &spec).unwrap();
+        assert_eq!(sealed.java_home(), dir);
     }
 
     #[test]
