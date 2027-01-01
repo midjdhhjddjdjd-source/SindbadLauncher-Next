@@ -22,17 +22,8 @@ import android.content.Context;
 
 import androidx.annotation.Keep;
 
-/**
- * The game window's Java side, at the package path the native code expects.
- *
- * Taken from Sindbad 10.8.11 (Zalith Launcher 2) with its header: the native libraries
- * in engine/native/window are that tree's code whole, and their JNI entry points are
- * bound by name to this package. A shim at the old path keeps every symbol working
- * without editing borrowed C; renaming the symbols stays available as one later pass.
- */
 @Keep
 public final class ZLBridge {
-
     //AWT
     public static final int EVENT_TYPE_CHAR = 1000;
     public static final int EVENT_TYPE_CURSOR_POS = 1003;
@@ -68,19 +59,6 @@ public final class ZLBridge {
     }
 
     //Game
-    /**
-     * Fails with a message naming the class when one of [names] is not in this build.
-     *
-     * The native side resolves these with FindClass and then dereferences the result, so
-     * a missing class is not an exception it can recover from: it is an abort. Checking
-     * here turns that into a card that says which class is missing.
-     */
-    private static void requireClasses(String... names) throws ClassNotFoundException {
-        for (String name : names) {
-            Class.forName(name, false, ZLBridge.class.getClassLoader());
-        }
-    }
-
     @Keep public static native void initializeGameExitHook();
     @Keep public static native void setupExitMethod(Context context);
 
@@ -114,31 +92,9 @@ public final class ZLBridge {
     @Keep
     public static native String jObjectToString(Object object);
 
-    /**
-     * What went wrong loading the window libraries, or null when they loaded.
-     *
-     * A missing or unlinkable library is a launch that cannot happen, not a crash of the
-     * app: the process used to die inside this class initialiser and the person got the
-     * system's "keeps stopping" dialog, which is the worst surface an app with its own
-     * honest failure cards can show. The activity reads this and says what is wrong.
-     */
-    public static String loadError;
-
     static {
-        // The window first, then the SDL and exit hooks, which link against it. The old
-        // tree loaded these through its own NativeLibraryLoader, which had to cope with
-        // downloaded libraries; here they are in the APK's lib/<abi> like the rest.
-        try {
-            // The window library's JNI_OnLoad looks these classes up by name and
-            // aborts the process if one is missing - a SIGABRT inside JNI_OnLoad cannot
-            // be caught in Java, so the only place to catch it is before the load.
-            requireClasses(
-                    "org.lwjgl.glfw.CallbackBridge");
-            System.loadLibrary("sindbad_window");
-            System.loadLibrary("sindbad_exithook");
-            System.loadLibrary("sindbad_awt");
-        } catch (Throwable failure) {
-            loadError = failure.getMessage() == null ? failure.toString() : failure.getMessage();
-        }
+        NativeLibraryLoader.loadExitHookLib();
+        NativeLibraryLoader.loadPojavLib();
+        NativeLibraryLoader.loadPojavAWTLib();
     }
 }
