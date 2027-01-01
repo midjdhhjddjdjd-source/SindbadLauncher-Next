@@ -17,6 +17,12 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
+
+        // Where the runtime packs come from. `assets` bundles jre25 and jre21 in the
+        // APK; `download` leaves them out and the same installer fetches them from the
+        // pinned release, so both paths run the same code and CI builds both.
+        val packMode = (project.findProperty("pack.mode") as String?) ?: "assets"
+        buildConfigField("String", "PACK_MODE", "\"$packMode\"")
     }
 
     // One APK per ABI, the way the released launcher ships. CI builds a single
@@ -50,6 +56,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

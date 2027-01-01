@@ -6,6 +6,7 @@ import com.sindbad.engine.runtime.MissingRuntimePack
 import com.sindbad.engine.runtime.RuntimeInstallProgress
 import com.sindbad.engine.runtime.RuntimeInstaller
 import com.sindbad.engine.runtime.RuntimePacks
+import com.sindbad.launcher.next.BuildConfig
 import com.sindbad.launcher.next.core.CoreJson
 import com.sindbad.launcher.next.core.RuntimeRow
 import com.sindbad.launcher.next.core.RustCore
@@ -53,7 +54,9 @@ class RuntimeController(private val context: Context) {
 
     fun install(id: String, onProgress: (RuntimeInstallProgress) -> Unit) {
         val pack = RuntimePacks.forDevice(id, abi())
-        val bundled = isBundled(id)
+        // A `download` build has no pack in its assets, so the same install reads the
+        // same file from the pinned release instead. One code path, two streams.
+        val bundled = BuildConfig.PACK_MODE == "assets" && isBundled(id)
         val open: (String) -> InputStream = { name ->
             if (bundled) {
                 context.assets.open("${RuntimePacks.assetDir(id)}/$name")
