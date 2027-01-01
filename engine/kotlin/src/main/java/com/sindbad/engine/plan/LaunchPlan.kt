@@ -36,6 +36,12 @@ data class LaunchPlan(
         val runtimeName: String,
         val isJdk8: Boolean,
         val arch: String,
+        /**
+         * The runtime's library directory, resolved by Rust from the pack layout. The
+         * loader searches it before any runtime library is opened; the engine does not
+         * join `lib` onto the runtime root itself.
+         */
+        val libDir: String,
         val classpath: List<String>,
         val jnaLibraryPath: String?,
         /**
@@ -154,6 +160,7 @@ data class LaunchPlan(
                         runtimeName = it.string("runtime_name"),
                         isJdk8 = it.bool("is_jdk8"),
                         arch = it.string("arch"),
+                        libDir = it.string("lib_dir"),
                         classpath = if (it.has("classpath")) it.strings("classpath") else emptyList(),
                         jnaLibraryPath = it.stringOrNull("jna_library_path"),
                         dlopenLibraries = it.strings("dlopen_libraries").also { libs ->

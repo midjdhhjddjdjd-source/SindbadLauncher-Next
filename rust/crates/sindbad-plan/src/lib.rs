@@ -546,6 +546,9 @@ pub struct PlanJava {
     pub runtime_name: String,
     pub is_jdk8: bool,
     pub arch: String,
+    /// The runtime's library directory, from the pack layout. The loader searches it
+    /// before any runtime library is opened, and the engine joins nothing.
+    pub lib_dir: String,
     pub classpath: Vec<String>,
     pub jna_library_path: Option<String>,
     pub dlopen_libraries: Vec<String>,
@@ -647,6 +650,7 @@ pub fn build_plan(
             runtime_name: runtime.manifest.id.clone(),
             is_jdk8: runtime.manifest.jdk8,
             arch: runtime.manifest.arch.clone(),
+            lib_dir: runtime_lib_dir(runtime).to_string_lossy().to_string(),
             classpath: inputs.classpath.clone(),
             jna_library_path: inputs.jna_library_path.clone(),
             dlopen_libraries: dlopen_libraries(runtime),

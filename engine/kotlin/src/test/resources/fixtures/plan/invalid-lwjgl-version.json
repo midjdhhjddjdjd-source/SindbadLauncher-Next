@@ -7,6 +7,7 @@
   },
   "java": {
     "home": "/data/jre21",
+    "lib_dir": "/data/jre21/lib",
     "runtime_name": "jre21",
     "is_jdk8": false,
     "arch": "arm64",

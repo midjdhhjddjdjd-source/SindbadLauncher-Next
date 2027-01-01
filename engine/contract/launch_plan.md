@@ -132,7 +132,7 @@ Every path arrives as a value: the engine derives nothing from a name and assume
 no layout. See `launch_target.md`.
 
 ### `java`
-`home`, `runtime_name`, `is_jdk8`, `arch`, `classpath` (ordered, resolved),
+`home`, `runtime_name`, `is_jdk8`, `arch`, `lib_dir`, `classpath` (ordered, resolved),
 `jna_library_path`, `dlopen_libraries` (ordered absolute paths) and
 `dlopen_all_under` (directories to sweep). For JDK 8 the JRE lives under `home/jre`.
 
@@ -176,7 +176,11 @@ They are never written back onto the instance.
 ### The load order, which is part of the contract
 
 1. the environment is set, with the runtime-bound keys bound first
-2. `java.dlopen_libraries`, in the order given
+2. the loader search path: `java.lib_dir`, then `lib_dir/jli` and `lib_dir/server` (a
+   JDK keeps `libjli` in one and `libjvm` in the other), then the two natives
+   directories. A runtime library is opened by absolute path, but its own dependencies
+   are found through this path, so it is set before the first library is opened.
+3. `java.dlopen_libraries`, in the order given
 3. every shared library under each `java.dlopen_all_under` directory
 4. `exec.engine_libraries`, in the order given
 5. `chdir(exec.cwd)`
