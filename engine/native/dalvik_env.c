@@ -44,18 +44,52 @@ Java_com_sindbad_engine_exec_NativeBridge_chdir(JNIEnv *env, jclass clazz, jstri
     return result;
 }
 
-JNIEXPORT jboolean JNICALL
+JNIEXPORT jstring JNICALL
 Java_com_sindbad_engine_exec_NativeBridge_dlopen(JNIEnv *env, jclass clazz, jstring name) {
     (void) clazz;
     const char *chars = (*env)->GetStringUTFChars(env, name, NULL);
+    // Clear any stale error first, so a failure below is this call's own.
+    dlerror();
     void *handle = dlopen(chars, RTLD_GLOBAL | RTLD_LAZY);
-    if (!handle) {
-        LOG_TO_E("DLOPEN: %s failed (%s)", chars, dlerror());
+    jstring failure = NULL;
+    if (handle == NULL) {
+        const char *error = dlerror();
+        LOG_TO_E("DLOPEN: %s failed (%s)", chars, error != NULL ? error : "no dlerror");
+        // The loader's own words, because "it failed" costs a device run: a missing
+        // file and an unresolved dependency look identical without this.
+        failure = (*env)->NewStringUTF(env, error != NULL ? error : "dlopen failed with no dlerror");
     } else {
         LOG_TO_D("DLOPEN: %s", chars);
     }
     (*env)->ReleaseStringUTFChars(env, name, chars);
-    return handle != NULL;
+    return failure;
+}
+
+typedef void (*android_update_LD_LIBRARY_PATH_t)(const char *);
+
+/*
+ * Sets the loader's search path. The old launcher did this before every launch for a
+ * reason: the runtime's libraries are opened by absolute path, but their dependencies
+ * are found through this path, so without it the first dlopen fails on a device.
+ */
+JNIEXPORT void JNICALL
+Java_com_sindbad_engine_exec_NativeBridge_setLdLibraryPath(JNIEnv *env, jclass clazz, jstring path) {
+    (void) clazz;
+    void *libdl_handle = dlopen("libdl.so", RTLD_LAZY);
+    void *update = dlsym(libdl_handle, "android_update_LD_LIBRARY_PATH");
+    if (update == NULL) {
+        update = dlsym(libdl_handle, "__loader_android_update_LD_LIBRARY_PATH");
+    }
+    if (update == NULL) {
+        const char *error = dlerror();
+        LOG_TO_E("no android_update_LD_LIBRARY_PATH: %s", error != NULL ? error : "unknown");
+        return;
+    }
+    android_update_LD_LIBRARY_PATH_t apply = (android_update_LD_LIBRARY_PATH_t) update;
+    const char *chars = (*env)->GetStringUTFChars(env, path, NULL);
+    apply(chars);
+    (*env)->ReleaseStringUTFChars(env, path, chars);
+    LOG_TO_D("LD_LIBRARY_PATH: %s", chars);
 }
 
 JNIEXPORT jlong JNICALL

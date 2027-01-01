@@ -134,9 +134,10 @@ private class FakePlatform(
         calls += "chdir:$path"
     }
 
-    override fun dlopen(path: String) {
+    override fun dlopen(path: String): String? {
         calls += "dlopen:$path"
         dlopened += path
+        return null
     }
 
     override fun listSharedLibraries(dir: String): List<String> = listOf("$dir/lib/libawt.so")

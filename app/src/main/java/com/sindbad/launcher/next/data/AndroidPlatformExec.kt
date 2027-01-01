@@ -36,11 +36,11 @@ class AndroidPlatformExec(private val context: Context) : PlatformExec {
         }
     }
 
-    override fun dlopen(path: String) {
-        if (!NativeBridge.dlopen(path)) {
-            throw IllegalStateException("dlopen of $path failed")
-        }
+    override fun setLdLibraryPath(path: String) {
+        NativeBridge.setLdLibraryPath(path)
     }
+
+    override fun dlopen(path: String): String? = NativeBridge.dlopen(path)
 
     override fun listSharedLibraries(dir: String): List<String> {
         val root = File(dir)
