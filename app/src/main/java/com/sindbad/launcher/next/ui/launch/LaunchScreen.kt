@@ -77,21 +77,11 @@ fun LaunchScreen(
     var result by remember { mutableStateOf<LaunchResult?>(null) }
     var running by remember { mutableStateOf(true) }
 
-    // A foreground service's notification is invisible without this permission on
-    // Android 13+, and an invisible notification is a service the person cannot see or
-    // stop. Asked once, here, before the launch; the launch runs either way.
-    val notificationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { }
+    // The notification permission is asked for once at first open, in MainActivity, not
+    // here: by the time this screen exists the person has something to launch, and the
+    // first launch of a fresh install is the one where the notification matters most.
+    // A refusal is not fatal; the launch runs either way.
     LaunchedEffect(instanceId) {
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
-                appContext,
-                android.Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }
         val main = Handler(Looper.getMainLooper())
         val planned = withContext(Dispatchers.IO) { planner.plan(instanceId) }
         when (planned) {

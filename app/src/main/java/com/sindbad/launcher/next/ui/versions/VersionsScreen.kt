@@ -39,7 +39,9 @@ import com.sindbad.launcher.next.core.InstallProgress
 import com.sindbad.launcher.next.core.RustCore
 import com.sindbad.launcher.next.core.VersionFilterKind
 import com.sindbad.launcher.next.core.VersionRow
+import com.sindbad.launcher.next.data.InstallController
 import com.sindbad.launcher.next.data.InstallEngine
+import com.sindbad.launcher.next.data.InstallUiState
 import com.sindbad.launcher.next.data.VersionRepository
 import androidx.compose.ui.platform.LocalContext
 import com.sindbad.launcher.next.ui.components.Blame
@@ -51,14 +53,6 @@ import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-
-sealed interface InstallUiState {
-    data object Idle : InstallUiState
-    data object Preparing : InstallUiState
-    data class Running(val progress: InstallProgress) : InstallUiState
-    data class Finished(val progress: InstallProgress) : InstallUiState
-    data class Failed(val message: String) : InstallUiState
-}
 
 private fun formatBytes(bytes: Long): String =
     ltrNumber(if (RustCore.loadError != null) "$bytes B" else RustCore.nativeFormatBytes(bytes))
@@ -88,9 +82,8 @@ fun VersionsScreen(
     var selected by remember { mutableStateOf<VersionRow?>(null) }
 
     val appContext = LocalContext.current
-    val installState = remember { MutableStateFlow<InstallUiState>(InstallUiState.Idle) }
-    val state by installState.collectAsState()
-    val scope = rememberCoroutineScope()
+    val state by InstallController.state.collectAsState()
+    val installingVersion by InstallController.version.collectAsState()
 
     LaunchedEffect(reloadToken) {
         loadError = null
@@ -190,14 +183,17 @@ fun VersionsScreen(
         }
     }
 
-    val row = selected
+    // A screen that was away during an install finds it again: while one is running the
+    // row comes from the controller, so coming back to Versions reopens the sheet
+    // showing that install instead of an idle sheet.
+    val row = selected ?: if (state is InstallUiState.Idle) null else installingVersion
     if (row != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = {
-                if (state !is InstallUiState.Running && state !is InstallUiState.Preparing) {
+                if (!InstallController.busy) {
                     selected = null
-                    installState.value = InstallUiState.Idle
+                    InstallController.dismiss()
                 }
             },
             sheetState = sheetState,
@@ -207,24 +203,11 @@ fun VersionsScreen(
                 row = row,
                 state = state,
                 onInstall = {
-                    scope.launch {
-                        installState.value = InstallUiState.Preparing
-                        runCatching {
-                            val versionJson = repository.fetchVersionJson(row.url)
-                            installEngine.install(row.id, versionJson) { progress ->
-                                installState.value = InstallUiState.Running(progress)
-                            }
-                        }.onSuccess { final ->
-                            installState.value = InstallUiState.Finished(final)
-                        }.onFailure { failure ->
-                            installState.value =
-                                InstallUiState.Failed(failure.message ?: failure.toString())
-                        }
-                    }
+                    InstallController.start(row, installEngine, repository)
                 },
                 onClose = {
                     selected = null
-                    installState.value = InstallUiState.Idle
+                    InstallController.dismiss()
                 },
             )
         }
