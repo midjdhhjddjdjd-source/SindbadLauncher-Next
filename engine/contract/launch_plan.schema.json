@@ -70,7 +70,8 @@
         "home",
         "runtime_name",
         "is_jdk8",
-        "arch"
+        "arch",
+        "dlopen_libraries"
       ],
       "properties": {
         "home": {
@@ -95,6 +96,20 @@
         },
         "jna_library_path": {
           "type": "string"
+        },
+        "dlopen_libraries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Runtime libraries to load, in order, as absolute paths. Resolved by Rust from the runtime's own layout and the device's bitness; the engine derives no lib directory."
+        },
+        "dlopen_all_under": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Directories to sweep recursively for further shared libraries after the list above."
         }
       }
     },

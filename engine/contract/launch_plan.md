@@ -123,7 +123,12 @@ no layout. See `launch_target.md`.
 
 ### `java`
 `home`, `runtime_name`, `is_jdk8`, `arch`, `classpath` (ordered, resolved),
-`jna_library_path`. For JDK 8 the JRE lives under `home/jre`.
+`jna_library_path`, `dlopen_libraries` (ordered absolute paths) and
+`dlopen_all_under` (directories to sweep). For JDK 8 the JRE lives under `home/jre`.
+
+The library list is resolved by Rust, not by the engine: which directory inside a
+runtime holds `libjli.so` and `libjvm.so` depends on the runtime's own arch layout
+and the device's bitness, and both are facts Rust has when it writes the plan.
 
 ### `files`
 `merged_manifest_json`, `assets_dir`, `natives_dir`, `lwjgl_natives_dir`,
