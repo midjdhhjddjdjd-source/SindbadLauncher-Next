@@ -31,6 +31,13 @@ def check(path: Path) -> list[str]:
     except ET.ParseError as error:
         return problems + [f"{path}: does not parse: {error}"]
 
+    # The bug that keeps coming back: an insert anchored on an opening tag instead
+    # of a whole line puts two or three <string> openers on one line, and the text of
+    # the first two ends up orphaned further down the file.
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.count("<string ") > 1:
+            problems.append(f"{path}:{number}: more than one <string> on one line")
+
     seen: set[str] = set()
     for element in root:
         if element.tag != "string":
