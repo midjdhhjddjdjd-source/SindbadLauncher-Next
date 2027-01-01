@@ -95,7 +95,7 @@ jobs:
       # which is the same digest the engine compiles against.
       - name: Fetch the pinned runtime packs
         run: |
-          chmod +x gradlew
+          chmod +x gradlew scripts/fetch-runtime-packs.sh
           ./gradlew --no-daemon :engine:packIndex -Pabi=${{ matrix.abi }}
           scripts/fetch-runtime-packs.sh
 
