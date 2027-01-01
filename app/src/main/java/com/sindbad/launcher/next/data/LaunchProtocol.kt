@@ -84,6 +84,26 @@ object LaunchProtocol {
         return text.lines().takeLast(lines).joinToString("\n").ifBlank { null }
     }
 
+    /**
+     * The last thing worth quoting from a log: not one of our own lines, not a debug line,
+     * capped so a card stays a card. When a child dies inside the JVM this is usually the
+     * whole answer, and it belongs on the card rather than behind a button.
+     */
+    fun lastWords(path: String, cap: Int = 240): String? {
+        if (path.isBlank()) return null
+        return runCatching {
+            val file = File(path)
+            if (!file.isFile) return null
+            file.readLines()
+                .lastOrNull { line ->
+                    line.isNotBlank() &&
+                        !line.startsWith("--- sindbad:") &&
+                        !line.contains("[DEBUG]")
+                }
+                ?.take(cap)
+        }.getOrNull()
+    }
+
     fun clearResult(context: Context) {
         runCatching { resultFile(context).delete() }
     }
@@ -180,7 +200,7 @@ object LaunchProtocol {
             kind = LaunchResult.Kind.DIED,
             outcome = "",
             exitCode = null,
-            reason = attempt?.reason,
+            reason = attempt?.reason ?: lastWords(logPath(context, instance).path),
             logPath = logPath(context, instance).takeIf { it.isFile }?.path.orEmpty(),
             stage = attempt?.stage,
             runtimeName = null,

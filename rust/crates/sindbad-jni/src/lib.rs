@@ -192,7 +192,13 @@ struct PlanRequest {
     arch: String,
     /// The instance's version folder name, so the client jar lands where the
     /// engine reads it.
-    #[serde(default)]
+    ///
+    /// The alias is not a convenience: the app writes `versionDirName` and this struct
+    /// reads `version_dir_name`, and serde ignores a key it does not know. That mismatch
+    /// put the client jar in `versions/<minecraft version>/` while the classpath asked for
+    /// `versions/<instance>/`, and the JVM answered `ClassNotFoundException` for the main
+    /// class, which says nothing about a path.
+    #[serde(default, alias = "versionDirName")]
     version_dir_name: Option<String>,
 }
 

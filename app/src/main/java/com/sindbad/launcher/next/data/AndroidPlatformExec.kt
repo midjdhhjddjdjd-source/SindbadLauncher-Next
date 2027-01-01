@@ -55,7 +55,16 @@ class AndroidPlatformExec(
      * enough to tell them apart.
      */
     override fun dlopen(path: String): String? {
-        val error = NativeBridge.dlopen(path) ?: return null
+        // A bare name such as `openal` is what a library's own `dlopen` asks for, and the
+        // loader's search path does not always cover the app's directory at that moment.
+        // Resolving it here is cheaper than a run that fails on a name.
+        val resolved = if (path.contains('/')) {
+            path
+        } else {
+            val candidate = File(context.applicationInfo.nativeLibraryDir, "lib$path.so")
+            if (candidate.isFile) candidate.path else path
+        }
+        val error = NativeBridge.dlopen(resolved) ?: return null
         val file = File(path)
         val present = if (file.isFile) "present, ${file.length()} bytes" else "not on disk"
         return "$error [$present]"
