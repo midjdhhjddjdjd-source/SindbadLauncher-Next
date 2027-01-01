@@ -92,6 +92,13 @@ jobs:
           chmod +x scripts/build-jvm-native.sh
           scripts/build-jvm-native.sh x86_64
 
+      # The window: EGL, the surface, input and the context bridges, plus the SDL
+      # hooks and the AWT bridge. Taken from 10.8.11 and built as its own library.
+      - name: Build the window native libraries for x86_64
+        run: |
+          chmod +x scripts/build-window-native.sh
+          scripts/build-window-native.sh x86_64
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Assemble the debug APK without the runtime packs
@@ -151,6 +158,11 @@ jobs:
         run: |
           chmod +x scripts/build-jvm-native.sh
           scripts/build-jvm-native.sh ${{ matrix.abi }}
+
+      - name: Build the window native libraries for ${{ matrix.abi }}
+        run: |
+          chmod +x scripts/build-window-native.sh
+          scripts/build-window-native.sh ${{ matrix.abi }}
 
       - uses: gradle/actions/setup-gradle@v4
 

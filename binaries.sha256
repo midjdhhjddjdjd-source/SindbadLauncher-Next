@@ -1,4 +1,5 @@
 424947ee10e26b76a3aff6769e6a74fa4fb11b556183997b270f8278e7d3532c  app/libs/openal-soft-release.aar
 0a308f052b00450184cdd9a124633ae9c93925fdac0274d2cd9f3c604e8b4dba  app/src/main/jniLibs/arm64-v8a/libltw.so
+9477c1168eeb2697d5d95211148f30653a17c3dba877592c85fe149a22babee4  engine/native/window/third_party/bytehook  # com.bytedance:bytehook 1.0.10 aar; the .so files under it come from that aar
 65f03088197466212c610e3bcd5c4d8ec0937f26a28c879636534f70c01fd409  app/src/main/jniLibs/x86_64/libltw.so
 # libltw.so is built by ci/build-ltw.sh from MojoLauncher/LTW at ec0e899247bf79e93159c9e63e01cad2a54449d4. The hashes below reproduce byte for byte with NDK 25.2.9519653 and the SDK CMake 3.22.1; another NDK produces a different, equally valid build, so a mismatch after a toolchain change is not by itself a problem.
