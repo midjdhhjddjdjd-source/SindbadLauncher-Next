@@ -6,6 +6,7 @@ import com.sindbad.launcher.next.core.CoreJson
 import com.sindbad.launcher.next.core.InstanceRow
 import com.sindbad.launcher.next.core.RustCore
 import java.io.File
+import org.json.JSONObject
 import java.time.Instant
 
 /**
@@ -19,15 +20,29 @@ class InstanceStore(private val context: Context) {
 
     fun list(): List<InstanceRow> = CoreJson.parseInstances(RustCore.nativeInstanceList(root.path))
 
-    fun create(name: String, versionId: String): InstanceRow = CoreJson.parseCreatedInstance(
-        RustCore.nativeInstanceCreate(
-            root.path,
-            name,
-            versionId,
-            deviceRamMb(),
-            Instant.now().toString(),
-        ),
-    )
+    fun create(name: String, versionId: String, ramMb: Int? = null): InstanceRow {
+        val row = CoreJson.parseCreatedInstance(
+            RustCore.nativeInstanceCreate(
+                root.path,
+                name,
+                versionId,
+                deviceRamMb(),
+                Instant.now().toString(),
+            ),
+        )
+        // The core picks a RAM figure from the device; a chosen one is written
+        // over it, so the number on the card is the number the plan will use.
+        if (ramMb != null) {
+            val config = config(row.id)
+            // Two fields carry RAM: `ramMb` is what the card shows, and
+            // `settings.ram_mb` is the one the plan turns into -Xmx. Writing one
+            // without the other is how a screen shows a number the game never got.
+            config.put("ramMb", ramMb)
+            config.optJSONObject("settings")?.put("ram_mb", ramMb)
+            save(row.id, config)
+        }
+        return row
+    }
 
     /** One install per Minecraft version, named so the card title is not just the version. */
     fun findOrCreate(versionId: String): InstanceRow {
@@ -36,6 +51,48 @@ class InstanceStore(private val context: Context) {
     }
 
     fun gameDir(instanceId: String): File = File(root, "$instanceId/minecraft")
+
+    /** The stored config of one instance, as json, so a screen can edit it without dropping fields. */
+    fun config(instanceId: String): JSONObject =
+        CoreJson.parseInstanceConfig(RustCore.nativeInstanceGet(root.path, instanceId))
+
+    /** Writes an edited config back. The id inside has to match, or the core refuses. */
+    fun save(instanceId: String, config: JSONObject): JSONObject =
+        CoreJson.parseInstanceConfig(
+            RustCore.nativeInstanceSave(root.path, instanceId, config.toString()),
+        )
+
+    /** Renames the instance, its folder, and the version folder with its json and jar. */
+    fun rename(instanceId: String, newName: String): JSONObject =
+        CoreJson.parseInstanceConfig(RustCore.nativeInstanceRename(root.path, instanceId, newName))
+
+    /** Removes the instance and everything under it. */
+    fun delete(instanceId: String) {
+        CoreJson.checkOk(RustCore.nativeInstanceDelete(root.path, instanceId))
+    }
+
+    /**
+     * Versions that are installed on this device: a version folder that actually
+     * holds a client jar. That is the list the create dialog offers, so an instance
+     * cannot be created for a version the launcher has nothing to launch.
+     */
+    fun installedVersions(): List<String> = runCatching {
+        root.listFiles().orEmpty()
+            .filter { it.isDirectory }
+            .flatMap { dir -> versionDirs(dir).filter { dirHasJar(it) }.map { it.name } }
+            .distinct()
+            .sorted()
+    }.getOrDefault(emptyList())
+
+    /** Whether this instance has a client jar of its own, so Play can do something. */
+    fun hasClientJar(instanceId: String): Boolean =
+        versionDirs(File(root, instanceId)).any { dirHasJar(it) }
+
+    private fun versionDirs(instanceDir: File): List<File> =
+        File(instanceDir, "minecraft/versions").listFiles().orEmpty().filter { it.isDirectory }
+
+    private fun dirHasJar(dir: File): Boolean =
+        dir.listFiles().orEmpty().any { it.isFile && it.name.endsWith(".jar") }
 
     fun sizeLabel(instanceId: String): String =
         CoreJson.parseSize(RustCore.nativeInstanceSize(root.path, instanceId)).second

@@ -389,6 +389,55 @@ pub fn instance_create(
     serde_json::json!({ "ok": true, "instance": config }).to_string()
 }
 
+/// One instance's config, for the settings screen.
+pub fn instance_get(root: &str, id: &str) -> String {
+    let layout = InstanceLayout::new(std::path::Path::new(root).join(id));
+    match InstanceConfig::load(&layout) {
+        Ok(config) => serde_json::json!({ "ok": true, "instance": config }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
+/// Writes an edited config back. The id in the json has to be the id given: a
+/// config that renames itself through this call would move files behind the
+/// caller's back, and rename has its own function for that.
+pub fn instance_save(root: &str, id: &str, config_json: &str) -> String {
+    let mut config: InstanceConfig = match serde_json::from_str(config_json) {
+        Ok(config) => config,
+        Err(error) => return error_reply(&format!("invalid instance config: {error}")),
+    };
+    if config.id != id {
+        return error_reply(&format!(
+            "the config names instance '{}' but the id given is '{id}'; use rename for that",
+            config.id
+        ));
+    }
+    let layout = InstanceLayout::new(std::path::Path::new(root).join(id));
+    config.ram_mb = config.ram_mb.max(256);
+    match config.save(&layout) {
+        Ok(()) => serde_json::json!({ "ok": true, "instance": config }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
+/// Renames an instance: the name, the folder, and the version folder with its
+/// json and jar.
+pub fn instance_rename(root: &str, id: &str, new_name: &str) -> String {
+    match sindbad_instance::rename_instance(std::path::Path::new(root), id, new_name) {
+        Ok(config) => serde_json::json!({ "ok": true, "instance": config }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
+/// Deletes an instance and everything under it. The only call in the bridge that
+/// destroys work, so the id is checked before anything is removed.
+pub fn instance_delete(root: &str, id: &str) -> String {
+    match sindbad_instance::delete_instance(std::path::Path::new(root), id) {
+        Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
 pub fn instance_list(root: &str) -> String {
     match sindbad_instance::list_instances(std::path::Path::new(root)) {
         Ok(instances) => serde_json::json!({ "ok": true, "instances": instances }).to_string(),
@@ -536,6 +585,44 @@ mod tests {
 
         let listed: serde_json::Value = serde_json::from_str(&instance_list(&root_str)).unwrap();
         assert_eq!(listed["instances"].as_array().unwrap().len(), 1);
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_ram_a_person_chose_is_the_ram_the_plan_uses() {
+        // Two places hold a RAM figure: the top-level `ramMb` the card shows and
+        // `settings.ram_mb` the plan reads. A screen that wrote only one of them
+        // would show a number the JVM never got, so the bridge test walks both.
+        let mut root = std::env::temp_dir();
+        root.push(format!("sindbad-jni-ram-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let root_str = root.to_string_lossy().to_string();
+
+        let created: serde_json::Value = serde_json::from_str(&instance_create(
+            &root_str,
+            "رام",
+            "26.4.1",
+            8192,
+            "2027-01-01T17:00:00Z",
+        ))
+        .unwrap();
+        let id = created["instance"]["id"].as_str().unwrap().to_string();
+        assert_ne!(created["instance"]["ramMb"], 4096);
+
+        let fetched: serde_json::Value =
+            serde_json::from_str(&instance_get(&root_str, &id)).unwrap();
+        let mut config = fetched["instance"].clone();
+        config["ramMb"] = serde_json::json!(4096);
+        config["settings"]["ram_mb"] = serde_json::json!(4096);
+        let saved: serde_json::Value =
+            serde_json::from_str(&instance_save(&root_str, &id, &config.to_string())).unwrap();
+        assert_eq!(saved["ok"], true);
+
+        let instance_root = format!("{root_str}/{id}");
+        let target: serde_json::Value =
+            serde_json::from_str(&launch_target(&instance_root, "release", 100)).unwrap();
+        assert_eq!(target["target"]["settings"]["ram_mb"], 4096);
 
         std::fs::remove_dir_all(&root).unwrap();
     }

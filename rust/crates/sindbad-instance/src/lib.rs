@@ -204,6 +204,106 @@ impl InstanceConfig {
     }
 }
 
+/// Whether an id is one plain folder name under the instances root. The same
+/// rule the runtime ids use, for the same reason: an id that is a path could
+/// point outside the root, and delete would then remove the wrong thing.
+pub fn is_valid_instance_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && !id.starts_with('.')
+        && !id.contains('/')
+        && !id.contains('\\')
+        && id != ".."
+}
+
+/// Deletes an instance and everything under it.
+///
+/// The name is checked before anything is removed, and the path is checked to be
+/// inside the root afterwards, because this is the one call in the crate that
+/// destroys work.
+pub fn delete_instance(root: &Path, id: &str) -> Result<(), InstanceError> {
+    if !is_valid_instance_id(id) {
+        return Err(InstanceError::Io(format!(
+            "'{id}' is not an instance id: it has to be one plain folder name"
+        )));
+    }
+    let dir = root.join(id);
+    let canonical_root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let canonical_dir = dir.canonicalize().map_err(|error| {
+        InstanceError::Io(format!("{}: {error}", dir.display()))
+    })?;
+    if !canonical_dir.starts_with(&canonical_root) || canonical_dir == canonical_root {
+        return Err(InstanceError::Io(format!(
+            "refusing to delete {}: it is not inside the instances root",
+            dir.display()
+        )));
+    }
+    fs::remove_dir_all(&canonical_dir)?;
+    Ok(())
+}
+
+/// Renames an instance: the display name, the folder, and the version folder with
+/// its json and jar, so the launch face keeps pointing at files that exist.
+pub fn rename_instance(
+    root: &Path,
+    id: &str,
+    new_name: &str,
+) -> Result<InstanceConfig, InstanceError> {
+    let new_name = new_name.trim();
+    if new_name.is_empty() {
+        return Err(InstanceError::EmptyName);
+    }
+    if !is_valid_instance_id(id) {
+        return Err(InstanceError::Io(format!(
+            "'{id}' is not an instance id: it has to be one plain folder name"
+        )));
+    }
+    let old_dir = root.join(id);
+    let layout = InstanceLayout::new(old_dir.clone());
+    let mut config = InstanceConfig::load(&layout)?;
+
+    let new_id = slug(new_name);
+    if new_id.is_empty() {
+        return Err(InstanceError::EmptyName);
+    }
+    let new_dir = root.join(&new_id);
+    let renaming_folder = new_id != config.id;
+    if renaming_folder && new_dir.exists() {
+        return Err(InstanceError::NameTaken);
+    }
+
+    // The version folder is named by the instance, so it moves with it: a folder
+    // left behind would leave the client jar where the plan no longer looks.
+    let old_version_dir_name = config.version_dir_name.clone();
+
+    if renaming_folder {
+        fs::rename(&old_dir, &new_dir)?;
+    }
+    // Read from the layout the instance lives in now: after the move the old
+    // path is gone, and looking there would skip the version files entirely.
+    let new_layout = InstanceLayout::new(new_dir.clone());
+    let old_version_dir = new_layout.versions_dir().join(&old_version_dir_name);
+    let new_version_dir = new_layout.versions_dir().join(&new_id);
+
+    if renaming_folder && old_version_dir.is_dir() && old_version_dir_name != new_id {
+        fs::rename(&old_version_dir, &new_version_dir)?;
+        let old_json = new_version_dir.join(format!("{old_version_dir_name}.json"));
+        if old_json.is_file() {
+            fs::rename(&old_json, new_version_dir.join(format!("{new_id}.json")))?;
+        }
+        let old_jar = new_version_dir.join(format!("{old_version_dir_name}.jar"));
+        if old_jar.is_file() {
+            fs::rename(&old_jar, new_version_dir.join(format!("{new_id}.jar")))?;
+        }
+    }
+
+    config.name = new_name.to_string();
+    config.id = new_id.clone();
+    config.version_dir_name = new_id;
+    config.save(&new_layout)?;
+    Ok(config)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstanceSummary {
@@ -1239,4 +1339,131 @@ mod resolution_tests {
         custom.custom_height = Some(0);
         assert_eq!(custom.render_size(2400, 1080, 80), (1, 1));
     }
+
+#[cfg(test)]
+mod instance_lifecycle_tests {
+    use super::*;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("sindbad-instance-life-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn instance_with_version_files(root: &Path, name: &str) -> InstanceConfig {
+        let config = InstanceConfig::create(name, "26.4.1", 6144, "2027-01-01T00:00:00Z").unwrap();
+        let layout = InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+        let version_dir = layout.versions_dir().join(&config.version_dir_name);
+        fs::create_dir_all(&version_dir).unwrap();
+        fs::write(version_dir.join(format!("{}.json", config.version_dir_name)), "{}").unwrap();
+        fs::write(version_dir.join(format!("{}.jar", config.version_dir_name)), "jar").unwrap();
+        fs::write(layout.game_dir().join("options.txt"), "fov:0.5\n").unwrap();
+        config
+    }
+
+    #[test]
+    fn a_rename_moves_the_folder_the_version_files_and_the_name() {
+        let root = temp_root("rename");
+        let config = instance_with_version_files(&root, "First");
+        let renamed = rename_instance(&root, &config.id, "Second Try").unwrap();
+
+        assert_eq!(renamed.name, "Second Try");
+        assert_eq!(renamed.id, "second-try");
+        assert!(!root.join("first").exists());
+        let layout = InstanceLayout::new(root.join("second-try"));
+        assert!(layout.config_path().is_file());
+        let version_dir = layout.versions_dir().join("second-try");
+        assert!(version_dir.join("second-try.json").is_file());
+        assert!(version_dir.join("second-try.jar").is_file());
+        assert!(!version_dir.join("first.json").exists());
+        // the game folder moves with the instance
+        assert!(layout.game_dir().join("options.txt").is_file());
+
+        let reloaded = InstanceConfig::load(&layout).unwrap();
+        assert_eq!(reloaded.id, "second-try");
+        assert_eq!(reloaded.name, "Second Try");
+        assert_eq!(reloaded.version_dir_name, "second-try");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_rename_to_a_name_another_instance_has_is_refused_and_changes_nothing() {
+        let root = temp_root("rename-taken");
+        let first = instance_with_version_files(&root, "First");
+        instance_with_version_files(&root, "Second");
+
+        let error = rename_instance(&root, &first.id, "Second").unwrap_err();
+        assert!(matches!(error, InstanceError::NameTaken));
+        assert!(root.join("first").is_dir());
+        let untouched = InstanceConfig::load(&InstanceLayout::new(root.join("first"))).unwrap();
+        assert_eq!(untouched.name, "First");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_rename_to_the_same_name_keeps_the_folder_where_it_is() {
+        let root = temp_root("rename-same");
+        let config = instance_with_version_files(&root, "First");
+        let renamed = rename_instance(&root, &config.id, "First").unwrap();
+        assert_eq!(renamed.id, "first");
+        assert!(root.join("first").is_dir());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_rename_with_a_blank_name_is_refused() {
+        let root = temp_root("rename-blank");
+        let config = instance_with_version_files(&root, "First");
+        assert!(matches!(
+            rename_instance(&root, &config.id, "   ").unwrap_err(),
+            InstanceError::EmptyName
+        ));
+        assert!(root.join("first").is_dir());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_delete_removes_the_instance_and_everything_under_it() {
+        let root = temp_root("delete");
+        let config = instance_with_version_files(&root, "Doomed");
+        let dir = root.join(&config.id);
+        assert!(dir.is_dir());
+        delete_instance(&root, &config.id).unwrap();
+        assert!(!dir.exists());
+        assert!(root.is_dir());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_delete_refuses_an_id_that_is_a_path() {
+        let root = temp_root("delete-path");
+        fs::create_dir_all(root.join("keep")).unwrap();
+        for id in ["..", "../keep", "keep/../keep", "", ".", "a\\b"] {
+            assert!(delete_instance(&root, id).is_err(), "{id} should be refused");
+        }
+        assert!(root.join("keep").is_dir());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_delete_of_something_that_is_not_there_removes_nothing() {
+        let root = temp_root("delete-missing");
+        fs::create_dir_all(&root).unwrap();
+        assert!(delete_instance(&root, "ghost").is_err());
+        assert!(root.is_dir());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_id_rule_accepts_what_slug_makes_and_refuses_paths() {
+        assert!(is_valid_instance_id("second-try"));
+        assert!(is_valid_instance_id("instance-1"));
+        for id in ["", "..", ".", ".hidden", "a/b", "a\\b"] {
+            assert!(!is_valid_instance_id(id), "{id} should be refused");
+        }
+    }
+}
 }
