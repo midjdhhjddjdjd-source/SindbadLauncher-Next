@@ -33,6 +33,10 @@
 - الحسابات (مايكروسوفت/ely.by)، الرندرات (LTW وغيرها)، الجافا على الطلب، صفحة اللوج والمشاركة، الاستيراد من لانشرات ثانية.
 - توقيع الإصدار: البناء الحالي debug، وتوقيع الإصدار يحتاج مفتاح سندباد الخاص اللي مو موجود في هذا المستودع.
 
+## التحميل
+
+لا يوجد بناء منشور بعد. هذا الكود تحت التطوير، وكل بناء يوصل للاختبار الداخلي أولًا، وما في أي APK على صفحة الإصدارات.
+
 ## البناء
 
 المتطلبات: JDK 21، Rust (stable)، Android NDK 27، Android SDK مع `platforms;android-37.2`.
@@ -93,6 +97,10 @@ The available emulator is x86_64, Android 17, about 2.4 GB of RAM. It proves the
 - **Launching.** The Play button is present and disabled, with a line saying launching arrives in the next milestone. Nothing is faked.
 - Accounts, renderers (LTW and friends), on-demand Java, the log page with share and crash report, imports from other launchers.
 - Release signing: the current build is debug-signed. Release signing needs Sindbad's private key, which is not in this repository.
+
+## Download
+
+No build is published yet. This code is under development, every build goes to internal testing first, and there is no APK on the releases page.
 
 ## Build
 

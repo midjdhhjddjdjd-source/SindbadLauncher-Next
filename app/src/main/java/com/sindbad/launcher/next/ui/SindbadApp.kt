@@ -1,28 +1,38 @@
 package com.sindbad.launcher.next.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.InstanceStore
@@ -30,12 +40,18 @@ import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.settings.SettingsScreen
+import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import com.sindbad.launcher.next.ui.versions.VersionsScreen
 
 /**
  * The whole navigation of the app: three destinations in a bottom bar, and one
- * screen pushed on top for settings. A back press pops; there is nothing else
- * to learn, and nothing to animate.
+ * screen pushed on top for settings. A back press pops; there is nothing else to
+ * learn, and nothing to animate.
+ *
+ * The bar is drawn by hand instead of using Material's navigation components:
+ * three flat cells, one level of surface, no indicator animation, no ripple on
+ * the selected cell. It is cheaper to draw on a weak phone and it matches the
+ * design rather than Material's default shape.
  */
 private enum class Destination { Play, Versions, Instances, Settings }
 
@@ -65,32 +81,39 @@ fun SindbadApp() {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 BottomItem(
-                    destination = Destination.Play,
-                    current = current,
+                    selected = current == Destination.Play,
                     icon = Icons.Filled.PlayArrow,
                     label = stringResource(R.string.nav_play),
-                    onSelect = { goTop(Destination.Play) },
+                    onClick = { goTop(Destination.Play) },
                 )
                 BottomItem(
-                    destination = Destination.Versions,
-                    current = current,
+                    selected = current == Destination.Versions,
                     icon = Icons.Filled.List,
                     label = stringResource(R.string.nav_versions),
-                    onSelect = { goTop(Destination.Versions) },
+                    onClick = { goTop(Destination.Versions) },
                 )
                 BottomItem(
-                    destination = Destination.Instances,
-                    current = current,
+                    selected = current == Destination.Instances,
                     icon = Icons.Filled.Home,
                     label = stringResource(R.string.nav_instances),
-                    onSelect = { goTop(Destination.Instances) },
+                    onClick = { goTop(Destination.Instances) },
                 )
             }
         },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
             when (current) {
                 Destination.Play -> HomeScreen(
                     store = store,
@@ -120,24 +143,31 @@ fun SindbadApp() {
 }
 
 @Composable
-private fun BottomItem(
-    destination: Destination,
-    current: Destination,
+private fun RowScope.BottomItem(
+    selected: Boolean,
     icon: ImageVector,
     label: String,
-    onSelect: () -> Unit,
+    onClick: () -> Unit,
 ) {
-    NavigationBarItem(
-        selected = current == destination,
-        onClick = onSelect,
-        icon = { Icon(imageVector = icon, contentDescription = null) },
-        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-        colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primary,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-    )
+    val tint = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .heightIn(min = SindbadDimens.TouchTarget)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint)
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = tint)
+    }
 }
