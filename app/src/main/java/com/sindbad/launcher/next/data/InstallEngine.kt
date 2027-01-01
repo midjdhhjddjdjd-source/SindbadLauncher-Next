@@ -1,0 +1,160 @@
+package com.sindbad.launcher.next.data
+
+import com.sindbad.launcher.next.core.CoreJson
+import com.sindbad.launcher.next.core.InstallProgress
+import com.sindbad.launcher.next.core.PlanTask
+import com.sindbad.launcher.next.core.RustCore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Runs one install: build the plan in Rust, then stream every file, handing the
+ * byte counts back to the Rust session so the numbers on screen come from one
+ * place. Nothing here invents a percentage.
+ */
+class InstallEngine(private val store: InstanceStore) {
+
+    suspend fun install(
+        versionId: String,
+        versionJson: String,
+        onProgress: (InstallProgress) -> Unit,
+    ): InstallProgress = withContext(Dispatchers.IO) {
+        val instance = store.findOrCreate(versionId)
+        val gameDir = store.gameDir(instance.id).apply { mkdirs() }
+
+        val assetIndexUrl = JSONObject(versionJson)
+            .optJSONObject("assetIndex")
+            ?.optString("url")
+            .orEmpty()
+        val assetIndexJson = if (assetIndexUrl.isBlank()) "" else MinecraftNet.fetchText(assetIndexUrl)
+
+        val request = JSONObject().put("arch", currentArch()).toString()
+        val planReply = RustCore.nativeInstallPlan(versionJson, request, assetIndexJson)
+        val plan = CoreJson.parseInstallPlan(planReply)
+        val planJson = JSONObject(planReply).getJSONObject("plan").toString()
+        val session = CoreJson.parseSessionId(RustCore.nativeSessionBegin(planJson))
+
+        var lastEmit = 0L
+        fun emit(progress: InstallProgress, force: Boolean = false) {
+            val now = System.currentTimeMillis()
+            if (force || now - lastEmit >= 150L) {
+                lastEmit = now
+                onProgress(progress)
+            }
+        }
+
+        var last = CoreJson.parseProgress(RustCore.nativeSessionProgress(session))
+        emit(last, force = true)
+        try {
+            for (task in plan.tasks) {
+                coroutineContext.ensureActive()
+                val destination = resolveInside(gameDir, task.path)
+                if (isAlreadyGood(destination, task)) {
+                    last = CoreJson.parseProgress(RustCore.nativeSessionFinish(session, task.id))
+                    emit(last, force = true)
+                    continue
+                }
+                destination.parentFile?.mkdirs()
+                val partial = File(destination.parentFile, destination.name + ".part")
+                try {
+                    val written = download(task, partial, session, ::emit)
+                    if (task.sha1 != null) {
+                        val matches = CoreJson.parseMatches(
+                            RustCore.nativeVerifyFile(partial.path, task.sha1),
+                        )
+                        if (!matches) {
+                            throw IOException("checksum mismatch for ${task.path}")
+                        }
+                    }
+                    if (!partial.renameTo(destination)) {
+                        partial.copyTo(destination, overwrite = true)
+                        partial.delete()
+                    }
+                    if (written > 0) {
+                        // Bytes were already counted while streaming; finish just
+                        // closes the task so the total is exact.
+                    }
+                    last = CoreJson.parseProgress(RustCore.nativeSessionFinish(session, task.id))
+                    emit(last, force = true)
+                } catch (error: Exception) {
+                    last = CoreJson.parseProgress(
+                        RustCore.nativeSessionFail(
+                            session,
+                            task.id,
+                            error.message ?: error.toString(),
+                        ),
+                    )
+                    emit(last, force = true)
+                    throw error
+                }
+            }
+        } finally {
+            RustCore.nativeSessionEnd(session)
+        }
+        last
+    }
+
+    private fun isAlreadyGood(destination: File, task: PlanTask): Boolean {
+        if (!destination.isFile()) return false
+        val sha1 = task.sha1 ?: return true
+        return CoreJson.parseMatches(RustCore.nativeVerifyFile(destination.path, sha1))
+    }
+
+    private fun download(
+        task: PlanTask,
+        partial: File,
+        session: Long,
+        emit: (InstallProgress, Boolean) -> Unit,
+    ): Long {
+        val connection = MinecraftNet.openStream(task.url)
+        var written = 0L
+        try {
+            if (task.size == 0L) {
+                val declared = connection.contentLengthLong
+                if (declared > 0) {
+                    CoreJson.parseProgress(RustCore.nativeSessionSetSize(session, task.id, declared))
+                }
+            }
+            connection.inputStream.use { input ->
+                partial.outputStream().buffered(64 * 1024).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        written += read
+                        val progress = CoreJson.parseProgress(
+                            RustCore.nativeSessionAddBytes(session, task.id, read.toLong()),
+                        )
+                        emit(progress, false)
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+        return written
+    }
+
+    private fun resolveInside(root: File, relative: String): File {
+        val candidate = File(root, relative)
+        val rootPath = root.canonicalPath + File.separator
+        if (!candidate.canonicalPath.startsWith(rootPath)) {
+            throw IOException("refusing to write outside the instance: $relative")
+        }
+        return candidate
+    }
+
+    private fun currentArch(): String = when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
+        "arm64-v8a" -> "aarch64"
+        "armeabi-v7a", "armeabi" -> "arm"
+        "x86_64" -> "x86_64"
+        "x86" -> "x86"
+        else -> "aarch64"
+    }
+}

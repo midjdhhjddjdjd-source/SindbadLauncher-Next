@@ -1,0 +1,19 @@
+[package]
+name = "sindbad-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "sindbad_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+jni = { workspace = true }
+sindbad-hash = { path = "../sindbad-hash" }
+sindbad-manifest = { path = "../sindbad-manifest" }
+sindbad-download = { path = "../sindbad-download" }
+sindbad-instance = { path = "../sindbad-instance" }
+sindbad-launch = { path = "../sindbad-launch" }

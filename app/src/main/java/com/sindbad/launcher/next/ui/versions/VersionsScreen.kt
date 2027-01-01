@@ -1,0 +1,343 @@
+package com.sindbad.launcher.next.ui.versions
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.core.InstallProgress
+import com.sindbad.launcher.next.core.RustCore
+import com.sindbad.launcher.next.core.VersionFilterKind
+import com.sindbad.launcher.next.core.VersionRow
+import com.sindbad.launcher.next.data.InstallEngine
+import com.sindbad.launcher.next.data.VersionRepository
+import com.sindbad.launcher.next.ui.components.ErrorBox
+import com.sindbad.launcher.next.ui.components.ProgressBlock
+import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.theme.SindbadDimens
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface InstallUiState {
+    data object Idle : InstallUiState
+    data object Preparing : InstallUiState
+    data class Running(val progress: InstallProgress) : InstallUiState
+    data class Finished(val progress: InstallProgress) : InstallUiState
+    data class Failed(val message: String) : InstallUiState
+}
+
+private fun formatBytes(bytes: Long): String =
+    if (RustCore.loadError != null) "$bytes B" else RustCore.nativeFormatBytes(bytes)
+
+@Composable
+fun VersionsScreen(
+    repository: VersionRepository,
+    installEngine: InstallEngine,
+    onOpenSettings: () -> Unit,
+) {
+    var manifest by remember { mutableStateOf<String?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var reloadToken by remember { mutableStateOf(0) }
+    var filter by remember { mutableStateOf(VersionFilterKind.Releases) }
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<VersionRow?>(null) }
+
+    val installState = remember { MutableStateFlow<InstallUiState>(InstallUiState.Idle) }
+    val state by installState.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(reloadToken) {
+        loadError = null
+        manifest = null
+        manifest = runCatching { repository.loadManifest() }
+            .onFailure { loadError = it.message ?: it.toString() }
+            .getOrNull()
+    }
+
+    val list = remember(manifest, filter, query) {
+        manifest?.let { json ->
+            runCatching { repository.select(json, filter, query) }
+                .onFailure { loadError = it.message }
+                .getOrNull()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.versions_title), onSettings = onOpenSettings)
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            label = { Text(stringResource(R.string.versions_search_hint)) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SindbadDimens.ScreenPadding),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SindbadDimens.ScreenPadding, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = filter == VersionFilterKind.Releases,
+                onClick = { filter = VersionFilterKind.Releases },
+                label = { Text(stringResource(R.string.versions_filter_releases)) },
+            )
+            FilterChip(
+                selected = filter == VersionFilterKind.Snapshots,
+                onClick = { filter = VersionFilterKind.Snapshots },
+                label = { Text(stringResource(R.string.versions_filter_snapshots)) },
+            )
+            FilterChip(
+                selected = filter == VersionFilterKind.All,
+                onClick = { filter = VersionFilterKind.All },
+                label = { Text(stringResource(R.string.versions_filter_all)) },
+            )
+        }
+
+        val error = loadError
+        val versions = list
+        when {
+            error != null -> ErrorBox(
+                message = stringResource(R.string.versions_error) + "\n" + error,
+                retryText = stringResource(R.string.retry),
+                onRetry = { reloadToken += 1 },
+            )
+
+            versions == null -> Text(
+                text = stringResource(R.string.versions_loading),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(SindbadDimens.ScreenPadding),
+            )
+
+            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.versions_count, versions.versions.size) +
+                            " · " + stringResource(R.string.versions_latest, versions.latestRelease),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(
+                            horizontal = SindbadDimens.ScreenPadding,
+                            vertical = 8.dp,
+                        ),
+                    )
+                }
+                items(versions.versions, key = { it.id }) { row ->
+                    VersionListRow(row = row, onClick = { selected = row })
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                }
+            }
+        }
+    }
+
+    val row = selected
+    if (row != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = {
+                if (state !is InstallUiState.Running && state !is InstallUiState.Preparing) {
+                    selected = null
+                    installState.value = InstallUiState.Idle
+                }
+            },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            InstallSheet(
+                row = row,
+                state = state,
+                onInstall = {
+                    scope.launch {
+                        installState.value = InstallUiState.Preparing
+                        runCatching {
+                            val versionJson = repository.fetchVersionJson(row.url)
+                            installEngine.install(row.id, versionJson) { progress ->
+                                installState.value = InstallUiState.Running(progress)
+                            }
+                        }.onSuccess { final ->
+                            installState.value = InstallUiState.Finished(final)
+                        }.onFailure { failure ->
+                            installState.value =
+                                InstallUiState.Failed(failure.message ?: failure.toString())
+                        }
+                    }
+                },
+                onClose = {
+                    selected = null
+                    installState.value = InstallUiState.Idle
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun VersionListRow(row: VersionRow, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SindbadDimens.TouchTarget)
+            .clickable(onClick = onClick)
+            .padding(horizontal = SindbadDimens.ScreenPadding, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.id,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = row.releaseTime.take(10) + " · " + row.kind,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InstallSheet(
+    row: VersionRow,
+    state: InstallUiState,
+    onInstall: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SindbadDimens.ScreenPadding)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
+    ) {
+        Text(
+            text = stringResource(R.string.install_sheet_title, row.id),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = row.releaseTime.take(10) + " · " + row.kind,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        when (state) {
+            InstallUiState.Idle -> {
+                Button(
+                    onClick = onInstall,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
+                ) {
+                    Text(stringResource(R.string.install), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            InstallUiState.Preparing -> Text(
+                text = stringResource(R.string.install_started),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            is InstallUiState.Running -> {
+                val progress = state.progress
+                ProgressBlock(
+                    progress = progress,
+                    doneLabel = stringResource(R.string.installing),
+                    bytesLabel = stringResource(
+                        R.string.install_bytes,
+                        formatBytes(progress.bytesDone),
+                        formatBytes(progress.bytesTotal),
+                    ),
+                    tasksLabel = stringResource(
+                        R.string.install_tasks,
+                        progress.tasksDone,
+                        progress.tasksTotal,
+                    ),
+                )
+            }
+
+            is InstallUiState.Finished -> {
+                ProgressBlock(
+                    progress = state.progress,
+                    doneLabel = stringResource(R.string.install_done),
+                    bytesLabel = stringResource(
+                        R.string.install_bytes,
+                        formatBytes(state.progress.bytesDone),
+                        formatBytes(state.progress.bytesTotal),
+                    ),
+                    tasksLabel = stringResource(
+                        R.string.install_tasks,
+                        state.progress.tasksDone,
+                        state.progress.tasksTotal,
+                    ),
+                )
+                OutlinedButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SindbadDimens.TouchTarget),
+                ) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+
+            is InstallUiState.Failed -> {
+                Text(
+                    text = stringResource(R.string.install_failed),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onInstall, modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget)) {
+                        Text(stringResource(R.string.retry))
+                    }
+                    OutlinedButton(onClick = onClose, modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget)) {
+                        Text(stringResource(R.string.close))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+}

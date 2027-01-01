@@ -1,0 +1,207 @@
+package com.sindbad.launcher.next.ui.instances
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.core.InstanceRow
+import com.sindbad.launcher.next.core.VersionFilterKind
+import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.VersionRepository
+import com.sindbad.launcher.next.ui.components.EmptyState
+import com.sindbad.launcher.next.ui.components.InfoRow
+import com.sindbad.launcher.next.ui.components.Panel
+import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.theme.SindbadDimens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun InstancesScreen(
+    store: InstanceStore,
+    repository: VersionRepository,
+    onOpenSettings: () -> Unit,
+) {
+    var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
+    var sizes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var reload by remember { mutableStateOf(0) }
+    var creating by remember { mutableStateOf(false) }
+    var latestRelease by remember { mutableStateOf("") }
+    var createError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(reload) {
+        val loaded = withContext(Dispatchers.IO) { runCatching { store.list() }.getOrDefault(emptyList()) }
+        instances = loaded
+        sizes = withContext(Dispatchers.IO) {
+            loaded.associate { it.id to store.sizeLabel(it.id) }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        latestRelease = runCatching {
+            val manifest = repository.loadManifest()
+            repository.select(manifest, VersionFilterKind.Releases, "").latestRelease
+        }.getOrDefault("")
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.instances_title), onSettings = onOpenSettings)
+
+        Column(modifier = Modifier.padding(horizontal = SindbadDimens.ScreenPadding)) {
+            OutlinedButton(
+                onClick = { createError = null; creating = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.instances_new), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        val list = instances
+        when {
+            list == null -> Text(
+                text = stringResource(R.string.loading),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(SindbadDimens.ScreenPadding),
+            )
+
+            list.isEmpty() -> EmptyState(
+                title = stringResource(R.string.instances_empty_title),
+                body = stringResource(R.string.instances_empty_body),
+                actionText = stringResource(R.string.instances_new),
+                onAction = { creating = true },
+            )
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
+            ) {
+                items(list, key = { it.id }) { instance ->
+                    Panel {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = instance.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            InfoRow(
+                                label = stringResource(R.string.instance_version),
+                                value = instance.versionId,
+                            )
+                            InfoRow(
+                                label = stringResource(R.string.label_ram),
+                                value = "${instance.ramMb}",
+                            )
+                            InfoRow(
+                                label = stringResource(R.string.label_size),
+                                value = sizes[instance.id] ?: "—",
+                            )
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(SindbadDimens.SectionGap)) }
+            }
+        }
+    }
+
+    if (creating) {
+        CreateInstanceDialog(
+            defaultVersion = latestRelease,
+            error = createError,
+            onDismiss = { creating = false },
+            onCreate = { name, version ->
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { store.create(name, version) }
+                    }.onSuccess {
+                        creating = false
+                        reload += 1
+                    }.onFailure {
+                        createError = it.message ?: it.toString()
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CreateInstanceDialog(
+    defaultVersion: String,
+    error: String?,
+    onDismiss: () -> Unit,
+    onCreate: (String, String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var version by remember { mutableStateOf(defaultVersion) }
+    val canCreate = name.isNotBlank() && version.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.instances_new)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.instance_name)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = version,
+                    onValueChange = { version = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.instance_version)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onCreate(name.trim(), version.trim()) }, enabled = canCreate) {
+                Text(stringResource(R.string.create))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    )
+}

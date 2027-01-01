@@ -1,0 +1,49 @@
+package com.sindbad.launcher.next.data
+
+import android.app.ActivityManager
+import android.content.Context
+import com.sindbad.launcher.next.core.CoreJson
+import com.sindbad.launcher.next.core.InstanceRow
+import com.sindbad.launcher.next.core.RustCore
+import java.io.File
+import java.time.Instant
+
+/**
+ * Instances live under the app's private files directory. Creating, listing and
+ * measuring them is done by the Rust core; this class only supplies the root.
+ */
+class InstanceStore(private val context: Context) {
+
+    val root: File
+        get() = File(context.filesDir, "instances").apply { mkdirs() }
+
+    fun list(): List<InstanceRow> = CoreJson.parseInstances(RustCore.nativeInstanceList(root.path))
+
+    fun create(name: String, versionId: String): InstanceRow = CoreJson.parseCreatedInstance(
+        RustCore.nativeInstanceCreate(
+            root.path,
+            name,
+            versionId,
+            deviceRamMb(),
+            Instant.now().toString(),
+        ),
+    )
+
+    fun findOrCreate(versionId: String): InstanceRow {
+        list().firstOrNull { it.versionId == versionId }?.let { return it }
+        return create(versionId, versionId)
+    }
+
+    fun gameDir(instanceId: String): File = File(root, "$instanceId/minecraft")
+
+    fun sizeLabel(instanceId: String): String =
+        CoreJson.parseSize(RustCore.nativeInstanceSize(root.path, instanceId)).second
+
+    /** Total device RAM in MB, the number the 3 GB profile is chosen from. */
+    fun deviceRamMb(): Long {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        return info.totalMem / (1024L * 1024L)
+    }
+}

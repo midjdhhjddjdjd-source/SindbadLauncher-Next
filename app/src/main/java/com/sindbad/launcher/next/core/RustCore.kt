@@ -1,0 +1,55 @@
+package com.sindbad.launcher.next.core
+
+/**
+ * The only door between the UI and the Rust core.
+ *
+ * Every call takes and returns JSON. That keeps the JNI surface to strings and
+ * numbers, and it means the same functions are unit-tested in the Rust crate
+ * (`cargo test`) without a device in the loop.
+ */
+object RustCore {
+
+    /** Non-null when the native library could not be loaded, for the UI to show. */
+    val loadError: String? = try {
+        System.loadLibrary("sindbad_core")
+        null
+    } catch (error: Throwable) {
+        error.message ?: error.toString()
+    }
+
+    external fun nativeVersionList(manifestJson: String, filterJson: String): String
+
+    external fun nativeInstallPlan(versionJson: String, requestJson: String, assetIndexJson: String): String
+
+    external fun nativeLaunchPlan(versionJson: String, contextJson: String): String
+
+    external fun nativeSessionBegin(planJson: String): String
+
+    external fun nativeSessionAddBytes(session: Long, taskId: String, bytes: Long): String
+
+    external fun nativeSessionSetSize(session: Long, taskId: String, size: Long): String
+
+    external fun nativeSessionFinish(session: Long, taskId: String): String
+
+    external fun nativeSessionFail(session: Long, taskId: String, message: String): String
+
+    external fun nativeSessionProgress(session: Long): String
+
+    external fun nativeSessionEnd(session: Long)
+
+    external fun nativeInstanceCreate(
+        root: String,
+        name: String,
+        versionId: String,
+        totalRamMb: Long,
+        now: String,
+    ): String
+
+    external fun nativeInstanceList(root: String): String
+
+    external fun nativeInstanceSize(root: String, id: String): String
+
+    external fun nativeVerifyFile(path: String, expectedSha1: String): String
+
+    external fun nativeFormatBytes(bytes: Long): String
+}

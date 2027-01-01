@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Taken from the launcher icon: deep teal, gold, warm cream. -->
+    <color name="sindbad_background">#0B1F24</color>
+    <color name="ic_launcher_background">#0E3B43</color>
+</resources>
