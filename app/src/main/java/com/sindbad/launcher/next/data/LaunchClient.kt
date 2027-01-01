@@ -43,7 +43,11 @@ class LaunchClient(private val context: Context) {
         fun deliver(result: LaunchResult) {
             if (delivered) return
             delivered = true
+            // Unbind and stop together: a binding left open would restart a child
+            // that has just died, and a crash loop on a phone is worse than a
+            // failed launch.
             connection?.let { bound -> runCatching { context.unbindService(bound) } }
+            runCatching { context.stopService(intent) }
             onFinished(result)
         }
 

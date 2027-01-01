@@ -54,6 +54,10 @@ object LaunchProtocol {
     fun resultFile(context: Context): File =
         File(File(context.filesDir, "launch"), "result.json")
 
+    /** Where the child points the JVM's stdout and stderr. */
+    fun stdioPath(context: Context): File =
+        File(File(context.filesDir, "launch"), "stdio.log")
+
     fun clearResult(context: Context) {
         runCatching { resultFile(context).delete() }
     }
