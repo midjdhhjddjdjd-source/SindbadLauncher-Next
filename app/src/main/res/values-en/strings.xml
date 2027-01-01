@@ -101,6 +101,7 @@
     <string name="launch_running">Starting…</string>
     <string name="launch_share_log">Share log</string>
     <string name="launch_log_missing">No log was written for this attempt, so there is nothing to send.</string>
+    <string name="launch_share_error">Share this error</string>
     <string name="launch_log">Log</string>
     <string name="launch_refused_title">This build cannot start a launch yet</string>
     <string name="launch_refused_body">The plan is fine, and nothing in your setup is wrong. What this build is missing:</string>

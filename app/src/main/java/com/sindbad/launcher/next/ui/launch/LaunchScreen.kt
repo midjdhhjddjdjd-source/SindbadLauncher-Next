@@ -61,6 +61,7 @@ fun LaunchScreen(
     var stage by remember { mutableStateOf<LaunchRun.Stage?>(null) }
     var result by remember { mutableStateOf<LaunchRun.Result?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
+    var planPreview by remember { mutableStateOf<com.sindbad.launcher.next.core.PlanPreview?>(null) }
     var hostRefusal by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(true) }
 
@@ -70,6 +71,7 @@ fun LaunchScreen(
         when (planned) {
             is LaunchPlanner.Outcome.Refused -> planRefusal = planned.reason
             is LaunchPlanner.Outcome.Ready -> {
+                planPreview = planned.plan
                 val attempt = withContext(Dispatchers.IO) {
                     runCatching {
                         runner.run(planned.planJson, onStage = { update ->
@@ -185,6 +187,18 @@ fun LaunchScreen(
                     )
                     StackedRow(stringResource(R.string.launch_log), outcome.logPath)
                     ShareLogButton(context, outcome.logPath)
+                    ShareErrorButton(
+                        context,
+                        reportText(
+                            context = context,
+                            instanceId = instanceId,
+                            plan = planPreview,
+                            headline = stringResource(R.string.launch_refused_title),
+                            reason = outcome.reason,
+                            logPath = outcome.logPath,
+                            stage = stage?.name,
+                        ),
+                    )
                 }
 
                 is LaunchRun.Result.Finished -> {
@@ -219,11 +233,85 @@ fun LaunchScreen(
                             )
                         }
                         ShareLogButton(context, finished.logPath)
+                        ShareErrorButton(
+                            context,
+                            reportText(
+                                context = context,
+                                instanceId = instanceId,
+                                plan = planPreview,
+                                headline = title,
+                                reason = body,
+                                logPath = finished.logPath,
+                                stage = stage?.name,
+                            ),
+                        )
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Share the failure as text.
+ *
+ * A launch that stops before the JVM has no log to send, which is the case the
+ * last two runs both hit, so the card itself is what a person can hand over. One
+ * paste carries the outcome, the reason, the plan's decision, and the build and
+ * device facts someone else needs to act on it, so the reply does not have to be
+ * "what phone is that".
+ */
+@Composable
+private fun ShareErrorButton(context: Context, report: String) {
+    Button(
+        onClick = {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Sindbad launch failure")
+                putExtra(Intent.EXTRA_TEXT, report)
+            }
+            context.startActivity(Intent.createChooser(intent, null))
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = SindbadDimens.TouchTarget),
+    ) {
+        Text(
+            text = stringResource(R.string.launch_share_error),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** The diagnostic blob. Field names stay in English: they are keys, not prose. */
+private fun reportText(
+    context: Context,
+    instanceId: String,
+    plan: com.sindbad.launcher.next.core.PlanPreview?,
+    headline: String,
+    reason: String?,
+    logPath: String,
+    stage: String?,
+): String = buildString {
+    appendLine("Sindbad Launcher " + com.sindbad.launcher.next.BuildConfig.VERSION_NAME +
+        " (pack: " + com.sindbad.launcher.next.BuildConfig.PACK_MODE + ")")
+    appendLine("Android " + android.os.Build.VERSION.RELEASE + " (SDK " + android.os.Build.VERSION.SDK_INT + ")")
+    appendLine("Device: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+        " " + (android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown abi"))
+    appendLine("Instance: " + instanceId)
+    plan?.let {
+        appendLine(
+            "Plan: runtime " + it.runtimeName + ", java home " + it.javaHome +
+                ", render " + it.renderWidth + "x" + it.renderHeight +
+                ", renderer " + it.rendererId + ", " + it.argCount + " args, " +
+                it.classpathCount + " classpath entries",
+        )
+    }
+    appendLine("Outcome: " + headline)
+    reason?.takeIf { it.isNotBlank() }?.let { appendLine("Reason: " + it) }
+    stage?.let { appendLine("Stage reached: " + it) }
+    appendLine("Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath)
 }
 
 @Composable
