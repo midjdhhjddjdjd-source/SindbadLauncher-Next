@@ -80,6 +80,18 @@ fun FailureCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            Text(
+                text = stringResource(
+                    when (blame) {
+                        Blame.App -> R.string.failure_next_app
+                        Blame.Setup -> R.string.failure_next_setup
+                        Blame.Connection -> R.string.failure_next_connection
+                        Blame.Download -> R.string.failure_next_download
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             ShareErrorButton(context, report)
             if (retryText != null && onRetry != null) {
                 OutlinedButton(
@@ -101,23 +113,35 @@ fun FailureCard(
  */
 @Composable
 fun ShareErrorButton(context: Context, report: String) {
-    Button(
-        onClick = {
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Sindbad failure")
-                putExtra(Intent.EXTRA_TEXT, report)
-            }
-            context.startActivity(Intent.createChooser(intent, null))
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .heightIn(min = SindbadDimens.TouchTarget),
-    ) {
+    val subject = stringResource(R.string.failure_share_subject)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, subject)
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                context.startActivity(Intent.createChooser(intent, null))
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .heightIn(min = SindbadDimens.TouchTarget),
+        ) {
+            Text(
+                text = stringResource(R.string.launch_share_error),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        // A person deciding whether to send this needs to know what leaves the
+        // phone. It is the text above, the app's version, the Android version and
+        // the device model: no more, and saying so is the difference between a
+        // button someone presses and one they are afraid of.
         Text(
-            text = stringResource(R.string.launch_share_error),
-            style = MaterialTheme.typography.labelLarge,
+            text = stringResource(R.string.failure_share_caption),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

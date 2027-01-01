@@ -112,7 +112,13 @@
     <string name="launch_notify_ended">The launch ended</string>
     <string name="launch_died_title">The launch ended without a result</string>
     <string name="launch_died_body">The launch process ended without reporting an outcome. That is not something you did. The last stage it reached:</string>
-    <string name="failure_blame_app">This is a gap or a bug in the app, not in your device.</string>
+    <string name="failure_blame_app">    <string name="failure_next_app">There is nothing to change on your side: the fix is ours, and sending this is what helps.</string>
+    <string name="failure_next_setup">You can fix this: check the setting named above, then try again.</string>
+    <string name="failure_next_connection">Check the connection, then try again.</string>
+    <string name="failure_next_download">Try again: the download resumes where it stopped and does not fetch what already arrived.</string>
+    <string name="failure_share_subject">A problem in Sindbad</string>
+    <string name="failure_share_caption">What gets sent: the text above, the app version, the Android version, and your device model.</string>
+This is a gap or a bug in the app, not in your device.</string>
     <string name="failure_blame_setup">This is about your setup on this device, and there is something you can change.</string>
     <string name="failure_blame_connection">This is about the connection, not the app.</string>
     <string name="failure_blame_download">The download did not arrive intact; that is the network or the file.</string>
@@ -174,7 +180,8 @@ Player name (offline)</string>
     <string name="log_title">Launch log</string>
     <string name="log_lines_shown">%1$s lines; the end of the log is shown here.</string>
     <string name="log_empty">No log yet. The first launch writes one.</string>
-    <string name="log_refresh">Refresh</string>
+    <string name="log_refresh">    <string name="log_share_caption">What gets sent: the whole log file, including the game's own output and the paths it ran with.</string>
+Refresh</string>
     <string name="instance_pick_ram">How much RAM</string>
     <string name="instance_ram_auto">Auto</string>
     <string name="instances_create_error_title">Could not create the instance</string>

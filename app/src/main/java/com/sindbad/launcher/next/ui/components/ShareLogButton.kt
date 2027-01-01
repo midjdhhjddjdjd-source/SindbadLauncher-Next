@@ -3,6 +3,7 @@ package com.sindbad.launcher.next.ui.components
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ fun ShareLogButton(appContext: Context, logPath: String) {
         )
         return
     }
+    Column(modifier = Modifier.fillMaxWidth()) {
     Button(
         onClick = {
             val authority = appContext.packageName + ".fileprovider"
@@ -58,5 +60,13 @@ fun ShareLogButton(appContext: Context, logPath: String) {
             text = stringResource(R.string.launch_share_log),
             style = MaterialTheme.typography.labelLarge,
         )
+    }
+    // The whole file goes, not the visible tail, so saying so is the honest half
+    // of the button: it contains the game's own output and the paths it ran with.
+    Text(
+        text = stringResource(R.string.log_share_caption),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     }
 }
