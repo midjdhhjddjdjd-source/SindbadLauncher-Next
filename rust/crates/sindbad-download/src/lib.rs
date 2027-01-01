@@ -250,13 +250,27 @@ pub fn plan_for_version(
     ctx: &RuleContext,
     asset_index: Option<&AssetIndexFile>,
 ) -> DownloadPlan {
+    plan_for_version_in(version, ctx, asset_index, None)
+}
+
+/// Same plan, but with the client jar written into `versions/<version_dir_name>/`
+/// instead of `versions/<version id>/`. The engine reads `<name>.json` and
+/// `<name>.jar` from the folder named after the instance, so the installer must
+/// put them there rather than in a folder named after the Minecraft version.
+pub fn plan_for_version_in(
+    version: &VersionJson,
+    ctx: &RuleContext,
+    asset_index: Option<&AssetIndexFile>,
+    version_dir_name: Option<&str>,
+) -> DownloadPlan {
     let mut tasks = Vec::new();
 
+    let version_folder = version_dir_name.unwrap_or(&version.id).to_string();
     if let Some(client) = version.downloads.as_ref().and_then(|d| d.client.as_ref()) {
         tasks.push(DownloadTask {
             id: format!("client:{}", version.id),
             url: client.url.clone(),
-            path: format!("versions/{}/{}.jar", version.id, version.id),
+            path: format!("versions/{version_folder}/{version_folder}.jar"),
             sha1: client.sha1.clone(),
             size: client.size.unwrap_or(0),
         });
@@ -527,6 +541,22 @@ mod tests {
             .find(|task| task.id == "asset:lang/ar_eg.lang")
             .unwrap();
         assert_eq!(task.path, "assets/virtual/pre-1.6/lang/ar_eg.lang");
+    }
+
+    #[test]
+    fn the_client_jar_lands_in_the_folder_named_after_the_instance() {
+        let version = VersionJson::parse(
+            r#"{"id":"26.4.1","downloads":{"client":{"url":"https://example.invalid/c.jar","sha1":"bb","size":10}},"libraries":[]}"#,
+        )
+        .unwrap();
+        let plan = plan_for_version_in(
+            &version,
+            &RuleContext::android("aarch64"),
+            None,
+            Some("لعبة"),
+        );
+        let client = plan.tasks.iter().find(|task| task.id.starts_with("client:")).unwrap();
+        assert_eq!(client.path, "versions/لعبة/لعبة.jar");
     }
 
     #[test]

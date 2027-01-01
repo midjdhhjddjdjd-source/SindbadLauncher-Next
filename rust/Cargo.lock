@@ -275,6 +275,7 @@ dependencies = [
  "sindbad-instance",
  "sindbad-launch",
  "sindbad-manifest",
+ "sindbad-plan",
 ]
 
 [[package]]

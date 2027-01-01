@@ -334,7 +334,7 @@ pub struct PlanInputs {
     pub log_path: String,
     pub marker_dir: String,
     pub launch_record_path: String,
-    pub jna_library_path: String,
+    pub jna_library_path: Option<String>,
     pub offline_account_login: bool,
     pub enable_touch_proxy: bool,
     pub fpe_emulator_mod_detected: bool,
@@ -355,7 +355,7 @@ pub struct PlanJava {
     pub is_jdk8: bool,
     pub arch: String,
     pub classpath: Vec<String>,
-    pub jna_library_path: String,
+    pub jna_library_path: Option<String>,
     pub dlopen_libraries: Vec<String>,
     pub dlopen_all_under: Vec<String>,
 }
@@ -573,7 +573,7 @@ mod tests {
             log_path: "/i/logs/latest.log".to_string(),
             marker_dir: "/i/markers".to_string(),
             launch_record_path: "/i/launch.json".to_string(),
-            jna_library_path: "/i/jna".to_string(),
+            jna_library_path: Some("/i/jna".to_string()),
 
             offline_account_login: false,
             enable_touch_proxy: true,
@@ -742,7 +742,7 @@ mod dlopen_tests {
             log_path: "/i/logs/latest.log".to_string(),
             marker_dir: "/i/markers".to_string(),
             launch_record_path: "/i/launch.json".to_string(),
-            jna_library_path: "/i/jna".to_string(),
+            jna_library_path: Some("/i/jna".to_string()),
             offline_account_login: false,
             enable_touch_proxy: true,
             fpe_emulator_mod_detected: false,
@@ -886,5 +886,312 @@ mod dlopen_tests {
         assert_eq!(plan.exec.engine_libraries.len(), 1);
         assert!(plan.exec.engine_libraries[0].ends_with("libopenal.so"));
         fs::remove_dir_all(&base).unwrap();
+    }
+}
+
+/// Validate a plan document the way the engine will, returning the first reason
+/// it would be refused.
+///
+/// The messages carry the engine's own phrases, because the golden fixtures in
+/// `engine/kotlin/src/test/resources/fixtures/plan` match on those phrases: the
+/// two languages must reject the same document for the same stated reason.
+pub fn validate_plan_json(json: &str) -> Result<(), String> {
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|error| format!("the plan is not valid JSON: {error}"))?;
+
+    let schema_version = value.get("schema_version").and_then(|v| v.as_u64());
+    match schema_version {
+        None => return Err("missing field 'schema_version'".to_string()),
+        Some(version) if version != SCHEMA_VERSION as u64 => {
+            return Err(format!(
+                "schema version {version} is not the {SCHEMA_VERSION} this build understands"
+            ))
+        }
+        Some(_) => {}
+    }
+
+    if value.get("launch_id").and_then(|v| v.as_str()).map(str::is_empty).unwrap_or(true) {
+        return Err("missing field 'launch_id'".to_string());
+    }
+
+    let renderer_id = value
+        .get("renderer")
+        .and_then(|renderer| renderer.get("id"))
+        .and_then(|id| id.as_str())
+        .unwrap_or("");
+    if renderer_id.is_empty() {
+        return Err("missing field 'renderer.id'".to_string());
+    }
+
+    let args = value
+        .get("exec")
+        .and_then(|exec| exec.get("args"))
+        .and_then(|args| args.as_array());
+    match args {
+        None => return Err("the plan carries no arguments".to_string()),
+        Some(list) if list.is_empty() => return Err("the plan carries no arguments".to_string()),
+        Some(_) => {}
+    }
+
+    let env = value
+        .get("exec")
+        .and_then(|exec| exec.get("env"))
+        .and_then(|env| env.as_object());
+    let bound = value
+        .get("exec")
+        .and_then(|exec| exec.get("runtime_bound_env"))
+        .and_then(|bound| bound.as_array());
+
+    // Some environment entries are process handles rather than values, and only
+    // these two exist. A name outside the set is a contract break, and a name that
+    // is also a plain env value would have two sources for one value.
+    const KNOWN_RUNTIME_BOUND: [&str; 2] = ["DALVIK_JAVAVM", "DALVIK_APPLICATION"];
+    let mut seen: Vec<&str> = Vec::new();
+    for entry in bound.into_iter().flatten() {
+        let Some(name) = entry.as_str() else { continue };
+        if !KNOWN_RUNTIME_BOUND.contains(&name) {
+            return Err(format!(
+                "field 'runtime_bound_env' names '{name}', which is not a runtime handle this build knows"
+            ));
+        }
+        if seen.contains(&name) {
+            return Err(format!(
+                "field 'runtime_bound_env' lists '{name}' twice: one value, one source"
+            ));
+        }
+        seen.push(name);
+        let in_env = env.map(|env| env.contains_key(name)).unwrap_or(false);
+        if in_env {
+            return Err(format!(
+                "field 'runtime_bound_env' names '{name}' while env also sets it: one value, one source"
+            ));
+        }
+    }
+
+    let substituted = value
+        .pointer("/account/token_substituted")
+        .and_then(|flag| flag.as_bool())
+        .unwrap_or(false);
+    if !substituted {
+        return Err(
+            "field 'account.token_substituted' is false: the token was not substituted".to_string(),
+        );
+    }
+
+    let lwjgl = value
+        .pointer("/files/lwjgl_version")
+        .and_then(|version| version.as_str())
+        .unwrap_or("");
+    if lwjgl != "3.3.3" && lwjgl != "3.4.3" {
+        return Err(format!(
+            "field 'files.lwjgl_version' must be 3.3.3 or 3.4.3, not '{lwjgl}'"
+        ));
+    }
+
+    let width = value
+        .pointer("/derived/render_width")
+        .and_then(|width| width.as_u64())
+        .unwrap_or(0);
+    if width == 0 {
+        return Err("field 'render_width' must be at least 1".to_string());
+    }
+    let height = value
+        .pointer("/derived/render_height")
+        .and_then(|height| height.as_u64())
+        .unwrap_or(0);
+    if height == 0 {
+        return Err("field 'render_height' must be at least 1".to_string());
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixtures_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../engine/kotlin/src/test/resources/fixtures/plan")
+    }
+
+    /// Walk `index.txt` rather than a hard-coded list, so a fixture added later is
+    /// picked up with no change here.
+    #[test]
+    fn the_shared_plan_fixtures_are_accepted_or_refused_as_documented() {
+        let dir = fixtures_dir();
+        let index = dir.join("index.txt");
+        let text = fs::read_to_string(&index)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", index.display()));
+
+        let mut checked = 0;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut columns = line.split('\t');
+            let file = columns.next().unwrap_or_default();
+            let outcome = columns.next().unwrap_or_default();
+            let phrase = columns.next().unwrap_or_default();
+            let path = dir.join(file);
+            let json = fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+
+            match outcome {
+                "ok" => {
+                    if let Err(reason) = validate_plan_json(&json) {
+                        panic!("{file} should be accepted, refused with: {reason}");
+                    }
+                    // The valid fixture must also deserialize into this build's plan.
+                    let plan: LaunchPlan = serde_json::from_str(&json)
+                        .unwrap_or_else(|error| panic!("{file} does not fit the plan struct: {error}"));
+                    assert_eq!(plan.schema_version, SCHEMA_VERSION);
+                    assert_eq!(plan.java.dlopen_libraries.len(), 10);
+                }
+                "reject" => match validate_plan_json(&json) {
+                    Ok(()) => panic!("{file} should be refused"),
+                    Err(reason) => assert!(
+                        reason.contains(phrase),
+                        "{file}: refused for the wrong reason\n  expected to contain: {phrase}\n  got: {reason}"
+                    ),
+                },
+                other => panic!("{file}: unknown expected outcome '{other}'"),
+            }
+            checked += 1;
+        }
+        assert!(checked >= 10, "only {checked} fixtures were checked");
+    }
+}
+
+/// The classpath the JVM needs for one version: every library the rules allow,
+/// then the client jar. Assembled here so the plan has one source of truth and
+/// the caller does not rebuild the library list in Kotlin.
+pub fn classpath_for(
+    version: &VersionJson,
+    game_dir: &str,
+    version_dir_name: &str,
+    arch: &str,
+) -> Vec<String> {
+    let ctx = sindbad_manifest::rules::RuleContext::android(arch);
+    let mut entries: Vec<String> = sindbad_manifest::resolve_libraries(version, &ctx)
+        .into_iter()
+        .filter(|library| library.kind == sindbad_manifest::LibraryKind::Jar)
+        .filter(|library| {
+            // A jar whose coordinates carry a natives classifier is a native
+            // archive, not something the JVM classpath should see.
+            !library
+                .name
+                .rsplit(':')
+                .next()
+                .map(|last| last.starts_with("natives-"))
+                .unwrap_or(false)
+        })
+        .map(|library| format!("{game_dir}/libraries/{}", library.path))
+        .collect();
+    entries.push(format!(
+        "{game_dir}/versions/{version_dir_name}/{version_dir_name}.jar"
+    ));
+    entries
+}
+
+#[cfg(test)]
+mod classpath_tests {
+    use super::*;
+
+    #[test]
+    fn the_classpath_is_the_libraries_then_the_client_jar() {
+        let version = VersionJson::parse(
+            r#"{"id":"26.4.1","mainClass":"x","libraries":[
+                 {"name":"org.lwjgl:lwjgl:3.3.3","downloads":{"artifact":{"path":"org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar","url":"https://example.invalid/a.jar","sha1":"aa","size":1}}},
+                 {"name":"org.lwjgl:lwjgl:3.3.3:natives-linux","downloads":{"artifact":{"path":"org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar","url":"https://example.invalid/b.jar","sha1":"bb","size":1}}},
+                 {"name":"com.example:windows:1.0","rules":[{"action":"allow","os":{"name":"windows"}}]}
+               ]}"#,
+        )
+        .unwrap();
+        let classpath = classpath_for(&version, "/g", "لعبة", "aarch64");
+        assert_eq!(classpath.len(), 2, "the windows library and the native jar stay out");
+        assert_eq!(classpath[0], "/g/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar");
+        assert_eq!(classpath[1], "/g/versions/لعبة/لعبة.jar");
+    }
+}
+
+/// One renderer: a readable stable id, the two library names it exposes, and the
+/// `graphics_api` values it is valid with.
+///
+/// `graphics_api` is not the renderer. It is the switch written into options.txt
+/// before the game starts, and the two are never interchangeable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RendererSpec {
+    pub id: &'static str,
+    pub gl_library: &'static str,
+    pub egl_library: &'static str,
+}
+
+/// The renderers whose library names are known. The rest arrive with their names
+/// from the engine side rather than being guessed here.
+pub const RENDERERS: &[RendererSpec] = &[
+    RendererSpec {
+        id: "ltw",
+        gl_library: "libglxshim.so",
+        egl_library: "libltw.so",
+    },
+    RendererSpec {
+        id: "mobileglues",
+        gl_library: "libmobileglues.so",
+        egl_library: "libmobileglues.so",
+    },
+];
+
+pub fn renderer_spec(id: &str) -> Option<&'static RendererSpec> {
+    RENDERERS.iter().find(|spec| spec.id == id)
+}
+
+/// Refuse a plan whose renderer is unknown, or whose `graphics_api` was given a
+/// renderer id. A wrong value here compiles and then fails on a device.
+pub fn validate_renderer(renderer_id: &str, graphics_api: &str) -> Result<(), String> {
+    if renderer_spec(graphics_api).is_some() {
+        return Err(format!(
+            "'{graphics_api}' is a renderer id, not a graphics_api value: the two fields are not interchangeable"
+        ));
+    }
+    if !matches!(
+        graphics_api,
+        "default" | "opengl" | "default_opengl" | "vulkan" | "auto"
+    ) {
+        return Err(format!(
+            "'{graphics_api}' is not a graphics_api value (default, opengl, default_opengl, vulkan, auto)"
+        ));
+    }
+    match renderer_spec(renderer_id) {
+        Some(_) => Ok(()),
+        None => Err(format!(
+            "'{renderer_id}' is not a renderer this build knows"
+        )),
+    }
+}
+
+#[cfg(test)]
+mod renderer_tests {
+    use super::*;
+
+    #[test]
+    fn the_known_renderers_carry_both_library_names() {
+        let ltw = renderer_spec("ltw").unwrap();
+        assert_eq!(ltw.gl_library, "libglxshim.so");
+        assert_eq!(ltw.egl_library, "libltw.so");
+        let glues = renderer_spec("mobileglues").unwrap();
+        assert_eq!(glues.gl_library, "libmobileglues.so");
+        assert_eq!(glues.egl_library, "libmobileglues.so");
+    }
+
+    #[test]
+    fn a_renderer_id_in_the_graphics_api_field_is_refused() {
+        let error = validate_renderer("ltw", "ltw").unwrap_err();
+        assert!(error.contains("not a graphics_api value"), "{error}");
+        assert!(validate_renderer("ltw", "opengl").is_ok());
+        assert!(validate_renderer("ltw", "auto").is_ok());
+        assert!(validate_renderer("nope", "default").is_err());
     }
 }

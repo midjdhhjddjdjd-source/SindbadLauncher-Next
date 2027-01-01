@@ -17,3 +17,4 @@ sindbad-manifest = { path = "../sindbad-manifest" }
 sindbad-download = { path = "../sindbad-download" }
 sindbad-instance = { path = "../sindbad-instance" }
 sindbad-launch = { path = "../sindbad-launch" }
+sindbad-plan = { path = "../sindbad-plan" }

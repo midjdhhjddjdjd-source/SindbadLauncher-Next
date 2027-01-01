@@ -15,6 +15,7 @@ use sindbad_instance::{InstanceConfig, InstanceLayout};
 use sindbad_manifest::rules::RuleContext;
 use sindbad_manifest::{VersionFilter, VersionJson, VersionManifest};
 use sindbad_launch::{LaunchContext, LaunchPlan};
+use sindbad_plan::{LaunchPlan as EnginePlan, PlanInputs, PlanRenderer, PlanAccount};
 
 pub mod jni_bridge;
 
@@ -79,6 +80,10 @@ pub fn version_list(manifest_json: &str, filter_json: &str) -> String {
 struct PlanRequest {
     #[serde(default = "default_arch")]
     arch: String,
+    /// The instance's version folder name, so the client jar lands where the
+    /// engine reads it.
+    #[serde(default)]
+    version_dir_name: Option<String>,
 }
 
 fn default_arch() -> String {
@@ -104,6 +109,7 @@ pub fn install_plan(version_json: &str, request_json: &str, asset_index_json: &s
     let request: PlanRequest = if request_json.trim().is_empty() {
         PlanRequest {
             arch: default_arch(),
+            version_dir_name: None,
         }
     } else {
         match serde_json::from_str(request_json) {
@@ -120,7 +126,12 @@ pub fn install_plan(version_json: &str, request_json: &str, asset_index_json: &s
         }
     };
     let ctx = RuleContext::android(&request.arch);
-    let plan = sindbad_download::plan_for_version(&version, &ctx, index.as_ref());
+    let plan = sindbad_download::plan_for_version_in(
+        &version,
+        &ctx,
+        index.as_ref(),
+        request.version_dir_name.as_deref(),
+    );
     let reply = PlanReply {
         ok: true,
         total_bytes: plan.total_bytes,
@@ -447,5 +458,292 @@ mod tests {
     #[test]
     fn sizes_are_formatted_in_the_core() {
         assert_eq!(format_size(579_288_000), "552.45 MB");
+    }
+}
+
+/// The launch face of an instance on disk, as JSON. `version_type` is
+/// `release` / `snapshot` / `old` / `unknown`.
+pub fn launch_target(instance_root: &str, version_type: &str, global_ratio: u32) -> String {
+    let root = std::path::Path::new(instance_root);
+    let config = match sindbad_instance::InstanceConfig::load(&sindbad_instance::InstanceLayout::new(root)) {
+        Ok(config) => config,
+        Err(error) => return error_reply(&error.to_string()),
+    };
+    let kind = match version_type {
+        "release" => sindbad_instance::VersionType::Release,
+        "snapshot" => sindbad_instance::VersionType::Snapshot,
+        "old" => sindbad_instance::VersionType::Old,
+        _ => sindbad_instance::VersionType::Unknown,
+    };
+    let layout = sindbad_instance::InstanceLayout::new(root);
+    let target = config.launch_target(&layout, kind, global_ratio);
+    serde_json::json!({ "ok": true, "target": target }).to_string()
+}
+
+/// What the platform supplies to plan assembly, from JSON.
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlanInputsJson {
+    launch_id: String,
+    runtimes_root: String,
+    device_total_ram_mb: u64,
+    screen_width: u32,
+    screen_height: u32,
+    global_resolution_ratio: u32,
+    assets_dir: String,
+    natives_dir: String,
+    lwjgl_natives_dir: String,
+    lwjgl_version: String,
+    resolv_conf: String,
+    #[serde(default)]
+    classpath: Vec<String>,
+    #[serde(default)]
+    arch_hint: String,
+    renderer_id: String,
+    #[serde(default)]
+    renderer_plugin_path: Option<String>,
+    #[serde(default)]
+    renderer_egl_library: Option<String>,
+    #[serde(default)]
+    renderer_gl_library: Option<String>,
+    #[serde(default)]
+    renderer_driver: Option<String>,
+    account_username: String,
+    account_uuid: String,
+    account_token_substituted: bool,
+    args: Vec<String>,
+    env: std::collections::BTreeMap<String, String>,
+    runtime_bound_env: Vec<String>,
+    engine_libraries: Vec<String>,
+    cwd: String,
+    log_path: String,
+    marker_dir: String,
+    launch_record_path: String,
+    #[serde(default)]
+    jna_library_path: Option<String>,
+    offline_account_login: bool,
+    enable_touch_proxy: bool,
+    fpe_emulator_mod_detected: bool,
+    use_local_language: bool,
+    has_vulkan_backend: bool,
+}
+
+/// Assemble the engine's launch plan and validate it before it leaves Rust.
+///
+/// A refusal is a reply, not a panic: the caller shows the reason, which is how a
+/// missing runtime or a broken manifest reaches the user instead of a dead launch.
+pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str) -> String {
+    let target: sindbad_instance::LaunchTarget = match serde_json::from_str(target_json) {
+        Ok(target) => target,
+        Err(error) => return error_reply(&format!("invalid launch target: {error}")),
+    };
+    let version = match sindbad_manifest::VersionJson::parse(version_json) {
+        Ok(version) => version,
+        Err(error) => return error_reply(&error.to_string()),
+    };
+    let inputs: PlanInputsJson = match serde_json::from_str(inputs_json) {
+        Ok(inputs) => inputs,
+        Err(error) => return error_reply(&format!("invalid plan inputs: {error}")),
+    };
+
+    let mut classpath = inputs.classpath;
+    if classpath.is_empty() {
+        let game_dir = target.game_home.clone();
+        let arch = if inputs.arch_hint.is_empty() { "aarch64".to_string() } else { inputs.arch_hint.clone() };
+        classpath = sindbad_plan::classpath_for(&version, &game_dir, &target.version_dir_name, &arch);
+    }
+    let plan_inputs = PlanInputs {
+        launch_id: inputs.launch_id,
+        runtimes_root: std::path::PathBuf::from(inputs.runtimes_root),
+        device_total_ram_mb: inputs.device_total_ram_mb,
+        screen_width: inputs.screen_width,
+        screen_height: inputs.screen_height,
+        global_resolution_ratio: inputs.global_resolution_ratio,
+        assets_dir: inputs.assets_dir,
+        natives_dir: inputs.natives_dir,
+        lwjgl_natives_dir: inputs.lwjgl_natives_dir,
+        lwjgl_version: inputs.lwjgl_version,
+        resolv_conf: inputs.resolv_conf,
+        classpath,
+        renderer: PlanRenderer {
+            id: inputs.renderer_id,
+            plugin_path: inputs.renderer_plugin_path,
+            egl_library: inputs.renderer_egl_library,
+            gl_library: inputs.renderer_gl_library,
+            driver: inputs.renderer_driver,
+        },
+        account: PlanAccount {
+            username: inputs.account_username,
+            uuid: inputs.account_uuid,
+            token_substituted: inputs.account_token_substituted,
+        },
+        args: inputs.args,
+        env: inputs.env,
+        runtime_bound_env: inputs.runtime_bound_env,
+        engine_libraries: inputs.engine_libraries,
+        cwd: inputs.cwd,
+        log_path: inputs.log_path,
+        marker_dir: inputs.marker_dir,
+        launch_record_path: inputs.launch_record_path,
+        jna_library_path: inputs.jna_library_path,
+        offline_account_login: inputs.offline_account_login,
+        enable_touch_proxy: inputs.enable_touch_proxy,
+        fpe_emulator_mod_detected: inputs.fpe_emulator_mod_detected,
+        use_local_language: inputs.use_local_language,
+        has_vulkan_backend: inputs.has_vulkan_backend,
+    };
+
+    let plan: EnginePlan = match sindbad_plan::build_plan(&target, &version, &plan_inputs) {
+        Ok(plan) => plan,
+        Err(error) => return error_reply(&error.to_string()),
+    };
+    let plan_json = match serde_json::to_string(&plan) {
+        Ok(json) => json,
+        Err(error) => return error_reply(&error.to_string()),
+    };
+    match sindbad_plan::validate_plan_json(&plan_json) {
+        Ok(()) => serde_json::json!({ "ok": true, "plan": plan, "valid": true }).to_string(),
+        Err(reason) => error_reply(&format!("the plan failed its own validation: {reason}")),
+    }
+}
+
+#[cfg(test)]
+mod plan_bridge_tests {
+    use super::*;
+    use std::fs;
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("sindbad-jni-plan-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_target_comes_from_the_instance_on_disk() {
+        let root = temp_dir("target");
+        let config = sindbad_instance::InstanceConfig::create("لعبة", "26.4.1", 3000, "")
+            .unwrap();
+        let layout = sindbad_instance::InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+
+        let reply = launch_target(&layout.root().to_string_lossy(), "release", 100);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["target"]["version_dir_name"], "لعبة");
+        assert_eq!(value["target"]["version_type"], "release");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_missing_runtime_is_a_named_refusal_not_a_panic() {
+        let root = temp_dir("noruntime");
+        let config = sindbad_instance::InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
+        let layout = sindbad_instance::InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+        let target = launch_target(&layout.root().to_string_lossy(), "release", 100);
+        let target_json = serde_json::from_str::<serde_json::Value>(&target).unwrap()["target"].to_string();
+
+        let inputs = serde_json::json!({
+            "launchId": "l1",
+            "runtimesRoot": root.join("runtimes").to_string_lossy(),
+            "deviceTotalRamMb": 3000,
+            "screenWidth": 2400,
+            "screenHeight": 1080,
+            "globalResolutionRatio": 100,
+            "assetsDir": "/a",
+            "nativesDir": "/n",
+            "lwjglNativesDir": "/l",
+            "lwjglVersion": "3.4.3",
+            "resolvConf": "/r",
+            "classpath": ["/a.jar"],
+            "rendererId": "egl",
+            "accountUsername": "Moza",
+            "accountUuid": "uuid",
+            "accountTokenSubstituted": true,
+            "args": ["/java"],
+            "env": {},
+            "runtimeBoundEnv": [],
+            "engineLibraries": ["/libopenal.so"],
+            "cwd": "/c",
+            "logPath": "/l.log",
+            "markerDir": "/m",
+            "launchRecordPath": "/rec.json",
+            "offlineAccountLogin": false,
+            "enableTouchProxy": true,
+            "fpeEmulatorModDetected": false,
+            "useLocalLanguage": true,
+            "hasVulkanBackend": false
+        })
+        .to_string();
+
+        let version = r#"{"id":"26.4.1","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21}}"#;
+        let reply = plan_for_device(&target_json, &inputs, version);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], false);
+        assert!(value["error"].as_str().unwrap().contains("no Java 21 runtime"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_plan_for_an_installed_runtime_is_valid_and_carries_the_runtime_name() {
+        let root = temp_dir("withruntime");
+        let config = sindbad_instance::InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
+        let layout = sindbad_instance::InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+        let target = launch_target(&layout.root().to_string_lossy(), "release", 100);
+        let target_json = serde_json::from_str::<serde_json::Value>(&target).unwrap()["target"].to_string();
+
+        let runtime_dir = root.join("runtimes/jre21");
+        fs::create_dir_all(runtime_dir.join("lib/aarch64")).unwrap();
+        fs::write(
+            runtime_dir.join("runtime.json"),
+            r#"{"id":"jre21","java_major":21,"arch":"aarch64","jdk8":false}"#,
+        )
+        .unwrap();
+
+        let inputs = serde_json::json!({
+            "launchId": "l1",
+            "runtimesRoot": root.join("runtimes").to_string_lossy(),
+            "deviceTotalRamMb": 3000,
+            "screenWidth": 2400,
+            "screenHeight": 1080,
+            "globalResolutionRatio": 100,
+            "assetsDir": "/a",
+            "nativesDir": "/n",
+            "lwjglNativesDir": "/l",
+            "lwjglVersion": "3.4.3",
+            "resolvConf": "/r",
+            "classpath": ["/a.jar"],
+            "rendererId": "egl",
+            "accountUsername": "Moza",
+            "accountUuid": "uuid",
+            "accountTokenSubstituted": true,
+            "args": ["/java"],
+            "env": {},
+            "runtimeBoundEnv": [],
+            "engineLibraries": ["/libopenal.so"],
+            "cwd": "/c",
+            "logPath": "/l.log",
+            "markerDir": "/m",
+            "launchRecordPath": "/rec.json",
+            "offlineAccountLogin": false,
+            "enableTouchProxy": true,
+            "fpeEmulatorModDetected": false,
+            "useLocalLanguage": true,
+            "hasVulkanBackend": false
+        })
+        .to_string();
+
+        let version = r#"{"id":"26.4.1","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21}}"#;
+        let reply = plan_for_device(&target_json, &inputs, version);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true, "{reply}");
+        assert_eq!(value["plan"]["java"]["runtime_name"], "jre21");
+        assert_eq!(value["plan"]["java"]["dlopen_libraries"].as_array().unwrap().len(), 10);
+        assert_eq!(value["plan"]["derived"]["render_width"], 1920);
+        assert_eq!(value["valid"], true);
+        fs::remove_dir_all(&root).unwrap();
     }
 }

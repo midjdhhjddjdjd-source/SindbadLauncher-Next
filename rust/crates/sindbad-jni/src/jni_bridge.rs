@@ -208,3 +208,34 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeFormat
 ) -> jstring {
     write(&mut env, crate::format_size(bytes.max(0) as u64))
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeLaunchTarget(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    instance_root: JString<'_>,
+    version_type: JString<'_>,
+    global_ratio: jlong,
+) -> jstring {
+    read_or_reply!(env, instance_root, version_type);
+    let ratio = global_ratio.clamp(0, 300) as u32;
+    write(
+        &mut env,
+        crate::launch_target(&instance_root, &version_type, ratio),
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeLaunchPlanForDevice(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    target_json: JString<'_>,
+    inputs_json: JString<'_>,
+    version_json: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, target_json, inputs_json, version_json);
+    write(
+        &mut env,
+        crate::plan_for_device(&target_json, &inputs_json, &version_json),
+    )
+}

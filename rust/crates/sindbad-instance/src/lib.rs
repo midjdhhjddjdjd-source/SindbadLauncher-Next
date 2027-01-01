@@ -455,18 +455,30 @@ impl VersionType {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GraphicsApi {
-    Egl,
-    Virgl,
-    Ltw,
-    NgGl4es,
-    Gl4es,
-    KopperZink,
-    MobileGlues,
-    Freedreno,
-    Panfrost,
-    /// An id the engine gains later survives a round trip instead of being
-    /// dropped on the floor.
-    Other(String),
+    /// The game's own setting wins.
+    Default,
+    /// Force OpenGL in options.txt.
+    Opengl,
+    /// Set OpenGL only when the game had set nothing.
+    DefaultOpengl,
+    /// Force Vulkan.
+    Vulkan,
+    /// Leave options.txt alone.
+    Auto,
+}
+
+impl GraphicsApi {
+    /// The literal this value writes into options.txt, or None when it writes
+    /// nothing at all.
+    pub fn options_value(&self) -> Option<&'static str> {
+        match self {
+            Self::Default => Some("DEFAULT"),
+            Self::Opengl => Some("OPENGL"),
+            Self::DefaultOpengl => Some("DEFAULT_OPENGL"),
+            Self::Vulkan => Some("VULKAN"),
+            Self::Auto => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -614,7 +626,7 @@ impl LaunchSettings {
         Self {
             renderer: String::new(),
             driver: String::new(),
-            graphics_api: GraphicsApi::Egl,
+            graphics_api: GraphicsApi::Default,
             java_runtime: String::new(),
             jvm_args: String::new(),
             game_args: String::new(),
@@ -1011,6 +1023,19 @@ mod resolution_tests {
         let mut settings = LaunchSettings::for_device(3072);
         settings.resolution_ratio = ratio;
         settings
+    }
+
+    #[test]
+    fn graphics_api_is_the_options_switch_not_the_renderer() {
+        assert_eq!(GraphicsApi::Default.options_value(), Some("DEFAULT"));
+        assert_eq!(GraphicsApi::Opengl.options_value(), Some("OPENGL"));
+        assert_eq!(GraphicsApi::DefaultOpengl.options_value(), Some("DEFAULT_OPENGL"));
+        assert_eq!(GraphicsApi::Vulkan.options_value(), Some("VULKAN"));
+        assert_eq!(GraphicsApi::Auto.options_value(), None, "AUTO writes nothing");
+        assert_eq!(
+            LaunchSettings::for_device(3000).graphics_api,
+            GraphicsApi::Default
+        );
     }
 
     #[test]
