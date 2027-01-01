@@ -8,7 +8,13 @@
 
 آخر تحديث: 1 يناير 2027، مع أول دفعة كود.
 
-**ما شُغِّل:** `cargo test` على المضيف: 65 اختبارًا، كلها ناجحة. `cargo check` لهدف `aarch64-linux-android`: نظيف. بناء `libsindbad_core.so` لـ`arm64-v8a` بـNDK 27: نجح.
+**ما شُغِّل:** بناء APK من CI، وتثبيته على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام (1 يناير 2027). وقبله على المضيف: `cargo test` (68 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
+
+**ما يشتغل كما لوحظ على المحاكي:** التطبيق اتثبت وفتح من أول مرة، وما في طلب صلاحيات ولا كراش خلال حوالي خمسة عشر تفاعلًا بالعربي والإنجليزي. الشاشات الأربع ترسم. قائمة النسخ وصلت من داخل التطبيق في 2.2 ثانية: 105 نسخ، الأحدث 26.4.1، والفلترة والبحث شغالين. إنشاء تثبيت شغل، وشاشة التثبيتات قرأت الحجم من القرص (121.88 ميجا بعد تثبيت جزئي). شاشة التثبيت تعرض البايتات المنزّلة من الإجمالي وعدد الملفات.
+
+**عيوب ظهرت في ذلك البناء، ومصلحة في الكوميت اللي بعده وغير متحققة بعد:** التثبيت وقف عند 404 في أول ملف Assets (السبب: `objects/` كان داخل رابط الـCDN، وهو للمسار المحلي فقط)؛ شريط التنقل السفلي كان تحت أزرار النظام؛ وحدة القياس كانت تتقدّم الرقم في العربي ("MB 121.88")؛ "release" كانت غير مترجمة والأرقام عربية-هندية في العدّاد؛ صياغتان كانتا ترجمة حرفية؛ ما كان في تحكم لغة داخل التطبيق؛ وأزرار الشريط السفلي بلا وصف لقارئ الشاشة.
+
+**ما لم يُختبر:** التشغيل، الحسابات، الرندرات، فلاتر النسخ الأخرى، والوضع الأفقي.
 
 **ما يشتغل كما لوحظ:** على المضيف فقط: قراءة قائمة نسخ Mojang وفلترتها وترتيبها، بناء خطة التثبيت وحساب البايتات، التحقق بـSHA-1، مسارات الإنستانس وأسماء المجلدات وحساب الرام.
 
@@ -73,7 +79,13 @@ The old repository (`SindbadLauncher`) is frozen at 10.8.11; this is its success
 
 Last updated: 1 January 2027, with the first drop of code.
 
-**What has been run:** `cargo test` on the host: 65 tests, all passing. `cargo check` for `aarch64-linux-android`: clean. Building `libsindbad_core.so` for `arm64-v8a` with NDK 27: succeeded.
+**What has been run:** an APK built in CI, installed on the x86_64 Android 17 emulator with about 2.4 GB of RAM (1 January 2027). Before that, on the host: `cargo test` (68 tests) and `cargo check` for `aarch64-linux-android`.
+
+**What works as observed on the emulator:** the app installed and opened on the first try, with no permission prompt and no crash through about fifteen interactions in Arabic and English. All four screens render. The version list arrived from inside the app in 2.2 s: 105 versions, latest 26.4.1, with filters and search working. Creating an install worked, and the Instances screen read its size from disk (121.88 MB after a partial install). The install screen shows bytes done of total and a file counter.
+
+**Defects found on that build, fixed in the next commit and not yet re-tested:** the install stopped at a 404 on the first asset (`objects/` was in the CDN URL; it belongs to the local path only); the bottom bar sat under the system navigation buttons; units were reordered in front of numbers in Arabic ("MB 121.88"); "release" was untranslated and the count used Arabic-Indic digits; two strings read as machine translation; there was no in-app language control; and the bottom-bar cells had no accessibility labels.
+
+**Not tested:** launching, accounts, renderers, the other version filters, and landscape.
 
 **What works as observed:** on the host only: reading, filtering and sorting the Mojang version list; building the install plan and its byte accounting; SHA-1 verification; instance paths, folder names and the RAM choice.
 

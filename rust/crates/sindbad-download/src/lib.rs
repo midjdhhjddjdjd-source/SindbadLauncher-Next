@@ -262,11 +262,19 @@ pub fn plan_for_version(
         });
     }
 
+    // The index file's own name comes from `assets`; its URL, sha1 and size come
+    // from `assetIndex`; the value the game receives is `assetIndex.id`. They are
+    // equal for modern versions and differ for legacy ones, so they are kept
+    // apart on purpose.
     if let Some(index) = &version.asset_index {
+        let index_name = version
+            .assets
+            .clone()
+            .unwrap_or_else(|| index.id.clone());
         tasks.push(DownloadTask {
             id: format!("asset-index:{}", index.id),
             url: index.url.clone(),
-            path: format!("assets/indexes/{}.json", index.id),
+            path: format!("assets/indexes/{index_name}.json"),
             sha1: index.sha1.clone(),
             size: index.size.unwrap_or(0),
         });
@@ -283,18 +291,31 @@ pub fn plan_for_version(
     }
 
     if let Some(index) = asset_index {
+        let index_id = version
+            .asset_index
+            .as_ref()
+            .map(|reference| reference.id.clone())
+            .unwrap_or_default();
         for (name, object) in &index.objects {
-            let Some(relative) = object_path(&object.hash) else {
+            let Some(url) = asset_object_url(&object.hash) else {
                 continue;
+            };
+            // The local shape is not the URL shape: `objects/` is on disk only.
+            // Old indexes are extracted flat, by asset name, instead.
+            let path = if index.map_to_resources {
+                format!("resources/{name}")
+            } else if index.virtual_tree {
+                format!("assets/virtual/{index_id}/{name}")
+            } else {
+                match object_path(&object.hash) {
+                    Some(relative) => format!("assets/{relative}"),
+                    None => continue,
+                }
             };
             tasks.push(DownloadTask {
                 id: format!("asset:{name}"),
-                url: format!(
-                    "{}{}",
-                    sindbad_manifest::version::DEFAULT_ASSETS_URL,
-                    relative
-                ),
-                path: format!("assets/{relative}"),
+                url,
+                path,
                 sha1: Some(object.hash.clone()),
                 size: object.size,
             });
@@ -302,6 +323,24 @@ pub fn plan_for_version(
     }
 
     DownloadPlan::new(tasks)
+}
+
+/// The CDN URL of one asset object: `<base>/<first two hex chars>/<hash>`.
+///
+/// This is deliberately not `object_path`: the `objects/` segment exists only in
+/// the local layout. Putting it in the URL returns 404 for every asset, and
+/// putting the URL shape on disk installs assets where the game never looks.
+pub fn asset_object_url(hash: &str) -> Option<String> {
+    let hash = hash.trim();
+    if hash.len() < 3 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(format!(
+        "{}{}/{}",
+        sindbad_manifest::version::DEFAULT_ASSETS_URL,
+        &hash[..2],
+        hash
+    ))
 }
 
 /// Human-readable size. Binary units, because that is what every Minecraft
@@ -410,6 +449,84 @@ mod tests {
         session.add_bytes("a", 1024).unwrap();
         assert_eq!(session.progress().bytes_total, 2048);
         assert_eq!(session.progress().percent_bp, 5000);
+    }
+
+    #[test]
+    fn an_asset_url_has_no_objects_segment_and_the_local_path_does() {
+        let hash = "b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356";
+        assert_eq!(
+            asset_object_url(hash).unwrap(),
+            "https://resources.download.minecraft.net/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356"
+        );
+        assert_eq!(
+            object_path(hash).unwrap(),
+            "objects/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356"
+        );
+        assert!(!asset_object_url(hash).unwrap().contains("/objects/"));
+        assert!(asset_object_url("../etc/passwd").is_none());
+    }
+
+    #[test]
+    fn the_plan_separates_the_url_from_the_local_path() {
+        let version = VersionJson::parse(
+            r#"{"id":"26.4.1","assets":"36","assetIndex":{"id":"36","url":"https://example.invalid/36.json","sha1":"aa","size":12},"libraries":[]}"#,
+        )
+        .unwrap();
+        let index = AssetIndexFile::parse(
+            r#"{"objects":{"icons/icon_128x128.png":{"hash":"b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356","size":9101}}}"#,
+        )
+        .unwrap();
+        let plan = plan_for_version(&version, &RuleContext::android("aarch64"), Some(&index));
+        let asset = plan
+            .tasks
+            .iter()
+            .find(|task| task.id == "asset:icons/icon_128x128.png")
+            .expect("the asset task should exist");
+        assert_eq!(
+            asset.url,
+            "https://resources.download.minecraft.net/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356"
+        );
+        assert_eq!(
+            asset.path,
+            "assets/objects/b6/b62ca8ec10d07e6bf5ac8dae0c8c1d2e6a1e3356"
+        );
+        assert_eq!(asset.size, 9101);
+        assert!(plan
+            .tasks
+            .iter()
+            .any(|task| task.path == "assets/indexes/36.json"));
+    }
+
+    #[test]
+    fn a_legacy_index_extracts_by_asset_name() {
+        let version = VersionJson::parse(
+            r#"{"id":"1.5.2","assets":"legacy","assetIndex":{"id":"pre-1.6","url":"https://example.invalid/pre.json","sha1":"aa","size":12},"libraries":[]}"#,
+        )
+        .unwrap();
+        let mapped = AssetIndexFile::parse(
+            r#"{"map_to_resources":true,"objects":{"sound/ambient/cave.ogg":{"hash":"0f2c9b1e0b1d0a3a5c0e9f0d2a7b4c6d8e1f2a3b","size":10}}}"#,
+        )
+        .unwrap();
+        let plan = plan_for_version(&version, &RuleContext::android("aarch64"), Some(&mapped));
+        let task = plan
+            .tasks
+            .iter()
+            .find(|task| task.id == "asset:sound/ambient/cave.ogg")
+            .unwrap();
+        assert_eq!(task.path, "resources/sound/ambient/cave.ogg");
+        assert!(task.url.starts_with("https://resources.download.minecraft.net/0f/"));
+
+        let virtual_index = AssetIndexFile::parse(
+            r#"{"virtual":true,"objects":{"lang/ar_eg.lang":{"hash":"1f2c9b1e0b1d0a3a5c0e9f0d2a7b4c6d8e1f2a3b","size":10}}}"#,
+        )
+        .unwrap();
+        let plan = plan_for_version(&version, &RuleContext::android("aarch64"), Some(&virtual_index));
+        let task = plan
+            .tasks
+            .iter()
+            .find(|task| task.id == "asset:lang/ar_eg.lang")
+            .unwrap();
+        assert_eq!(task.path, "assets/virtual/pre-1.6/lang/ar_eg.lang");
     }
 
     #[test]

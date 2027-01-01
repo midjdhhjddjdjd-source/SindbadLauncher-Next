@@ -42,6 +42,7 @@ import com.sindbad.launcher.next.core.VersionRow
 import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.components.ErrorBox
+import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.ProgressBlock
 import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
@@ -57,7 +58,17 @@ sealed interface InstallUiState {
 }
 
 private fun formatBytes(bytes: Long): String =
-    if (RustCore.loadError != null) "$bytes B" else RustCore.nativeFormatBytes(bytes)
+    ltrNumber(if (RustCore.loadError != null) "$bytes B" else RustCore.nativeFormatBytes(bytes))
+
+/** The version kinds Mojang publishes, in the app's language. */
+@Composable
+private fun kindLabel(kind: String): String = when (kind) {
+    "release" -> stringResource(R.string.kind_release)
+    "snapshot" -> stringResource(R.string.kind_snapshot)
+    "old_beta" -> stringResource(R.string.kind_old_beta)
+    "old_alpha" -> stringResource(R.string.kind_old_alpha)
+    else -> stringResource(R.string.kind_other)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,7 +159,7 @@ fun VersionsScreen(
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item {
                     Text(
-                        text = stringResource(R.string.versions_count, versions.versions.size) +
+                        text = stringResource(R.string.versions_count, ltrNumber(versions.versions.size.toString())) +
                             " · " + stringResource(R.string.versions_latest, versions.latestRelease),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -225,7 +236,7 @@ private fun VersionListRow(row: VersionRow, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = row.releaseTime.take(10) + " · " + row.kind,
+                text = ltrNumber(row.releaseTime.take(10)) + " · " + kindLabel(row.kind),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -253,7 +264,7 @@ private fun InstallSheet(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = row.releaseTime.take(10) + " · " + row.kind,
+            text = ltrNumber(row.releaseTime.take(10)) + " · " + kindLabel(row.kind),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -288,8 +299,8 @@ private fun InstallSheet(
                     ),
                     tasksLabel = stringResource(
                         R.string.install_tasks,
-                        progress.tasksDone,
-                        progress.tasksTotal,
+                        ltrNumber(progress.tasksDone.toString()),
+                        ltrNumber(progress.tasksTotal.toString()),
                     ),
                 )
             }
@@ -305,8 +316,8 @@ private fun InstallSheet(
                     ),
                     tasksLabel = stringResource(
                         R.string.install_tasks,
-                        state.progress.tasksDone,
-                        state.progress.tasksTotal,
+                        ltrNumber(state.progress.tasksDone.toString()),
+                        ltrNumber(state.progress.tasksTotal.toString()),
                     ),
                 )
                 OutlinedButton(

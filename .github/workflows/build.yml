@@ -42,6 +42,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :engine:check
 
+  strings:
+    name: Bidi rule (no bare numbers reach Arabic text)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 scripts/check-strings.py
+
   apk:
     name: APK (${{ matrix.abi }})
     runs-on: ubuntu-latest

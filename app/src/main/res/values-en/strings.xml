@@ -4,16 +4,15 @@
 
     <string name="nav_play">Play</string>
     <string name="nav_versions">Versions</string>
-    <string name="nav_instances">Instances</string>
+    <string name="nav_instances">Installs</string>
     <string name="settings">Settings</string>
 
     <string name="home_title">Home</string>
-    <string name="home_no_instance">No instance yet</string>
-    <string name="home_no_instance_body">Create an instance, pick a version, and the Play button becomes ready.</string>
-    <string name="home_create_instance">Create instance</string>
+    <string name="home_no_instance">Nothing installed yet</string>
+    <string name="home_no_instance_body">Install a Minecraft version, and the Play button becomes ready.</string>
+    <string name="home_create_instance">Install a version</string>
     <string name="home_play">Play</string>
     <string name="home_launch_next_milestone">Launching arrives in the next milestone of the rewrite.</string>
-    <string name="home_status">%1$s · %2$d MB RAM</string>
 
     <string name="versions_title">Versions</string>
     <string name="versions_filter_all">All</string>
@@ -22,8 +21,14 @@
     <string name="versions_search_hint">Search a version</string>
     <string name="versions_loading">Fetching the version list…</string>
     <string name="versions_error">Could not fetch the version list.</string>
-    <string name="versions_count">%1$d versions</string>
+    <string name="versions_count">%1$s versions</string>
     <string name="versions_latest">Latest: %1$s</string>
+
+    <string name="kind_release">release</string>
+    <string name="kind_snapshot">snapshot</string>
+    <string name="kind_old_beta">old beta</string>
+    <string name="kind_old_alpha">old alpha</string>
+    <string name="kind_other">other</string>
 
     <string name="retry">Try again</string>
     <string name="install">Install</string>
@@ -31,16 +36,16 @@
     <string name="install_done">Install finished</string>
     <string name="install_failed">Install stopped</string>
     <string name="install_bytes">%1$s of %2$s</string>
-    <string name="install_tasks">%1$d of %2$d files</string>
+    <string name="install_tasks">%1$s of %2$s files</string>
     <string name="install_started">Starting the install…</string>
     <string name="install_sheet_title">Install %1$s</string>
 
-    <string name="instances_title">Instances</string>
-    <string name="instances_empty_title">No instances yet</string>
-    <string name="instances_empty_body">Tap New instance, give it a name and pick a version.</string>
-    <string name="instances_new">New instance</string>
+    <string name="instances_title">Installs</string>
+    <string name="instances_empty_title">Nothing installed yet</string>
+    <string name="instances_empty_body">Tap New install, give it a name and pick the game version.</string>
+    <string name="instances_new">New install</string>
     <string name="instance_name">Name</string>
-    <string name="instance_version">Version</string>
+    <string name="instance_version">Game version</string>
     <string name="label_ram">RAM (MB)</string>
     <string name="label_size">Size</string>
     <string name="create">Create</string>
@@ -54,11 +59,11 @@
     <string name="settings_version">Version</string>
     <string name="settings_licence">Licence</string>
     <string name="settings_licence_value">GPL-3.0 — unofficial modified version</string>
-    <string name="settings_language">Language: English</string>
-    <string name="settings_core">Launcher core: Rust</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">On Android 12 and older the app follows the device language.</string>
+    <string name="settings_core">Written in Rust</string>
 
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong.</string>
     <string name="error_no_network">No internet connection.</string>
-    <string name="not_yet">Not yet</string>
 </resources>

@@ -1,16 +1,23 @@
 package com.sindbad.launcher.next.ui.settings
 
+import android.app.LocaleManager
+import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.LocaleList
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,6 +36,28 @@ import com.sindbad.launcher.next.ui.theme.SindbadDimens
 
 private const val REPOSITORY_URL = "https://github.com/midjdhhjddjdjd-source/SindbadLauncher-Next"
 
+/**
+ * The language control writes the app's own locale, which is what Android's
+ * per-app language list writes too. It needs Android 13 or newer; on older
+ * versions the app follows the device language, and the screen says so instead
+ * of offering a button that would do nothing.
+ */
+private fun applyLocale(context: Context, languageTag: String) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val manager = context.getSystemService(LocaleManager::class.java) ?: return
+        manager.applicationLocales = LocaleList.forLanguageTags(languageTag)
+    }
+}
+
+private fun currentLanguageTag(context: Context): String {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val manager = context.getSystemService(LocaleManager::class.java)
+        val tags = manager?.applicationLocales?.toLanguageTags().orEmpty()
+        if (tags.isNotEmpty()) return tags.substringBefore('-')
+    }
+    return java.util.Locale.getDefault().language
+}
+
 @Composable
 fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -37,6 +66,7 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "0.1.0"
     }
+    val language = remember { currentLanguageTag(context) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
@@ -47,31 +77,60 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
                 .padding(horizontal = SindbadDimens.ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
         ) {
+            SectionLabel(stringResource(R.string.settings_language))
+            Panel {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LanguageButton(
+                            label = "العربية",
+                            selected = language == "ar",
+                            enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                            onClick = { applyLocale(context, "ar") },
+                        )
+                        LanguageButton(
+                            label = "English",
+                            selected = language == "en",
+                            enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                            onClick = { applyLocale(context, "en") },
+                        )
+                    }
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        Text(
+                            text = stringResource(R.string.settings_language_system),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             SectionLabel(stringResource(R.string.settings_about))
             Panel {
                 Column {
                     InfoRow(stringResource(R.string.settings_version), versionName)
-                    InfoRow(stringResource(R.string.settings_language), "")
                     InfoRow(stringResource(R.string.settings_core), "Rust + Kotlin")
-                    InfoRow(stringResource(R.string.settings_licence), stringResource(R.string.settings_licence_value))
+                    InfoRow(
+                        stringResource(R.string.settings_licence),
+                        stringResource(R.string.settings_licence_value),
+                    )
                 }
             }
 
             SectionLabel(stringResource(R.string.settings_storage))
             Panel {
-                Column {
-                    Text(
-                        text = store.root.path,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = store.root.path,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             SectionLabel(stringResource(R.string.settings_repo))
             Panel(modifier = Modifier.clickable {
                 runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(REPOSITORY_URL)))
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse(REPOSITORY_URL)),
+                    )
                 }
             }) {
                 Text(
@@ -96,6 +155,32 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LanguageButton(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    if (selected) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

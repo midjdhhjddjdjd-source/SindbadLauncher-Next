@@ -26,6 +26,7 @@ import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.ui.components.BigPrimaryButton
 import com.sindbad.launcher.next.ui.components.EmptyState
 import com.sindbad.launcher.next.ui.components.InfoRow
+import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
@@ -88,7 +89,7 @@ fun HomeScreen(
                             )
                             InfoRow(
                                 label = stringResource(R.string.label_ram),
-                                value = "${instance.ramMb}",
+                                value = ltrNumber("${instance.ramMb}"),
                             )
                         }
                     }

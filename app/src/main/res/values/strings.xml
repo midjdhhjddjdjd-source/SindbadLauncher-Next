@@ -1,23 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Arabic is the source language of this app: this file is the default and every
-  other language is a translation of it.
+  other language is a translation of it. Numbers stay Western digits everywhere,
+  and any number with a unit is wrapped in an LTR isolate by the UI so Arabic
+  does not reorder the unit in front of it.
 -->
 <resources>
     <string name="app_name">سندباد</string>
 
     <string name="nav_play">العب</string>
     <string name="nav_versions">النسخ</string>
-    <string name="nav_instances">الإنستانسات</string>
+    <string name="nav_instances">التثبيتات</string>
     <string name="settings">الإعدادات</string>
 
     <string name="home_title">الرئيسية</string>
-    <string name="home_no_instance">ما في إنستانس بعد</string>
-    <string name="home_no_instance_body">أنشئ إنستانس، اختر نسخة، وبعدها زر العب يصير جاهز.</string>
-    <string name="home_create_instance">إنشاء إنستانس</string>
+    <string name="home_no_instance">ما في شي مثبّت بعد</string>
+    <string name="home_no_instance_body">ثبّت نسخة من ماين كرافت، وبعدها زر العب يصير جاهز.</string>
+    <string name="home_create_instance">تثبيت نسخة</string>
     <string name="home_play">العب</string>
     <string name="home_launch_next_milestone">التشغيل يوصل في المرحلة الجاية من إعادة الكتابة.</string>
-    <string name="home_status">%1$s · %2$d ميجا رام</string>
 
     <string name="versions_title">النسخ</string>
     <string name="versions_filter_all">الكل</string>
@@ -26,8 +27,14 @@
     <string name="versions_search_hint">ابحث عن نسخة</string>
     <string name="versions_loading">بنجيب قائمة النسخ…</string>
     <string name="versions_error">تعذّر جلب قائمة النسخ.</string>
-    <string name="versions_count">%1$d نسخة</string>
+    <string name="versions_count">%1$s نسخة</string>
     <string name="versions_latest">الأحدث: %1$s</string>
+
+    <string name="kind_release">إصدار</string>
+    <string name="kind_snapshot">سنابشوت</string>
+    <string name="kind_old_beta">بيتا قديمة</string>
+    <string name="kind_old_alpha">ألفا قديمة</string>
+    <string name="kind_other">أخرى</string>
 
     <string name="retry">حاول مرة ثانية</string>
     <string name="install">تثبيت</string>
@@ -35,16 +42,16 @@
     <string name="install_done">التثبيت خلص</string>
     <string name="install_failed">التثبيت وقف</string>
     <string name="install_bytes">%1$s من %2$s</string>
-    <string name="install_tasks">%1$d من %2$d ملف</string>
+    <string name="install_tasks">%1$s من %2$s ملف</string>
     <string name="install_started">بنبدأ التثبيت…</string>
     <string name="install_sheet_title">تثبيت %1$s</string>
 
-    <string name="instances_title">الإنستانسات</string>
-    <string name="instances_empty_title">ما في إنستانسات</string>
-    <string name="instances_empty_body">اضغط إنستانس جديد، سمّ الإنستانس واختر نسخة.</string>
-    <string name="instances_new">إنستانس جديد</string>
+    <string name="instances_title">التثبيتات</string>
+    <string name="instances_empty_title">ما في شي مثبّت</string>
+    <string name="instances_empty_body">اضغط تثبيت جديد، سمّيه واختر نسخة اللعبة.</string>
+    <string name="instances_new">تثبيت جديد</string>
     <string name="instance_name">الاسم</string>
-    <string name="instance_version">النسخة</string>
+    <string name="instance_version">نسخة اللعبة</string>
     <string name="label_ram">الرام (ميجا)</string>
     <string name="label_size">الحجم</string>
     <string name="create">إنشاء</string>
@@ -58,11 +65,11 @@
     <string name="settings_version">الإصدار</string>
     <string name="settings_licence">الترخيص</string>
     <string name="settings_licence_value">GPL-3.0 — نسخة معدّلة غير رسمية</string>
-    <string name="settings_language">اللغة: العربية</string>
-    <string name="settings_core">قلب اللانشر: Rust</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_language_system">على أندرويد 12 وما قبله، اللغة تتبع لغة الجهاز.</string>
+    <string name="settings_core">مكتوب بـRust</string>
 
     <string name="loading">بنحمّل…</string>
     <string name="error_generic">صار خطأ غير متوقع.</string>
     <string name="error_no_network">ما في اتصال بالإنترنت.</string>
-    <string name="not_yet">لسه</string>
 </resources>

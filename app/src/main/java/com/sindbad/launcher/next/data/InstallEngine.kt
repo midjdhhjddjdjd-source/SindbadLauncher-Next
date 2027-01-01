@@ -27,6 +27,11 @@ class InstallEngine(private val store: InstanceStore) {
         val instance = store.findOrCreate(versionId)
         val gameDir = store.gameDir(instance.id).apply { mkdirs() }
 
+        // KNOWN GAP (trap 3): the version JSON is used exactly as fetched, with
+        // no parent merge. That is right for 26.4.1, which has no `inheritsFrom`,
+        // and wrong for any modded version, which inherits its `assetIndex` from
+        // the parent. Merge the chain before this line is used for modded
+        // versions, or the install silently plans zero assets.
         val assetIndexUrl = JSONObject(versionJson)
             .optJSONObject("assetIndex")
             ?.optString("url")
