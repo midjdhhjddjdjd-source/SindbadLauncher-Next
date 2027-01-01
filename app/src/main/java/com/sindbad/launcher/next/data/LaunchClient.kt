@@ -92,8 +92,14 @@ class LaunchClient(private val context: Context) {
                     settle()
                     return
                 }
-                val lastStageAt = LaunchAttempt.read(context)?.at ?: startedAt
-                val silentFor = System.currentTimeMillis() - lastStageAt
+                // Activity is either a stage the child wrote or a line it wrote
+                // into the log, and the log is the child's own heartbeat: a launch
+                // that is loading writes to it, so slow is never mistaken for dead
+                // and a real stop is still caught in seconds by the process check.
+                val stageAt = LaunchAttempt.read(context)?.at ?: startedAt
+                val logAt = LaunchProtocol.logPath(context, instanceId)
+                    .takeIf { it.isFile }?.lastModified() ?: 0L
+                val silentFor = System.currentTimeMillis() - maxOf(stageAt, logAt, startedAt)
                 if (!childAlive()) {
                     childGone()
                     return

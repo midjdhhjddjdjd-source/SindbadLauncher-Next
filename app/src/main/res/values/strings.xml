@@ -111,6 +111,11 @@
     <string name="launch_share_log">شارك السجل</string>
     <string name="launch_log_missing">ما في سجل مكتوب لهذه المحاولة، فما في حاجة تتبعت.</string>
     <string name="launch_share_error">شارك الخطأ</string>
+    <string name="launch_channel_name">التشغيل</string>
+    <string name="launch_channel_description">حالة تشغيل اللعبة</string>
+    <string name="launch_notify_starting">بنجهّز التشغيل…</string>
+    <string name="launch_notify_running">اللعبة شغالة</string>
+    <string name="launch_notify_ended">التشغيل خلص</string>
     <string name="launch_died_title">عملية التشغيل خلصت من غير نتيجة</string>
     <string name="launch_died_body">التشغيل ما رجعش بنتيجة، وده مش عطل في التطبيق نفسه. آخر مرحلة وصلها:</string>
     <string name="failure_blame_app">ده نقص أو خطأ في التطبيق، مش في جهازك.</string>
