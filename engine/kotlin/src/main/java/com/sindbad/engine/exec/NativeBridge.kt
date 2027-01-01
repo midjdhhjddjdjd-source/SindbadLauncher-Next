@@ -1,0 +1,49 @@
+/*
+ * Sindbad Launcher Next - launch engine
+ * Copyright (C) 2026 Sindbad Launcher contributors
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later
+ * version. See the LICENSE file at the repository root.
+ */
+
+package com.sindbad.engine.exec
+
+/**
+ * The five natives the launch path needs, and nothing else.
+ *
+ * **This list is a boundary, not a starting point.** The old launcher had one bridge
+ * class carrying about twenty natives: window setup, input, clipboard, AWT frames and
+ * the GL bridges as well as these five. They are not here because they belong to the
+ * renderer, and pulling them in would drag the renderer into the launch path through a
+ * file that looks like a helper. When the renderer lift needs them, it gets its own
+ * bridge with its own reason, and this file does not grow.
+ *
+ * The native library is `libsindbad_jvm.so`, built from `engine/native/`. It is
+ * Android-only; these declarations compile on a plain JVM so the engine's checks can
+ * run in CI, and nothing here is called by them.
+ */
+object NativeBridge {
+
+    /** Loads the library once. The host calls this before the first launch. */
+    fun load() {
+        System.loadLibrary("sindbad_jvm")
+    }
+
+    /** Changes the process working directory. Returns 0 on success. */
+    @JvmStatic
+    external fun chdir(path: String): Int
+
+    /** Loads a shared library into this process. */
+    @JvmStatic
+    external fun dlopen(path: String): Boolean
+
+    /** The process's JavaVM pointer, as `DALVIK_JAVAVM` wants it. */
+    @JvmStatic
+    external fun getJavaVMPointer(): Long
+
+    /** A string for a jobject the host holds, such as the application global ref. */
+    @JvmStatic
+    external fun jObjectToString(value: Any?): String?
+}
