@@ -55,6 +55,7 @@ private fun validPlan(): MutableMap<String, Any?> = mutableMapOf(
         "runtime_name" to "jre21",
         "is_jdk8" to false,
         "arch" to "arm64",
+        "lib_dir" to "/data/jre21/lib",
         "classpath" to listOf("/data/mc/26-4-1/26-4-1.jar"),
         "jna_library_path" to null,
         "dlopen_libraries" to listOf(
