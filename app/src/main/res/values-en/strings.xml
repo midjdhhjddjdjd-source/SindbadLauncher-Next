@@ -12,7 +12,7 @@
     <string name="home_no_instance_body">Install a Minecraft version, then Play becomes ready.</string>
     <string name="home_create_instance">Install a version</string>
     <string name="home_play">Play</string>
-<string name="home_launch_caption">Starts your first install, the same way the Installs screen does</string>
+<string name="home_launch_caption">No game files yet: install the version from the Versions screen.</string>
     <string name="home_last_attempt_title">The last launch did not finish</string>
     <string name="home_last_attempt_stage">Stopped at:</string>
 
@@ -191,7 +191,12 @@ Player name (offline)</string>
     <string name="outcome_died">The launch stopped before drawing a frame</string>
     <string name="outcome_cancelled">The launch was cancelled</string>
     <string name="outcome_rejected">The plan was rejected</string>
-    <string name="stage_parsing">Reading the plan</string>
+    <string name="stage_parsing">    <string name="step_handing_plan">handing the plan to the launch process</string>
+    <string name="step_process_started">the launch process started</string>
+    <string name="step_calling_launcher">calling the JVM launcher</string>
+    <string name="step_engine_threw">the engine threw before returning</string>
+    <string name="step_log_written">log: %1$s</string>
+Reading the plan</string>
     <string name="stage_binding">Binding runtime handles</string>
     <string name="stage_environment">Setting the environment</string>
     <string name="stage_libraries">Loading libraries</string>
