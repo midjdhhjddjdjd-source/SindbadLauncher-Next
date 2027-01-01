@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.StringRes
@@ -70,6 +72,10 @@ fun InstanceSettingsScreen(
     var customSize by remember { mutableStateOf(false) }
     var customWidth by remember { mutableStateOf("") }
     var customHeight by remember { mutableStateOf("") }
+    var jvmArgs by remember { mutableStateOf("") }
+    var gameArgs by remember { mutableStateOf("") }
+    var isolation by remember { mutableStateOf(false) }
+    var customGamePath by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var savedOutcome by remember { mutableStateOf<String?>(null) }
@@ -91,6 +97,10 @@ fun InstanceSettingsScreen(
             customSize = settings.optString("resolution_rule") == "custom"
             customWidth = settings.optInt("custom_width", 0).takeIf { it > 0 }?.toString().orEmpty()
             customHeight = settings.optInt("custom_height", 0).takeIf { it > 0 }?.toString().orEmpty()
+            jvmArgs = settings.optString("jvm_args", "")
+            gameArgs = settings.optString("game_args", "")
+            isolation = settings.optBoolean("isolation", false)
+            customGamePath = stored.optString("customGamePath", "")
             renderers = catalog
             deviceRamMb = deviceRam
             config = stored
@@ -237,6 +247,59 @@ fun InstanceSettingsScreen(
             }
 
             Text(
+                text = stringResource(R.string.settings_arguments_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.settings_arguments_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = jvmArgs,
+                onValueChange = { jvmArgs = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_jvm_args)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = gameArgs,
+                onValueChange = { gameArgs = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_game_args)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_isolation),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_isolation_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = isolation, onCheckedChange = { isolation = it })
+            }
+            if (!isolation) {
+                OutlinedTextField(
+                    value = customGamePath,
+                    onValueChange = { customGamePath = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_game_path)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Text(
                 text = stringResource(R.string.instance_folder_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -316,6 +379,14 @@ fun InstanceSettingsScreen(
                                     settings.put("resolution_rule", "percentage")
                                     settings.remove("custom_width")
                                     settings.remove("custom_height")
+                                }
+                                settings.put("jvm_args", jvmArgs.trim())
+                                settings.put("game_args", gameArgs.trim())
+                                settings.put("isolation", isolation)
+                                if (customGamePath.isBlank()) {
+                                    edited.remove("customGamePath")
+                                } else {
+                                    edited.put("customGamePath", customGamePath.trim())
                                 }
                                 settings.put("renderer", renderer)
                                 settings.put("graphics_api", graphicsApi)

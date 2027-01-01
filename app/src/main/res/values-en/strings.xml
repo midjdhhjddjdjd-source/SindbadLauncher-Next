@@ -147,7 +147,14 @@
     <string name="settings_render_height">Height</string>
     <string name="settings_graphics_title">Graphics backend</string>
     <string name="settings_graphics_body">This is written into options.txt before the game starts, and only when the version reads it.</string>
-    <string name="settings_player_title">    <string name="instance_folder_title">Game folder</string>
+    <string name="settings_player_title">    <string name="instance_folder_title">    <string name="settings_arguments_title">Launch arguments</string>
+    <string name="settings_arguments_body">Set once per install. Java arguments go before the main class, the game's arguments after it.</string>
+    <string name="settings_jvm_args">Java arguments</string>
+    <string name="settings_game_args">Game arguments</string>
+    <string name="settings_isolation">Isolate the game folder</string>
+    <string name="settings_isolation_body">When on, this install uses a folder inside its own version instead of the shared one.</string>
+    <string name="settings_game_path">Game folder path</string>
+Game folder</string>
     <string name="instance_folder_open">Open the folder</string>
     <string name="instance_folder_no_app">No app on this device opens folders. The path is above.</string>
     <string name="instance_folder_hint">Mods, worlds and resource packs go here: drop the files inside the game folder.</string>

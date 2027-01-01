@@ -449,6 +449,11 @@ pub fn renderers() -> String {
     serde_json::json!({ "ok": true, "renderers": rows }).to_string()
 }
 
+/// The arguments a person typed into one line, split on whitespace.
+fn split_arguments(line: &str) -> Vec<String> {
+    line.split_whitespace().map(str::to_string).collect()
+}
+
 /// Records a launch of this instance, which is what orders the list.
 pub fn instance_mark_played(root: &str, id: &str, now: &str) -> String {
     match sindbad_instance::mark_played(std::path::Path::new(root), id, now) {
@@ -1017,8 +1022,13 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
             height: plan_inputs.screen_height,
             clientid: String::new(),
             xuid: String::new(),
-            extra_jvm_args: Vec::new(),
-            extra_game_args: Vec::new(),
+            // The instance's own arguments reach the JVM and the game here. They
+            // are stored as one line each, which is how a person types them, and
+            // split on whitespace: a quoted argument with a space in it is not
+            // supported yet, and splitting it silently would be worse than the
+            // limitation being visible in this comment.
+            extra_jvm_args: split_arguments(&target.settings.jvm_args),
+            extra_game_args: split_arguments(&target.settings.game_args),
         };
         let rule_ctx = sindbad_manifest::rules::RuleContext::android(&arch_hint);
         match sindbad_launch::build(&version, &launch_ctx, &rule_ctx) {
@@ -1185,6 +1195,82 @@ mod plan_bridge_tests {
 mod runtime_bridge_tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn the_instance_arguments_reach_the_command_line() {
+        let root = temp_dir("withargs");
+        let mut config = sindbad_instance::InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
+        config.settings.jvm_args = "-Dfoo=bar -Dfile.encoding=UTF-8".to_string();
+        config.settings.game_args = "--demo".to_string();
+        let layout = sindbad_instance::InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+        let target = launch_target(&layout.root().to_string_lossy(), "release", 100);
+        let target_json =
+            serde_json::from_str::<serde_json::Value>(&target).unwrap()["target"].to_string();
+
+        let runtime_dir = root.join("runtimes/jre21");
+        fs::create_dir_all(runtime_dir.join("lib/aarch64")).unwrap();
+        fs::write(
+            runtime_dir.join("runtime.json"),
+            r#"{"id":"jre21","java_major":21,"arch":"aarch64","jdk8":false}"#,
+        )
+        .unwrap();
+
+        // args is empty on purpose: that is the path where Rust builds the
+        // command line itself, which is the path the arguments have to join.
+        let inputs = serde_json::json!({
+            "launchId": "l1",
+            "runtimesRoot": root.join("runtimes").to_string_lossy(),
+            "deviceTotalRamMb": 3000,
+            "screenWidth": 2400,
+            "screenHeight": 1080,
+            "globalResolutionRatio": 100,
+            "assetsDir": "/a",
+            "nativesDir": "/n",
+            "lwjglNativesDir": "/l",
+            "lwjglVersion": "3.4.3",
+            "resolvConf": "/r",
+            "classpath": ["/a.jar"],
+            "rendererId": "egl",
+            "accountUsername": "Moza",
+            "accountUuid": "uuid",
+            "accountTokenSubstituted": true,
+            "args": [],
+            "env": {},
+            "runtimeBoundEnv": [],
+            "engineLibraries": ["/libopenal.so"],
+            "cwd": "/c",
+            "logPath": "/l.log",
+            "markerDir": "/m",
+            "launchRecordPath": "/rec.json",
+            "offlineAccountLogin": false,
+            "enableTouchProxy": true,
+            "fpeEmulatorModDetected": false,
+            "useLocalLanguage": true,
+            "hasVulkanBackend": false
+        })
+        .to_string();
+
+        let version = r#"{"id":"26.4.1","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21}}"#;
+        let reply = plan_for_device(&target_json, &inputs, version);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true, "{reply}");
+        let args: Vec<String> = value["plan"]["exec"]["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        assert!(args.contains(&"-Dfoo=bar".to_string()), "{args:?}");
+        assert!(args.contains(&"-Dfile.encoding=UTF-8".to_string()), "{args:?}");
+        assert!(args.contains(&"--demo".to_string()), "{args:?}");
+        // the JVM arguments come before the main class, the game's after it
+        let main = args.iter().position(|arg| arg == "net.minecraft.client.main.Main").unwrap();
+        let demo = args.iter().position(|arg| arg == "--demo").unwrap();
+        assert!(demo > main, "{args:?}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let mut path = std::env::temp_dir();
