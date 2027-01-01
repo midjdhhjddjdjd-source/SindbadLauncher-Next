@@ -34,6 +34,7 @@ import androidx.core.content.FileProvider
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.PlanPreview
 import com.sindbad.launcher.next.data.LaunchAttempt
+import com.sindbad.engine.watch.PreFrameRule
 import com.sindbad.launcher.next.data.LaunchClient
 import com.sindbad.launcher.next.data.LaunchProtocol
 import com.sindbad.launcher.next.game.GameActivity
@@ -83,13 +84,21 @@ fun LaunchScreen(
     // failure this build used to walk into blind, so it is refused here rather than
     // launched and left to die asking for a context.
     var windowMissing by remember { mutableStateOf(false) }
+    // Set when the launch has been alive for the deadline without a frame. It is a
+    // warning rather than an ending: the process is still running, and the person may
+    // still get their game. The card offers to stop it because a silent launch is the
+    // one case where stopping is the thing they cannot find on their own.
+    var silent by remember { mutableStateOf(false) }
+    // A relaunch after the person takes the renderer switch. The plan is rebuilt from
+    // scratch, so the new renderer is the one the plan carries.
+    var attempt by remember { mutableStateOf(0) }
     var running by remember { mutableStateOf(true) }
 
     // The notification permission is asked for once at first open, in MainActivity, not
     // here: by the time this screen exists the person has something to launch, and the
     // first launch of a fresh install is the one where the notification matters most.
     // A refusal is not fatal; the launch runs either way.
-    LaunchedEffect(instanceId) {
+    LaunchedEffect(instanceId, attempt) {
         val main = Handler(Looper.getMainLooper())
         val planned = withContext(Dispatchers.IO) { planner.plan(instanceId) }
         when (planned) {
@@ -139,9 +148,17 @@ fun LaunchScreen(
                 // The child writes the record at every stage, so the panel can say
                 // where the launch is while it runs, without a callback across
                 // processes.
+                val startedAt = System.currentTimeMillis()
+                val markers = File(appContext.cacheDir, "launch-markers")
                 val watcher = launch {
                     while (isActive) {
                         stageName = LaunchAttempt.read(appContext)?.stage ?: stageName
+                        // The frame marker is the only honest sign the game is on
+                        // screen; the stage name only says the runtime got that far.
+                        val drew = File(markers, PreFrameRule.MARKER_FRAMES).exists()
+                        if (!drew && System.currentTimeMillis() - startedAt > FRAME_DEADLINE_MS) {
+                            silent = true
+                        }
                         delay(500)
                     }
                 }
@@ -188,6 +205,80 @@ fun LaunchScreen(
                     ),
                     retryText = stringResource(R.string.plan_action_runtimes),
                     onRetry = onOpenRuntimes,
+                )
+            }
+
+            // The frame never arrived and the process is gone: the renderer could not
+            // open a context. The card offers the switch rather than the instruction.
+            if (result?.kind == LaunchResult.Kind.FINISHED &&
+                result?.outcome == "DiedBeforeAFrame"
+            ) {
+                FailureCard(
+                    context = appContext,
+                    title = stringResource(R.string.no_frame_title),
+                    blame = Blame.Setup,
+                    message = stringResource(
+                        R.string.no_frame_body,
+                        planPreview?.rendererId ?: "ltw",
+                    ),
+                    report = launchReport(
+                        appContext = appContext,
+                        instanceId = instanceId,
+                        plan = planPreview,
+                        headline = stringResource(R.string.no_frame_title),
+                        message = result?.reason ?: "",
+                        logPath = result?.logPath ?: LaunchProtocol.logPath(appContext, instanceId).path,
+                        stage = result?.stage,
+                        warnings = runtimeWarnings,
+                    ),
+                    retryText = stringResource(R.string.no_frame_switch),
+                    onRetry = {
+                        planner.switchRenderer(instanceId)
+                        result = null
+                        silent = false
+                        running = true
+                        attempt += 1
+                    },
+                )
+            }
+
+            if (silent && result == null) {
+                FailureCard(
+                    context = appContext,
+                    title = stringResource(R.string.silent_launch_title),
+                    blame = Blame.App,
+                    message = stringResource(
+                        R.string.silent_launch_body,
+                        ltrNumber((FRAME_DEADLINE_MS / 1000).toString()),
+                    ),
+                    report = launchReport(
+                        appContext = appContext,
+                        instanceId = instanceId,
+                        plan = planPreview,
+                        headline = stringResource(R.string.silent_launch_title),
+                        message = "no frame after ${FRAME_DEADLINE_MS / 1000}s",
+                        logPath = LaunchProtocol.logPath(appContext, instanceId).path,
+                        stage = stageName,
+                        warnings = runtimeWarnings,
+                    ),
+                    retryText = stringResource(R.string.silent_launch_stop),
+                    onRetry = {
+                        // The stage is the engine's enum, and the screen only holds its
+                        // name; the record keeps the name it was given rather than
+                        // pretending to know the enum.
+                        LaunchAttempt.record(
+                            appContext,
+                            instanceId,
+                            stage = null,
+                            step = "stopped by the person at ${stageName ?: "an unknown stage"}",
+                        )
+                        runCatching {
+                            appContext.stopService(
+                                Intent(appContext, com.sindbad.launcher.next.launch.LaunchService::class.java),
+                            )
+                        }
+                        silent = false
+                    },
                 )
             }
 
@@ -251,6 +342,10 @@ fun LaunchScreen(
                     )
 
                     LaunchResult.Kind.FINISHED -> {
+                        // Died before a frame has its own card above, with the renderer
+                        // switch on it; showing the generic outcome card as well would
+                        // put two explanations of the same ending on one screen.
+                        if (answered.outcome == "DiedBeforeAFrame") return@let
                         val headline = outcomeTitle(answered.outcome)
                         val report = launchReport(
                             appContext = appContext,
@@ -403,3 +498,11 @@ private fun launchReport(
 
 /** How long the launch waits for the game window before refusing to start the JVM. */
 private const val WINDOW_WAIT_MS = 5_000L
+
+/**
+ * How long a live launch may go without presenting a frame before the person is told.
+ * Generous on purpose: a cold first launch on a slow phone compiles and loads for a
+ * while, and a warning that fires during a launch that would have worked is worse than
+ * one that arrives late.
+ */
+private const val FRAME_DEADLINE_MS = 90_000L

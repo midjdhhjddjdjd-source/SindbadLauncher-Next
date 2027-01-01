@@ -29,6 +29,27 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         data class Refused(val reason: String) : Outcome
     }
 
+    /**
+     * Switches the instance to the other renderer this build ships, and returns its id.
+     *
+     * The card that offers this exists because "the renderer could not open a context"
+     * is only useful with a next step attached. Telling a person to go and find the
+     * setting is not a next step.
+     */
+    fun switchRenderer(instanceId: String): String? = runCatching {
+        val config = store.config(instanceId)
+        val settings = config.optJSONObject("settings") ?: return@runCatching null
+        val current = settings.optString("renderer").ifBlank { "ltw" }
+        val next = com.sindbad.engine.renderer.RendererRegistry.ALL
+            .map { it.id }
+            .firstOrNull { it != current }
+            ?: return@runCatching null
+        settings.put("renderer", next)
+        config.put("settings", settings)
+        store.save(instanceId, config)
+        next
+    }.getOrNull()
+
     fun plan(instanceId: String): Outcome {
         val gameDir = store.gameDir(instanceId)
         val config = runCatching { store.config(instanceId) }.getOrNull()
