@@ -13,4 +13,4 @@ package com.movtery.zalithlauncher.utils
 
 /** Their progress dialog has no counterpart here; the launch screen owns progress. */
 @Suppress("UNUSED_PARAMETER")
-fun killProgress(any: Any?) = Unit
+fun killProgress(any: Any? = null) = Unit

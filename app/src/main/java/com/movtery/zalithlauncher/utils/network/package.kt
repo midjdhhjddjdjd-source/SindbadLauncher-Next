@@ -15,6 +15,10 @@ import android.net.Uri
  */
 fun android.app.Activity.openLink(url: String) = openLink(this as Context, url)
 
+/** Their callers pass a MIME type as well; the platform chooser does not need it. */
+@Suppress("UNUSED_PARAMETER")
+fun android.app.Activity.openLink(url: String, mimeType: String) = openLink(this as Context, url)
+
 fun openPath(context: Context, path: String) = openLink(context, "file://$path")
 
 fun openLink(context: Context, url: String) {

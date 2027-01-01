@@ -16,17 +16,18 @@ import java.io.File
  * Keep this dumb.
  */
 
-fun ensureParentDirectory(file: File): Boolean = file.parentFile?.let { parent ->
-    if (parent.isDirectory) true else parent.mkdirs()
-} ?: true
+/** Their contract: returns the file, so callers can chain `.exists()` on the result. */
+fun File.ensureParentDirectory(): File = apply {
+    val parent = parentFile ?: return@apply
+    if (!parent.isDirectory) parent.mkdirs()
+}
 
 fun readString(file: File): String = if (file.isFile) file.readText() else ""
 
 /** Their callers also read a stream through this name. */
 fun java.io.InputStream.readString(): String = use { it.readBytes().toString(Charsets.UTF_8) }
 
-/** Their callers use both a top-level and a receiver form. */
-fun File.ensureParentDirectory(): Boolean = ensureParentDirectory(this)
+
 
 /**
  * Shares a file through our FileProvider. The authority is the one declared in the

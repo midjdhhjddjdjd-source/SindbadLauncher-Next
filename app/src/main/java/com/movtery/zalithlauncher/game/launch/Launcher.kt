@@ -20,4 +20,13 @@ object Launcher {
 
     @JvmStatic
     fun onExit(code: Int) = Unit
+
+    /** Their callers open a path in the device's file UI. Ours does nothing here. */
+    fun openPath(file: java.io.File) = Unit
+
+    /**
+     * Their callers set a callback for the JVM's exit. Our launch reports through
+     * LaunchAttempt, so this is a name that exists and is never invoked from here.
+     */
+    val onExit: ((code: Int, isSignal: Boolean) -> Unit)? = null
 }

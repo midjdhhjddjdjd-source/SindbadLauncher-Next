@@ -22,7 +22,7 @@ object Logger {
 
     // Their callers use printf-style arguments as well as plain strings. Both shapes go to
     // the same place; the formatting is theirs, the destination is ours.
-    fun info(format: String, vararg args: Any?) = Log.i(TAG, format(format, args))
-    fun warning(format: String, vararg args: Any?) = Log.w(TAG, format(format, args))
-    fun error(format: String, vararg args: Any?) = Log.e(TAG, format(format, args))
+    fun info(pattern: String, vararg args: Any?) = Log.i(TAG, String.format(pattern, *args))
+    fun warning(pattern: String, vararg args: Any?) = Log.w(TAG, String.format(pattern, *args))
+    fun error(pattern: String, vararg args: Any?) = Log.e(TAG, String.format(pattern, *args))
 }

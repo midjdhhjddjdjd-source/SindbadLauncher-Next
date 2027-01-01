@@ -86,6 +86,10 @@ kotlin {
 }
 
 dependencies {
+    // Their borrowed file-writing code calls org.apache.commons.io.FileUtils directly. It
+    // is a name in their source, not a decision of ours; the library is 200 KB and used
+    // only by the ported context helpers.
+    implementation("commons-io:commons-io:2.16.1")
     // The engine module owns the runtime packs and the unpack; the app only
     // drives it. Rust still decides what counts as an installed runtime.
     implementation(project(":engine"))
