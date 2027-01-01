@@ -110,10 +110,24 @@ fun RuntimesScreen(controller: RuntimeController, onBack: () -> Unit) {
                     }
 
                     when {
-                        row != null -> StackedRow(
-                            label = stringResource(R.string.runtimes_java_home),
-                            value = row.javaHome,
-                        )
+                        row != null -> {
+                            StackedRow(
+                                label = stringResource(R.string.runtimes_java_home),
+                                value = row.javaHome,
+                            )
+                            // A runtime can seal with a library the launch never
+                            // loads built for another machine. Saying so is better
+                            // than a screen that looks clean and a report that is
+                            // not.
+                            row.warnings.forEach { warning ->
+                                Text(
+                                    text = stringResource(R.string.runtimes_warning) + ": " + warning,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
 
                         !hasPack -> Text(
                             text = stringResource(R.string.runtimes_no_pack),

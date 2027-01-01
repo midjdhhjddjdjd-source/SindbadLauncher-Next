@@ -54,6 +54,8 @@ data class RuntimeRow(
     val javaHome: String,
     val jdk8: Boolean,
     val installedAt: String?,
+    /** Natives for another architecture that a launch never loads. */
+    val warnings: List<String> = emptyList(),
 )
 
 /** What the plan screen shows: the decision Rust reached, not a guess. */
@@ -200,6 +202,9 @@ object CoreJson {
                 javaHome = row.optString("javaHome", ""),
                 jdk8 = row.optBoolean("jdk8", false),
                 installedAt = row.optString("installedAt", "").ifBlank { null },
+                warnings = row.optJSONArray("warnings")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+                } ?: emptyList(),
             )
         }
     }

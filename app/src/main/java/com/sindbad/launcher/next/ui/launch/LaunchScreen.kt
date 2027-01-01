@@ -2,7 +2,6 @@ package com.sindbad.launcher.next.ui.launch
 
 import android.content.ClipData
 import android.content.Context
-import android.os.Build
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -65,6 +64,7 @@ fun LaunchScreen(
     var result by remember { mutableStateOf<LaunchRun.Result?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
     var planPreview by remember { mutableStateOf<com.sindbad.launcher.next.core.PlanPreview?>(null) }
+    var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var hostRefusal by remember { mutableStateOf<String?>(null) }
     var running by remember { mutableStateOf(true) }
 
@@ -75,6 +75,7 @@ fun LaunchScreen(
             is LaunchPlanner.Outcome.Refused -> planRefusal = planned.reason
             is LaunchPlanner.Outcome.Ready -> {
                 planPreview = planned.plan
+                runtimeWarnings = planned.runtimeWarnings
                 val attempt = withContext(Dispatchers.IO) {
                     runCatching {
                         runner.run(planned.planJson, onStage = { update ->
@@ -207,6 +208,7 @@ fun LaunchScreen(
                             reason = outcome.reason,
                             logPath = outcome.logPath,
                             stage = stage?.name,
+                            warnings = runtimeWarnings,
                         ),
                     )
                 }
@@ -253,8 +255,7 @@ fun LaunchScreen(
                                 reason = body,
                                 logPath = finished.logPath,
                                 stage = stage?.name,
-                                foreignNatives = finished.foreignNatives,
-                                skippedLibraries = finished.skippedLibraries,
+                                warnings = runtimeWarnings,
                             ),
                         )
                     }
@@ -273,8 +274,7 @@ private fun launchReport(
     reason: String?,
     logPath: String,
     stage: String?,
-    foreignNatives: List<String> = emptyList(),
-    skippedLibraries: List<String> = emptyList(),
+    warnings: List<String> = emptyList(),
 ): String {
     val extra = buildString {
         plan?.let {
@@ -286,11 +286,6 @@ private fun launchReport(
             )
         }
         stage?.let { appendLine("Stage reached: " + it) }
-        if (plan != null) {
-            appendLine("Runtime ABI: " + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"))
-        }
-        foreignNatives.forEach { appendLine("Foreign native: " + it) }
-        skippedLibraries.forEach { appendLine("Skipped library: " + it) }
         appendLine(
             "Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath,
         )
@@ -301,6 +296,7 @@ private fun launchReport(
         headline = headline,
         message = reason.orEmpty(),
         extra = extra,
+        warnings = warnings,
     )
 }
 

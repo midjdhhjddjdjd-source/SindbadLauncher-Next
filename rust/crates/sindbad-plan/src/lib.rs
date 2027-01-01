@@ -38,11 +38,14 @@ pub struct RuntimeManifest {
     pub installed_at: Option<String>,
     #[serde(default)]
     pub source: Option<String>,
-    /// Natives in this runtime built for another architecture. Recorded, not refused:
-    /// a wrong-arch library that no launch path opens is a warning in the report, and
-    /// one the launch requires is refused before it reaches here.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub foreign_natives: Vec<String>,
+    /// Natives that are for another architecture but that a launch never loads.
+    ///
+    /// The seal refuses a runtime when a library the launch needs is the wrong
+    /// machine, and records the rest here instead: a pack can carry one foreign
+    /// library nobody loads, and condemning the whole runtime over it would leave
+    /// a device with no runtime at all.
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,7 +199,7 @@ impl RuntimeSpec {
             pack_sha256: self.pack_sha256.clone(),
             installed_at: Some(self.installed_at.clone().unwrap_or_else(now_rfc3339)),
             source: self.source.clone(),
-            foreign_natives: Vec::new(),
+            warnings: Vec::new(),
         }
     }
 }
@@ -266,6 +269,21 @@ pub fn java_binary_relative(jdk8: bool) -> PathBuf {
 /// which is why a killed unpack leaves an invisible half-directory rather than a
 /// broken runtime. The manifest goes through a temporary file and a rename so a
 /// torn write cannot produce a manifest that parses halfway.
+/// The natives a launch loads, by file name. Everything else in a runtime is
+/// optional, so a foreign one is a warning rather than a refusal.
+pub const REQUIRED_NATIVES: [&str; 10] = [
+    "libjli.so",
+    "libjvm.so",
+    "libfreetype.so",
+    "libverify.so",
+    "libjava.so",
+    "libnet.so",
+    "libnio.so",
+    "libawt.so",
+    "libawt_headless.so",
+    "libfontmanager.so",
+];
+
 /// The ELF `e_machine` value this launcher's runtimes must carry for an architecture.
 ///
 /// The names are the ones a plan uses: the device ABI string (`x86_64`,
@@ -310,11 +328,6 @@ fn elf_machine(path: &Path) -> Option<u16> {
     })
 }
 
-/// A path as the report should read it: relative to the runtime root.
-fn relative_to(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root).unwrap_or(path).display().to_string()
-}
-
 /// Every `.so` under `dir`, at any depth.
 fn collect_shared_objects(dir: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -349,53 +362,47 @@ pub fn seal_runtime(
             java_binary_relative(spec.jdk8).display()
         )));
     }
-    // A runtime must not be sealed when a library the launch requires is built for
-    // another architecture: it cannot run, and the failure would surface inside
-    // `dlopen` as a message about a file nobody chose. Every other native is read and
-    // recorded instead. A pack can carry a foreign library that no launch path opens,
-    // and that belongs in the report as a warning rather than stopping the install.
-    let mut foreign_natives: Vec<String> = Vec::new();
+    // A runtime whose natives are for another architecture cannot run, and it must
+    // never be sealed as installed: the launch would fail inside `dlopen` with a
+    // message about a file nobody chose. The packs are built per architecture, but a
+    // pack built wrong can carry a single foreign library, so every native is read.
+    let mut foreign_warnings: Vec<String> = Vec::new();
     if let Some(expected) = elf_machine_for_arch(&spec.arch) {
-        let required: Vec<PathBuf> = dlopen_libraries(&InstalledRuntime {
-            manifest: spec.manifest(),
-            root: dir.clone(),
-        })
-        .into_iter()
-        .map(PathBuf::from)
-        .collect();
-        for path in &required {
-            let Some(machine) = elf_machine(path) else {
-                continue;
-            };
-            if machine != expected {
-                return Err(RuntimeInstallError::Incomplete(format!(
-                    "runtime {} cannot run on this device: {} is {} where the device is {}",
-                    spec.id,
-                    relative_to(&dir, path),
-                    elf_machine_name(machine),
-                    elf_machine_name(expected),
-                )));
-            }
-        }
         let mut natives = Vec::new();
         collect_shared_objects(&dir, &mut natives);
-        foreign_natives = natives
-            .iter()
-            .filter(|native| !required.iter().any(|path| path == *native))
-            .filter_map(|native| elf_machine(native).map(|machine| (native, machine)))
-            .filter(|(_, machine)| *machine != expected)
-            .map(|(native, machine)| {
-                format!(
-                    "{} is {} where the device is {}",
-                    relative_to(&dir, native),
-                    elf_machine_name(machine),
-                    elf_machine_name(expected),
-                )
-            })
-            .collect();
+        let mut required_foreign: Vec<String> = Vec::new();
+        let mut warnings: Vec<String> = Vec::new();
+        for native in &natives {
+            let Some(machine) = elf_machine(native) else {
+                continue;
+            };
+            if machine == expected {
+                continue;
+            }
+            let relative = native.strip_prefix(&dir).unwrap_or(native).display().to_string();
+            let note = format!(
+                "{relative} is {} where this device is {}",
+                elf_machine_name(machine),
+                elf_machine_name(expected),
+            );
+            let file_name = native.file_name().and_then(|name| name.to_str()).unwrap_or("");
+            if REQUIRED_NATIVES.contains(&file_name) {
+                required_foreign.push(note);
+            } else {
+                warnings.push(note);
+            }
+        }
+        if !required_foreign.is_empty() {
+            return Err(RuntimeInstallError::Incomplete(format!(
+                "runtime {} holds libraries this launch needs, built for another architecture: {}",
+                spec.id,
+                required_foreign.join("; ")
+            )));
+        }
+        foreign_warnings = warnings;
     }
     let mut manifest = spec.manifest();
-    manifest.foreign_natives = foreign_natives;
+    manifest.warnings = foreign_warnings;
     if manifest.installed_at.is_none() {
         manifest.installed_at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -669,10 +676,6 @@ pub struct PlanJava {
     pub jna_library_path: Option<String>,
     pub dlopen_libraries: Vec<String>,
     pub dlopen_all_under: Vec<String>,
-    /// Natives in this runtime built for another architecture, with both machines
-    /// named. Empty unless the pack carries one; the launch does not load them.
-    #[serde(default)]
-    pub foreign_natives: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -775,7 +778,6 @@ pub fn build_plan(
             jna_library_path: inputs.jna_library_path.clone(),
             dlopen_libraries: dlopen_libraries(runtime),
             dlopen_all_under: dlopen_all_under(runtime),
-            foreign_natives: runtime.manifest.foreign_natives.clone(),
         },
         files: PlanFiles {
             assets_dir: inputs.assets_dir.clone(),
@@ -1114,7 +1116,7 @@ mod dlopen_tests {
                 pack_sha256: None,
                 installed_at: None,
                 source: None,
-                foreign_natives: Vec::new(),
+                warnings: Vec::new(),
             },
             root: dir,
         }
@@ -1645,38 +1647,48 @@ mod runtime_install_tests {
     }
 
     #[test]
-    fn a_foreign_library_the_launch_does_not_load_is_recorded_and_the_runtime_seals() {
-        let temp = temp_root("mixed-optional");
+    fn a_foreign_library_the_launch_needs_is_not_sealed() {
+        let temp = temp_root("mixed");
         let root = temp.join("runtimes");
         let mut spec = spec("jre25", 25, false);
         spec.arch = "x86_64".to_string();
         let dir = runtime_dir(&root, "jre25").unwrap();
         touch_java(&dir, false);
-        write_elf(&dir.join("lib").join("libjli.so"), 62);
-        write_elf(&dir.join("lib").join("libawt_xawt.so"), 183);
-        let sealed = seal_runtime(&root, &spec).unwrap();
-        let recorded = sealed.manifest.foreign_natives.join("; ");
-        assert!(recorded.contains("lib/libawt_xawt.so"), "names the file: {recorded}");
-        assert!(recorded.contains("AArch64"), "names what the file is: {recorded}");
-        assert!(recorded.contains("x86-64"), "names what the device is: {recorded}");
-        assert_eq!(recorded.matches("lib/").count(), 1, "only the foreign one: {recorded}");
-    }
-
-    #[test]
-    fn a_foreign_library_the_launch_requires_refuses_the_seal() {
-        let temp = temp_root("mixed-required");
-        let root = temp.join("runtimes");
-        let mut spec = spec("jre25", 25, false);
-        spec.arch = "x86_64".to_string();
-        let dir = runtime_dir(&root, "jre25").unwrap();
-        touch_java(&dir, false);
+        // libjli is the first library a launch loads, so a foreign one is fatal.
         write_elf(&dir.join("lib").join("libjli.so"), 183);
+        write_elf(&dir.join("lib").join("libawt_xawt.so"), 183);
         let error = seal_runtime(&root, &spec).unwrap_err();
         let message = format!("{error:?}");
         assert!(message.contains("lib/libjli.so"), "names the file: {message}");
         assert!(message.contains("AArch64"), "names what the file is: {message}");
         assert!(message.contains("x86-64"), "names what the device is: {message}");
         assert!(!dir.join("runtime.json").exists(), "a refused runtime is not sealed");
+    }
+
+    #[test]
+    fn a_foreign_library_the_launch_never_loads_is_recorded_as_a_warning() {
+        let temp = temp_root("warning");
+        let root = temp.join("runtimes");
+        let mut spec = spec("jre25", 25, false);
+        spec.arch = "x86_64".to_string();
+        let dir = runtime_dir(&root, "jre25").unwrap();
+        touch_java(&dir, false);
+        write_elf(&dir.join("lib").join("libjli.so"), 62);
+        // libawt_xawt is a renderer-side library a Minecraft launch never opens.
+        write_elf(&dir.join("lib").join("libawt_xawt.so"), 183);
+
+        let sealed = seal_runtime(&root, &spec).unwrap();
+        assert_eq!(sealed.java_home(), dir);
+        assert_eq!(sealed.manifest.warnings.len(), 1, "{:?}", sealed.manifest.warnings);
+        let warning = &sealed.manifest.warnings[0];
+        assert!(warning.contains("lib/libawt_xawt.so"), "{warning}");
+        assert!(warning.contains("AArch64"), "{warning}");
+        assert!(warning.contains("x86-64"), "{warning}");
+
+        // The warning has to survive the manifest, or the screen can never show it.
+        let found = discover_runtimes(&root);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].manifest.warnings, sealed.manifest.warnings);
     }
 
     #[test]

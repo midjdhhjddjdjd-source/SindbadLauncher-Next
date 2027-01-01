@@ -92,6 +92,9 @@ struct RuntimeRow {
     #[serde(rename = "installedAt")]
     installed_at: Option<String>,
     source: Option<String>,
+    /// Natives for another architecture that a launch never loads. The seal
+    /// records them instead of refusing the runtime, so the screen can say so.
+    warnings: Vec<String>,
 }
 
 fn runtime_row(runtime: &InstalledRuntime) -> RuntimeRow {
@@ -104,6 +107,7 @@ fn runtime_row(runtime: &InstalledRuntime) -> RuntimeRow {
         arch: runtime.manifest.arch.clone(),
         installed_at: runtime.manifest.installed_at.clone(),
         source: runtime.manifest.source.clone(),
+        warnings: runtime.manifest.warnings.clone(),
     }
 }
 
