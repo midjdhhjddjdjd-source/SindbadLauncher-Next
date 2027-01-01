@@ -482,6 +482,35 @@ pub struct QuickPlay {
     pub target: String,
 }
 
+/// The render scale is a percentage, not a fraction, and it may upscale.
+pub const MIN_RESOLUTION_RATIO: u32 = 25;
+pub const MAX_RESOLUTION_RATIO: u32 = 300;
+/// Written once when the key is absent. Nothing recomputes it later.
+pub const DEFAULT_RESOLUTION_RATIO: u32 = 80;
+/// The stored value that means "unset, follow the global setting". It must never
+/// reach the plan: `effective_resolution_ratio` resolves it first.
+pub const UNSET_RESOLUTION_RATIO: u32 = 0;
+/// Low-end threshold used for the first-run render default. The old launcher's
+/// exact condition is still being confirmed; this is the boundary we ship until
+/// it comes back, and it only affects the value written at creation.
+pub const LOW_END_RAM_MB: u64 = 3072;
+
+/// What a brand-new instance starts at. Written once, never recomputed.
+pub fn first_run_resolution_ratio(total_ram_mb: u64) -> u32 {
+    if total_ram_mb <= LOW_END_RAM_MB {
+        DEFAULT_RESOLUTION_RATIO
+    } else {
+        100
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResolutionRule {
+    Percentage,
+    Custom,
+}
+
 /// What the user chose for this instance. Nothing here is a fact the last launch
 /// observed: those are recomputed per launch and belong to the plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -495,7 +524,12 @@ pub struct LaunchSettings {
     pub game_args: String,
     /// Clamped on read, never below 256.
     pub ram_mb: u32,
+    /// Percent, 25..=300, and 0 means "unset, follow the global setting".
     pub resolution_ratio: u32,
+    pub resolution_rule: ResolutionRule,
+    /// Used when the rule is `Custom`; letterboxed to the screen at launch.
+    pub custom_width: Option<u32>,
+    pub custom_height: Option<u32>,
     pub isolation: bool,
     pub skip_integrity_check: bool,
     pub sfpew_plugin_layer: bool,
@@ -524,7 +558,13 @@ impl LaunchSettings {
             jvm_args: String::new(),
             game_args: String::new(),
             ram_mb: ram_for_device(total_ram_mb),
-            resolution_ratio: if total_ram_mb <= 3072 { 80 } else { 100 },
+            // First-run default, written once and never recomputed: a low-end
+            // device starts at 80%, everything else at 100%. This is a default,
+            // not a launch rule; the launch path reads the stored value.
+            resolution_ratio: first_run_resolution_ratio(total_ram_mb),
+            resolution_rule: ResolutionRule::Percentage,
+            custom_width: None,
+            custom_height: None,
             isolation: false,
             skip_integrity_check: false,
             sfpew_plugin_layer: false,
@@ -538,6 +578,42 @@ impl LaunchSettings {
 
     pub fn clamped_ram_mb(&self) -> u32 {
         self.ram_mb.max(MIN_RAM_MB)
+    }
+
+    /// Resolve the stored ratio into the one a plan may carry: 0 follows the
+    /// global setting, and the result is clamped into the range the engine
+    /// accepts. Upscaling above 100 is allowed on purpose.
+    pub fn effective_resolution_ratio(&self, global_default: u32) -> u32 {
+        let chosen = if self.resolution_ratio == UNSET_RESOLUTION_RATIO {
+            if global_default == UNSET_RESOLUTION_RATIO {
+                DEFAULT_RESOLUTION_RATIO
+            } else {
+                global_default
+            }
+        } else {
+            self.resolution_ratio
+        };
+        chosen.clamp(MIN_RESOLUTION_RATIO, MAX_RESOLUTION_RATIO)
+    }
+
+    /// The finished render size. The engine does no arithmetic, so this is the
+    /// only place the percentage or the custom box turns into pixels.
+    pub fn render_size(&self, screen_width: u32, screen_height: u32, global_default: u32) -> (u32, u32) {
+        let (width, height) = match self.resolution_rule {
+            ResolutionRule::Percentage => {
+                let ratio = self.effective_resolution_ratio(global_default) as u64;
+                (
+                    (screen_width as u64 * ratio / 100) as u32,
+                    (screen_height as u64 * ratio / 100) as u32,
+                )
+            }
+            ResolutionRule::Custom => (
+                self.custom_width.unwrap_or(screen_width),
+                self.custom_height.unwrap_or(screen_height),
+            ),
+        };
+        // Letterbox: never larger than the screen, never zero.
+        (width.clamp(1, screen_width.max(1)), height.clamp(1, screen_height.max(1)))
     }
 }
 
@@ -676,10 +752,18 @@ impl InstanceConfig {
 
     /// The read-only launch face the engine receives. Nothing derived at launch
     /// time is in here.
-    pub fn launch_target(&self, layout: &InstanceLayout, version_type: VersionType) -> LaunchTarget {
+    /// `global_ratio` is the launcher-wide resolution default, used to resolve a
+    /// stored 0. The target never carries an unset ratio: a 0 in the plan is a bug.
+    pub fn launch_target(
+        &self,
+        layout: &InstanceLayout,
+        version_type: VersionType,
+        global_ratio: u32,
+    ) -> LaunchTarget {
         let name = &self.version_dir_name;
         let mut settings = self.settings.clone();
         settings.ram_mb = settings.clamped_ram_mb();
+        settings.resolution_ratio = settings.effective_resolution_ratio(global_ratio);
         LaunchTarget {
             version_dir_name: name.clone(),
             game_home: self.game_dir_for_launch(layout).to_string_lossy().to_string(),
@@ -721,7 +805,7 @@ mod launch_face_tests {
             InstanceConfig::create("لعبة سندباد", "26.4.1", 3000, "2027-01-01T00:00:00Z").unwrap();
         config.version_dir_name = slug("لعبة سندباد");
         let layout = InstanceLayout::new(root.join(&config.id));
-        let target = config.launch_target(&layout, VersionType::Release);
+        let target = config.launch_target(&layout, VersionType::Release, 100);
 
         assert_eq!(target.version_dir_name, "لعبة-سندباد");
         assert!(target.version_path.ends_with("/minecraft/versions/لعبة-سندباد"));
@@ -730,6 +814,7 @@ mod launch_face_tests {
         assert!(target.launcher_version_path.ends_with("/لعبة-سندباد/sindbad"));
         assert!(!target.version_path.contains(' '));
         assert_eq!(target.settings.ram_mb, 1024);
+        assert_ne!(target.settings.resolution_ratio, 0);
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -739,7 +824,7 @@ mod launch_face_tests {
         let mut config = InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
         config.settings.ram_mb = 128;
         let layout = InstanceLayout::new(root.join(&config.id));
-        let target = config.launch_target(&layout, VersionType::Release);
+        let target = config.launch_target(&layout, VersionType::Release, 100);
         assert_eq!(target.settings.ram_mb, 256);
         fs::remove_dir_all(&root).unwrap();
     }
@@ -854,5 +939,70 @@ mod launch_face_tests {
             JarLink::Linked | JarLink::Copied
         ));
         fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod resolution_tests {
+    use super::*;
+
+    fn settings(ratio: u32) -> LaunchSettings {
+        let mut settings = LaunchSettings::for_device(3072);
+        settings.resolution_ratio = ratio;
+        settings
+    }
+
+    #[test]
+    fn the_first_run_default_is_80_on_low_end_and_100_elsewhere() {
+        assert_eq!(LaunchSettings::for_device(2048).resolution_ratio, 80);
+        assert_eq!(LaunchSettings::for_device(3072).resolution_ratio, 80);
+        assert_eq!(LaunchSettings::for_device(4096).resolution_ratio, 100);
+        assert_eq!(LaunchSettings::for_device(8192).resolution_ratio, 100);
+        assert_eq!(
+            LaunchSettings::for_device(3072).resolution_rule,
+            ResolutionRule::Percentage
+        );
+        assert_eq!(first_run_resolution_ratio(3000), 80);
+        assert_eq!(first_run_resolution_ratio(6144), 100);
+    }
+
+    #[test]
+    fn zero_means_unset_and_follows_the_global_setting() {
+        assert_eq!(settings(0).effective_resolution_ratio(120), 120);
+        assert_eq!(settings(0).effective_resolution_ratio(0), DEFAULT_RESOLUTION_RATIO);
+        assert_eq!(settings(100).effective_resolution_ratio(120), 100);
+    }
+
+    #[test]
+    fn the_range_is_25_to_300_and_upscaling_is_kept() {
+        assert_eq!(settings(10).effective_resolution_ratio(80), 25);
+        assert_eq!(settings(400).effective_resolution_ratio(80), 300);
+        assert_eq!(settings(250).effective_resolution_ratio(80), 250);
+        assert_eq!(settings(100).effective_resolution_ratio(80), 100);
+    }
+
+    #[test]
+    fn a_percentage_turns_into_pixels() {
+        let size = settings(80).render_size(2400, 1080, 80);
+        assert_eq!(size, (1920, 864));
+        let upscaled = settings(200).render_size(1000, 500, 80);
+        assert_eq!(upscaled, (1000, 500), "letterboxed to the screen, never larger");
+    }
+
+    #[test]
+    fn a_custom_box_is_clamped_to_the_screen() {
+        let mut custom = settings(0);
+        custom.resolution_rule = ResolutionRule::Custom;
+        custom.custom_width = Some(4000);
+        custom.custom_height = Some(3000);
+        assert_eq!(custom.render_size(2400, 1080, 80), (2400, 1080));
+
+        custom.custom_width = Some(1280);
+        custom.custom_height = Some(720);
+        assert_eq!(custom.render_size(2400, 1080, 80), (1280, 720));
+
+        custom.custom_width = Some(0);
+        custom.custom_height = Some(0);
+        assert_eq!(custom.render_size(2400, 1080, 80), (1, 1));
     }
 }

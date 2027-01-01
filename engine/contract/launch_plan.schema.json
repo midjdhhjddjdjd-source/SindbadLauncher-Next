@@ -31,14 +31,34 @@
       "additionalProperties": false,
       "required": [
         "version_dir_name",
-        "game_home"
+        "game_home",
+        "versions_home",
+        "version_path",
+        "version_json_path",
+        "launcher_version_path",
+        "client_jar"
       ],
       "properties": {
         "version_dir_name": {
           "type": "string",
-          "description": "The folder name under versions_home. A slug, never display text."
+          "description": "The folder name under versions_home. A slug, never display text. No path may be built from it inside the engine."
         },
         "game_home": {
+          "type": "string"
+        },
+        "versions_home": {
+          "type": "string"
+        },
+        "version_path": {
+          "type": "string"
+        },
+        "version_json_path": {
+          "type": "string"
+        },
+        "launcher_version_path": {
+          "type": "string"
+        },
+        "client_jar": {
           "type": "string"
         }
       }
@@ -172,9 +192,7 @@
         "offline_account_login",
         "enable_touch_proxy",
         "fpe_emulator_mod_detected",
-        "use_local_language",
-        "render_width",
-        "render_height"
+        "use_local_language"
       ],
       "properties": {
         "offline_account_login": {
@@ -200,15 +218,6 @@
         },
         "has_vulkan_backend": {
           "type": "boolean"
-        },
-        "render_width": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "The finished render surface width in pixels. Rust computes it; the engine does no arithmetic."
-        },
-        "render_height": {
-          "type": "integer",
-          "minimum": 1
         }
       }
     },

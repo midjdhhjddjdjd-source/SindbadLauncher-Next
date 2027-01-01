@@ -143,12 +143,7 @@ engine never reads a version JSON from disk and never looks for a parent folder.
 ### `derived`
 Values the launch computes rather than stores: `offline_account_login`,
 `enable_touch_proxy`, `fpe_emulator_mod_detected`, `use_local_language`,
-`device_total_ram_mb`, `screen_width`, `screen_height`, `has_vulkan_backend`,
-`render_width`, `render_height`.
-
-The render size is the finished surface, already scaled by the instance's resolution
-rule and ratio. Rust computes it; the engine passes it to the surface and does no
-arithmetic, which is the only way the two languages cannot disagree about it.
+`device_total_ram_mb`, `screen_width`, `screen_height`, `has_vulkan_backend`.
 
 These are derived per launch from the network state, the mod scan and the device.
 They are never written back onto the instance.

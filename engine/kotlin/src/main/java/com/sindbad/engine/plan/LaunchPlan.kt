@@ -75,9 +75,6 @@ data class LaunchPlan(
         val deviceTotalRamMb: Int?,
         val screenWidth: Int?,
         val screenHeight: Int?,
-        /** The finished render surface. Rust applies the resolution rule; the engine does no arithmetic. */
-        val renderWidth: Int,
-        val renderHeight: Int,
         val hasVulkanBackend: Boolean?,
     )
 
@@ -193,12 +190,6 @@ data class LaunchPlan(
                         deviceTotalRamMb = it.intOrNull("device_total_ram_mb"),
                         screenWidth = it.intOrNull("screen_width"),
                         screenHeight = it.intOrNull("screen_height"),
-                        renderWidth = it.int("render_width").also { w ->
-                            if (w < 1) throw PlanException("field 'derived.render_width' must be at least 1, was $w")
-                        },
-                        renderHeight = it.int("render_height").also { h ->
-                            if (h < 1) throw PlanException("field 'derived.render_height' must be at least 1, was $h")
-                        },
                         hasVulkanBackend = it.booleanOrNull("has_vulkan_backend"),
                     )
                 },
