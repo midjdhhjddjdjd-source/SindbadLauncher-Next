@@ -13,6 +13,14 @@ package com.sindbad.engine
 import com.sindbad.engine.exec.LaunchPlanExecutor
 import com.sindbad.engine.exec.PlatformExec
 import com.sindbad.engine.plan.LaunchPlan
+import com.sindbad.engine.runtime.FileProbe
+import com.sindbad.engine.runtime.JavaFirst
+import com.sindbad.engine.runtime.JavaFirstDecision
+import com.sindbad.engine.runtime.JavaRequirement
+import com.sindbad.engine.runtime.LaunchDecision
+import com.sindbad.engine.runtime.RuntimeProbe
+import com.sindbad.engine.runtime.RuntimeProbeResult
+import com.sindbad.engine.runtime.RuntimeRefresh
 import com.sindbad.engine.plan.PlanParseResult
 import com.sindbad.engine.watch.PreFrameRule
 
@@ -250,6 +258,83 @@ fun main() {
     val refused = LaunchPlanExecutor(noHandle).execute(plan)
     check("an unbindable handle refuses the launch", refused is LaunchPlanExecutor.Result.Refused)
     check("a refusal starts nothing", noHandle.launchedArgs == null)
+
+    // Which Java a version needs.
+    check("a manifest major is used as it is", JavaRequirement.requiredMajor(21, null) == 21)
+    check("a manifest without javaVersion means Java 8", JavaRequirement.requiredMajor(null, null) == 8)
+    check("Babric wants 17 whatever the manifest says", JavaRequirement.requiredMajor(8, "Babric") == 17)
+    check("a zero major falls back to 8", JavaRequirement.requiredMajor(0, null) == 8)
+    check("the family names follow the majors", JavaRequirement.familyName(8) == "jre8" && JavaRequirement.familyName(17) == "jre17" && JavaRequirement.familyName(21) == "jre21" && JavaRequirement.familyName(25) == "jre25")
+    check("a newer runtime satisfies an older requirement", JavaRequirement.satisfies(21, 17))
+    check("an older runtime does not", !JavaRequirement.satisfies(17, 21))
+    check(
+        "the nearest satisfying runtime wins",
+        JavaRequirement.nearestSatisfying(listOf("jre8" to 8, "jre21" to 21, "jre17" to 17), 17) == ("jre17" to 17)
+    )
+    check("nothing satisfies when nothing is new enough", JavaRequirement.nearestSatisfying(listOf("jre8" to 8), 17) == null)
+
+    // The three-day rule.
+    check("a runtime never checked is rechecked", RuntimeRefresh.shouldRecheck(-1, 1_000))
+    check("three days exactly is a recheck", RuntimeRefresh.shouldRecheck(0, RuntimeRefresh.RECHECK_INTERVAL_SECONDS))
+    check("a day early is not", !RuntimeRefresh.shouldRecheck(0, RuntimeRefresh.RECHECK_INTERVAL_SECONDS - 1))
+    check("a matching pinned version means do nothing", RuntimeRefresh.decide("1.2.3", "1.2.3") == LaunchDecision.NOTHING_TO_DO)
+    check("a different pinned version means install", RuntimeRefresh.decide("1.2.2", "1.2.3") == LaunchDecision.INSTALL)
+    check("a missing runtime means install", RuntimeRefresh.decide(null, "1.2.3") == LaunchDecision.INSTALL)
+    check(
+        "with a pinned manifest a stale timestamp changes nothing",
+        RuntimeRefresh.decide("1.2.3", "1.2.3") == LaunchDecision.NOTHING_TO_DO
+    )
+    check(
+        "with a remote manifest a stale timestamp does ask for a recheck",
+        RuntimeRefresh.needsInstall("1.2.3", "1.2.3", 0, RuntimeRefresh.RECHECK_INTERVAL_SECONDS)
+    )
+    check(
+        "a fresh check is not repeated",
+        !RuntimeRefresh.needsInstall("1.2.3", "1.2.3", 1_000, 1_500)
+    )
+
+    // Java before the game download.
+    check(
+        "an installed runtime means nothing to do",
+        JavaFirst.decide(17, listOf("jre21" to 21), bundled = false, available = emptyList()) == JavaFirstDecision.NothingToDo
+    )
+    check(
+        "a bundled build never downloads Java",
+        JavaFirst.decide(17, emptyList(), bundled = true, available = listOf("jre21" to 21)) == JavaFirstDecision.NothingToDo
+    )
+    check(
+        "the smallest sufficient runtime is installed first",
+        JavaFirst.decide(17, emptyList(), bundled = false, available = listOf("jre21" to 21, "jre17" to 17)) == JavaFirstDecision.InstallFirst("jre17", 17)
+    )
+    check(
+        "nothing available is reported, not guessed",
+        JavaFirst.decide(25, emptyList(), bundled = false, available = listOf("jre21" to 21)) == JavaFirstDecision.Unavailable(25)
+    )
+
+    // Probing an installed runtime.
+    val present = object : FileProbe {
+        override fun exists(path: String) = path.endsWith("/bin/java") || path.endsWith("libjvm.so")
+    }
+    check(
+        "a runtime with java and its library is ready",
+        RuntimeProbe.check(present, "/data/jre21", isJdk8 = false, libraries = listOf("/data/jre21/lib/server/libjvm.so")) == RuntimeProbeResult.Ready
+    )
+    val halfUnpacked = RuntimeProbe.check(
+        object : FileProbe { override fun exists(path: String) = false },
+        "/data/jre21", isJdk8 = false, libraries = listOf("/data/jre21/lib/server/libjvm.so")
+    ) as? RuntimeProbeResult.NotAJavaHome
+    check("a half-unpacked runtime names the missing files", halfUnpacked?.missing?.size == 2)
+    check(
+        "the JDK 8 layout puts the JRE under jre/",
+        RuntimeProbe.javaHome("/data/jre8", isJdk8 = true) == "/data/jre8/jre"
+    )
+    check(
+        "a JDK 8 runtime is reported as such",
+        RuntimeProbe.check(
+            object : FileProbe { override fun exists(path: String) = true },
+            "/data/jre8", isJdk8 = true, libraries = listOf("/data/jre8/jre/lib/server/libjvm.so")
+        ) == RuntimeProbeResult.Jdk8Layout
+    )
 
     println()
     if (failures == 0) {
