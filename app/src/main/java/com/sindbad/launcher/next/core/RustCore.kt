@@ -49,6 +49,12 @@ object RustCore {
 
     external fun nativeInstanceSize(root: String, id: String): String
 
+    /** The launcher-wide defaults, with the weak-device profile applied once. */
+    external fun nativeGlobalDefaults(root: String, totalRamMb: Long): String
+
+    /** Stores a value the person chose; every later launch reads it. */
+    external fun nativeGlobalDefaultsSave(root: String, defaultsJson: String): String
+
     external fun nativeInstanceGet(root: String, id: String): String
 
     external fun nativeInstanceSave(root: String, id: String, configJson: String): String

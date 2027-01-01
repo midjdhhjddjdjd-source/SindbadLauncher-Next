@@ -87,6 +87,17 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         return Triple(ratio, width, height)
     }
 
+    /**
+     * The launcher-wide render scale. Read from the core on every plan so a change on a
+     * settings screen takes effect on the next launch without a restart, and so the plan
+     * screen never shows a number nobody chose.
+     */
+    private fun globalResolutionRatio(): Int = runCatching {
+        val reply = RustCore.nativeGlobalDefaults(store.root.path, store.deviceRamMb())
+        val defaults = org.json.JSONObject(reply).optJSONObject("defaults")
+        defaults?.optInt("resolution_ratio", 100)?.takeIf { it > 0 } ?: 100
+    }.getOrDefault(100)
+
     private fun inputs(instanceId: String, targetJson: String, config: JSONObject?): JSONObject {
         val settings = config?.optJSONObject("settings")
         // The renderer and the player name are the instance's, chosen on its
@@ -103,7 +114,10 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("deviceTotalRamMb", store.deviceRamMb())
             .put("screenWidth", screenWidth)
             .put("screenHeight", screenHeight)
-            .put("globalResolutionRatio", 100)
+            // The launcher-wide default, from the config the first run wrote, rather
+            // than a number baked in here. A weak device's 80% profile is the reason
+            // the value exists at all, and hardcoding 100 made it impossible to apply.
+            .put("globalResolutionRatio", globalResolutionRatio())
             .put("assetsDir", File(gameDir, "assets").path)
             .put("nativesDir", File(gameDir, "natives/$instanceId").path)
             .put("lwjglNativesDir", File(gameDir, "lwjgl").path)

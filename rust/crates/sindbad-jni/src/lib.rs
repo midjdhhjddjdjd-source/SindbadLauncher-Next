@@ -510,6 +510,30 @@ pub fn instance_list(root: &str) -> String {
     }
 }
 
+/// The launcher-wide defaults, with the weak-device profile applied once if nothing has
+/// ever chosen a value. Every launch reads this, so a 3 GB phone renders at 80% and the
+/// plan screen stops claiming a number nobody chose.
+pub fn global_defaults(root: &str, total_ram_mb: u64) -> String {
+    let defaults = sindbad_instance::GlobalDefaults::load_or_initialise(
+        std::path::Path::new(root),
+        total_ram_mb,
+    );
+    serde_json::json!({ "ok": true, "defaults": defaults }).to_string()
+}
+
+/// Writes the launcher-wide defaults. A value the person chose goes through here and is
+/// then the value every later launch reads.
+pub fn global_defaults_save(root: &str, defaults_json: &str) -> String {
+    let defaults: sindbad_instance::GlobalDefaults = match serde_json::from_str(defaults_json) {
+        Ok(defaults) => defaults,
+        Err(error) => return error_reply(&format!("invalid global defaults: {error}")),
+    };
+    match defaults.save(std::path::Path::new(root)) {
+        Ok(()) => serde_json::json!({ "ok": true, "defaults": defaults }).to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
 pub fn instance_size(root: &str, id: &str) -> String {
     let layout = InstanceLayout::new(std::path::Path::new(root).join(id));
     let bytes = sindbad_instance::dir_size(&layout.game_dir());

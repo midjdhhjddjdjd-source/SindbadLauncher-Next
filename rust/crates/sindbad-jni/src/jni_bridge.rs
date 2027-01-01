@@ -179,6 +179,29 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstan
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeGlobalDefaults(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    total_ram_mb: jlong,
+) -> jstring {
+    read_or_reply!(env, root);
+    let ram = total_ram_mb.max(0) as u64;
+    write(&mut env, crate::global_defaults(&root, ram))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeGlobalDefaultsSave(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    defaults_json: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, root, defaults_json);
+    write(&mut env, crate::global_defaults_save(&root, &defaults_json))
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceSize(
     mut env: JNIEnv<'_>,
     _this: JObject<'_>,

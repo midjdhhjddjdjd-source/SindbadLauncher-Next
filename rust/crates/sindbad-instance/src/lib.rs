@@ -6,6 +6,9 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+/// The launcher-wide settings file, beside the instance folders.
+pub const GLOBAL_FILE: &str = "global.json";
+
 pub const CONFIG_FILE: &str = "instance.json";
 pub const GAME_DIR: &str = "minecraft";
 
@@ -775,7 +778,8 @@ pub fn first_run_profile(total_ram_mb: u64) -> FirstRunProfile {
 }
 
 /// Launcher-wide settings, as far as the first run is concerned.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", default)]
 pub struct GlobalDefaults {
     pub resolution_ratio: Option<u32>,
     pub sustained_performance: Option<bool>,
@@ -816,6 +820,42 @@ impl GlobalDefaults {
 
     pub fn resolution_ratio_or_default(&self) -> u32 {
         self.resolution_ratio.unwrap_or(100)
+    }
+
+    /// The launcher-wide settings file, beside the instances rather than inside any of
+    /// them. One file for the whole launcher, which is what "global" means.
+    pub fn path(instances_root: &Path) -> PathBuf {
+        instances_root.join(GLOBAL_FILE)
+    }
+
+    /// Reads the file, or the defaults when there is none. A file that does not parse is
+    /// treated as absent rather than fatal: losing the launcher's defaults is not worth
+    /// refusing to start, and the first-run profile will write them again.
+    pub fn load(instances_root: &Path) -> Self {
+        fs::read_to_string(Self::path(instances_root))
+            .ok()
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, instances_root: &Path) -> Result<(), InstanceError> {
+        let path = Self::path(instances_root);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&path, serde_json::to_string_pretty(self)?)?;
+        Ok(())
+    }
+
+    /// What a launch reads: the stored defaults, with the weak-device profile applied
+    /// once if nothing has ever chosen a value. A value the person chose is never
+    /// overwritten, and the file is written only when the profile actually wrote.
+    pub fn load_or_initialise(instances_root: &Path, total_ram_mb: u64) -> Self {
+        let mut defaults = Self::load(instances_root);
+        if defaults.apply_first_run_profile(total_ram_mb) {
+            let _ = defaults.save(instances_root);
+        }
+        defaults
     }
 }
 
@@ -1130,6 +1170,55 @@ mod launch_face_tests {
         assert!(!target.version_path.contains(' '));
         assert_eq!(target.settings.ram_mb, 1024);
         assert_ne!(target.settings.resolution_ratio, 0);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_weak_device_gets_its_profile_once_and_keeps_it() {
+        let root = temp_root("globals-weak");
+        fs::create_dir_all(&root).unwrap();
+        // 3 GB is Moza's own phone, and the reason the profile exists.
+        let first = GlobalDefaults::load_or_initialise(&root, 3000);
+        assert_eq!(first.resolution_ratio, Some(80));
+        assert_eq!(first.sustained_performance, Some(true));
+        assert!(first.first_run_profile_applied);
+        assert!(GlobalDefaults::path(&root).is_file(), "the profile is stored, not recomputed");
+
+        // A second launch reads the stored file rather than deciding again.
+        let second = GlobalDefaults::load_or_initialise(&root, 3000);
+        assert_eq!(second, first);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_value_the_person_chose_is_never_overwritten() {
+        let root = temp_root("globals-chosen");
+        fs::create_dir_all(&root).unwrap();
+        let chosen = GlobalDefaults {
+            resolution_ratio: Some(100),
+            sustained_performance: Some(false),
+            first_run_profile_applied: false,
+        };
+        chosen.save(&root).unwrap();
+
+        // The device is weak, but the person asked for full resolution on a strong
+        // profile: the profile may mark itself applied, and must not touch the values.
+        let after = GlobalDefaults::load_or_initialise(&root, 3000);
+        assert_eq!(after.resolution_ratio, Some(100));
+        assert_eq!(after.sustained_performance, Some(false));
+        assert!(after.first_run_profile_applied);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_broken_globals_file_is_not_fatal() {
+        let root = temp_root("globals-broken");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(GlobalDefaults::path(&root), "{ not json").unwrap();
+        let defaults = GlobalDefaults::load_or_initialise(&root, 6000);
+        // A strong device: the profile writes its own values and the file is replaced.
+        assert_eq!(defaults.resolution_ratio, Some(100));
+        assert_eq!(defaults.sustained_performance, Some(false));
         fs::remove_dir_all(&root).unwrap();
     }
 
