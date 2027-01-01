@@ -93,6 +93,11 @@ data class LaunchPlan(
         val args: List<String>,
         /** The full environment, already resolved. PATH is a snapshot, not an inheritance. */
         val env: Map<String, String>,
+        /**
+         * Engine-side libraries loaded after the runtime's, in order: openal, and any
+         * renderer library the renderer does not load itself.
+         */
+        val engineLibraries: List<String>,
         /** Keys the host must bind at exec time because their values are process handles. */
         val runtimeBoundEnv: List<String>,
         val cwd: String,
@@ -225,6 +230,7 @@ data class LaunchPlan(
                         }
                     }
                     Exec(
+                        engineLibraries = if (it.has("engine_libraries")) it.strings("engine_libraries") else emptyList(),
                         args = it.strings("args"),
                         env = env,
                         runtimeBoundEnv = bound,

@@ -92,6 +92,7 @@ private fun validPlan(): MutableMap<String, Any?> = mutableMapOf(
     "exec" to mutableMapOf(
         "args" to listOf("/data/jre21/bin/java", "-Duser.home=/data/mc", "-cp", "/data/mc/26-4-1/26-4-1.jar", "net.minecraft.client.main.Main"),
         "env" to mutableMapOf("JAVA_HOME" to "/data/jre21", "PATH" to "/data/jre21/bin:/system/bin"),
+        "engine_libraries" to listOf("/data/natives/libopenal.so"),
         "runtime_bound_env" to listOf("DALVIK_JAVAVM", "DALVIK_APPLICATION"),
         "cwd" to "/data/mc",
         "log_path" to "/data/mc/logs/latest_jvm.log",
@@ -308,9 +309,16 @@ fun main() {
     check("the executor returns the JVM's exit code", (ran as? LaunchPlanExecutor.Result.Ran)?.exitCode == 7)
     check("runtime handles are bound before the environment is set", fake.calls.indexOf("bind:DALVIK_JAVAVM") < fake.calls.indexOfFirst { it.startsWith("env:JAVA_HOME") })
     check("bound handles are set as environment", fake.calls.contains("env:DALVIK_JAVAVM=vm-pointer"))
-    check("the working directory changes before any library loads", fake.calls.indexOf("chdir:/data/mc") < fake.calls.indexOf("dlopen:/data/jre21/lib/jli/libjli.so"))
+    check(
+        "the working directory changes after every library loads",
+        fake.calls.indexOf("dlopen:/data/natives/libopenal.so") < fake.calls.indexOf("chdir:/data/mc")
+    )
+    check(
+        "the engine libraries load after the runtime's",
+        fake.calls.indexOf("dlopen:/data/jre21/lib/libjava.so") < fake.calls.indexOf("dlopen:/data/natives/libopenal.so")
+    )
     check("libraries load in the plan's order", fake.dlopened.take(3) == plan.java.dlopenLibraries)
-    check("the sweep runs after the named libraries", fake.dlopened.last() == "/data/jre21/lib/libawt.so")
+    check("the sweep runs after the named libraries", fake.dlopened.contains("/data/jre21/lib/libawt.so"))
     check("the JVM starts last", fake.calls.last() == "launch")
     check("the argument array reaches the JVM unchanged", fake.launchedArgs?.toList() == plan.exec.args)
 

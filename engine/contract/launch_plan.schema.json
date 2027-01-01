@@ -243,7 +243,8 @@
         "cwd",
         "log_path",
         "marker_dir",
-        "launch_record_path"
+        "launch_record_path",
+        "engine_libraries"
       ],
       "properties": {
         "args": {
@@ -278,6 +279,13 @@
         },
         "launch_record_path": {
           "type": "string"
+        },
+        "engine_libraries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Engine-side libraries loaded after the runtime's, in order, before the working directory changes: libopenal.so, and any renderer library the renderer does not load itself."
         }
       }
     }

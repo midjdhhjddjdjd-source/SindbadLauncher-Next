@@ -45,8 +45,9 @@ class LaunchPlanExecutor(private val platform: PlatformExec) {
             platform.setEnv(key, value)
         }
 
-        platform.chdir(plan.exec.cwd)
-
+        // The order is the old engine's: the runtime's libraries first, then everything
+        // under the runtime root, then the engine's own libraries, then the working
+        // directory changes, and only then does the JVM start.
         for (library in plan.java.dlopenLibraries) {
             platform.dlopen(library)
         }
@@ -55,6 +56,11 @@ class LaunchPlanExecutor(private val platform: PlatformExec) {
                 platform.dlopen(library)
             }
         }
+        for (library in plan.exec.engineLibraries) {
+            platform.dlopen(library)
+        }
+
+        platform.chdir(plan.exec.cwd)
 
         return Result.Ran(platform.launchJvm(plan.exec.args.toTypedArray()))
     }

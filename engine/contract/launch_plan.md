@@ -160,7 +160,20 @@ They are never written back onto the instance.
 - `args`: the finished argument array, in order. The engine adds nothing to it.
 - `env`: the full environment map, resolved.
 - `runtime_bound_env`: see above.
+- `engine_libraries`: engine-side libraries, in order, loaded after the runtime's.
 - `cwd`, `log_path`, `marker_dir`, `launch_record_path`.
+
+### The load order, which is part of the contract
+
+1. the environment is set, with the runtime-bound keys bound first
+2. `java.dlopen_libraries`, in the order given
+3. every shared library under each `java.dlopen_all_under` directory
+4. `exec.engine_libraries`, in the order given
+5. `chdir(exec.cwd)`
+6. the JVM starts
+
+A guessed order fails inside dlopen, which is the failure this contract exists to
+prevent, so the order is written here rather than left to the implementer.
 
 ## What the engine does with it
 
