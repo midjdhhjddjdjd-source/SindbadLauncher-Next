@@ -65,6 +65,10 @@ fun InstanceSettingsScreen(
     var graphicsApi by remember { mutableStateOf("auto") }
     var playerName by remember { mutableStateOf("") }
     var deviceRamMb by remember { mutableStateOf(0L) }
+    var resolutionRatio by remember { mutableStateOf(0) }
+    var customSize by remember { mutableStateOf(false) }
+    var customWidth by remember { mutableStateOf("") }
+    var customHeight by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var savedOutcome by remember { mutableStateOf<String?>(null) }
@@ -82,6 +86,10 @@ fun InstanceSettingsScreen(
                 .ifBlank { catalog.firstOrNull()?.id.orEmpty() }
             graphicsApi = settings.optString("graphics_api", "auto").ifBlank { "auto" }
             playerName = stored.optString("playerName", "")
+            resolutionRatio = settings.optInt("resolution_ratio", 0)
+            customSize = settings.optString("resolution_rule") == "custom"
+            customWidth = settings.optInt("custom_width", 0).takeIf { it > 0 }?.toString().orEmpty()
+            customHeight = settings.optInt("custom_height", 0).takeIf { it > 0 }?.toString().orEmpty()
             renderers = catalog
             deviceRamMb = deviceRam
             config = stored
@@ -133,6 +141,54 @@ fun InstanceSettingsScreen(
                         selected = ram == choice,
                         onClick = { ram = choice },
                         label = { Text(ltrNumber("$choice")) },
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_render_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.settings_render_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = resolutionRatio == 0 && !customSize,
+                    onClick = { resolutionRatio = 0; customSize = false },
+                    label = { Text(stringResource(R.string.instance_ram_auto)) },
+                )
+                listOf(75, 100, 125).forEach { percent ->
+                    FilterChip(
+                        selected = resolutionRatio == percent && !customSize,
+                        onClick = { resolutionRatio = percent; customSize = false },
+                        label = { Text(ltrNumber("$percent%")) },
+                    )
+                }
+                FilterChip(
+                    selected = customSize,
+                    onClick = { customSize = true },
+                    label = { Text(stringResource(R.string.settings_render_custom)) },
+                )
+            }
+            if (customSize) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = customWidth,
+                        onValueChange = { customWidth = it.filter(Char::isDigit) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.settings_render_width)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = customHeight,
+                        onValueChange = { customHeight = it.filter(Char::isDigit) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.settings_render_height)) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -228,13 +284,20 @@ fun InstanceSettingsScreen(
                             withContext(Dispatchers.IO) {
                                 val edited = JSONObject(loadedConfig.toString())
                                 val settings = edited.optJSONObject("settings") ?: JSONObject()
-                                // The plan reads settings.ram_mb. The top-level
-                                // ramMb is what the card shows today, so both are
-                                // written until the duplicate is removed.
                                 val chosenRam = ram
-                                if (chosenRam != null) {
-                                    settings.put("ram_mb", chosenRam)
-                                    edited.put("ramMb", chosenRam)
+                                if (chosenRam != null) settings.put("ram_mb", chosenRam)
+                                // The plan takes the instance's own render size and
+                                // falls back to the launcher-wide number when the
+                                // ratio is 0, so nothing here needs a default.
+                                settings.put("resolution_ratio", resolutionRatio)
+                                if (customSize) {
+                                    settings.put("resolution_rule", "custom")
+                                    customWidth.toIntOrNull()?.let { settings.put("custom_width", it) }
+                                    customHeight.toIntOrNull()?.let { settings.put("custom_height", it) }
+                                } else {
+                                    settings.put("resolution_rule", "percentage")
+                                    settings.remove("custom_width")
+                                    settings.remove("custom_height")
                                 }
                                 settings.put("renderer", renderer)
                                 settings.put("graphics_api", graphicsApi)

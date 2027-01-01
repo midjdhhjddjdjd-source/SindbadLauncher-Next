@@ -13,6 +13,55 @@ import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
 /**
+ * A download that stopped partway, with the facts a person needs to judge it.
+ *
+ * "Unable to resolve host" on its own does not say whether five hundred megabytes
+ * arrived or five. This carries where it stopped, which file it was on, and what
+ * the retry will do, so the card does not have to guess or stay silent.
+ */
+class InstallFailedException(
+    override val message: String,
+    val file: String,
+    val url: String,
+    val progress: InstallProgress,
+    cause: Throwable? = null,
+) : IOException(message, cause)
+
+/**
+ * The failure, flattened for the UI: no exception, no connection, just values.
+ */
+data class InstallFailure(
+    val message: String,
+    val file: String?,
+    val url: String?,
+    val bytesDone: Long,
+    val bytesTotal: Long,
+    val tasksDone: Int,
+    val tasksTotal: Int,
+    val tasksFailed: Int,
+) {
+    val fraction: Float
+        get() = if (bytesTotal > 0L) (bytesDone.toFloat() / bytesTotal).coerceIn(0f, 1f) else 0f
+
+    companion object {
+        fun from(error: Throwable, progress: InstallProgress?): InstallFailure {
+            val stopped = error as? InstallFailedException
+            val state = stopped?.progress ?: progress
+            return InstallFailure(
+                message = error.message ?: error.toString(),
+                file = stopped?.file,
+                url = stopped?.url,
+                bytesDone = state?.bytesDone ?: 0L,
+                bytesTotal = state?.bytesTotal ?: 0L,
+                tasksDone = state?.tasksDone ?: 0,
+                tasksTotal = state?.tasksTotal ?: 0,
+                tasksFailed = state?.tasksFailed ?: 0,
+            )
+        }
+    }
+}
+
+/**
  * Runs one install: build the plan in Rust, then stream every file, handing the
  * byte counts back to the Rust session so the numbers on screen come from one
  * place. Nothing here invents a percentage.
@@ -104,7 +153,15 @@ class InstallEngine(private val store: InstanceStore) {
                         ),
                     )
                     emit(last, force = true)
-                    throw error
+                    // The task is named, because "connection aborted" without a
+                    // file name leaves a person with nothing to act on.
+                    throw InstallFailedException(
+                        message = error.message ?: error.toString(),
+                        file = task.path,
+                        url = task.url,
+                        progress = last,
+                        cause = error,
+                    )
                 }
             }
         } finally {

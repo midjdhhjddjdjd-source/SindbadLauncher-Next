@@ -328,20 +328,56 @@ private fun InstallSheet(
             }
 
             is InstallUiState.Failed -> {
+                val failure = state.failure
+                // What a person needs at this point is not "it failed" but where it
+                // stopped, which file it was on, and what pressing retry does.
                 FailureCard(
                     context = appContext,
                     title = stringResource(R.string.install_error_title),
                     blame = Blame.Download,
-                    message = state.message,
+                    message = failure.message,
                     report = diagnosticReport(
                         context = appContext,
                         area = "install of " + row.id,
                         headline = stringResource(R.string.install_error_title),
-                        message = state.message,
+                        message = failure.message,
+                        extra = buildString {
+                            failure.file?.let { appendLine("File: " + it) }
+                            failure.url?.let { appendLine("URL: " + it) }
+                            appendLine(
+                                "Stopped at " + failure.bytesDone + " of " + failure.bytesTotal +
+                                    " bytes (" + (failure.fraction * 100).toInt() + "%), tasks " +
+                                    failure.tasksDone + " of " + failure.tasksTotal +
+                                    ", failed " + failure.tasksFailed,
+                            )
+                        },
                     ),
                     retryText = stringResource(R.string.retry),
                     onRetry = onInstall,
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(
+                            R.string.install_failed_at,
+                            formatBytes(failure.bytesDone),
+                            formatBytes(failure.bytesTotal),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    failure.file?.let { path ->
+                        Text(
+                            text = stringResource(R.string.install_failed_file, ltrNumber(path)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.install_failed_resume),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onClose, modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget)) {
                         Text(stringResource(R.string.close))

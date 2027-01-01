@@ -16,7 +16,7 @@ sealed interface InstallUiState {
     data object Preparing : InstallUiState
     data class Running(val progress: InstallProgress) : InstallUiState
     data class Finished(val progress: InstallProgress) : InstallUiState
-    data class Failed(val message: String) : InstallUiState
+    data class Failed(val failure: InstallFailure) : InstallUiState
 }
 
 /**
@@ -62,7 +62,11 @@ object InstallController {
             }.onSuccess { final ->
                 _state.value = InstallUiState.Finished(final)
             }.onFailure { failure ->
-                _state.value = InstallUiState.Failed(failure.message ?: failure.toString())
+                // The last progress the sheet saw is the fallback for a failure that
+                // happened before the engine could name one, such as the version
+                // JSON not downloading at all.
+                val last = (_state.value as? InstallUiState.Running)?.progress
+                _state.value = InstallUiState.Failed(InstallFailure.from(failure, last))
             }
         }
     }
