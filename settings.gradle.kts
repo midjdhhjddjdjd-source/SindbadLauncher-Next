@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SindbadLauncherNext"
 include(":app")
+include(":engine")
