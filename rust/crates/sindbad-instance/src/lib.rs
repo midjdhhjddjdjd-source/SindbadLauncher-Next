@@ -478,17 +478,70 @@ pub enum GraphicsApi {
 }
 
 impl GraphicsApi {
-    /// The literal this value writes into options.txt, or None when it writes
-    /// nothing at all.
-    pub fn options_value(&self) -> Option<&'static str> {
+    /// The literal this setting writes into options.txt, without its quotes, or
+    /// None when the setting never writes anything.
+    ///
+    /// `default_opengl` writes the same `opengl` literal as `opengl`: the two
+    /// differ only in when they write, not in what they write. There is no
+    /// `default_opengl` value in the file, and the game does not read one.
+    pub fn written_value(&self) -> Option<&'static str> {
         match self {
             Self::Default => Some("default"),
             Self::Opengl => Some("opengl"),
-            Self::DefaultOpengl => Some("default_opengl"),
+            Self::DefaultOpengl => Some("opengl"),
             Self::Vulkan => Some("vulkan"),
             Self::Auto => None,
         }
     }
+
+    /// Whether this setting replaces a value the file already holds. `default`
+    /// and `default_opengl` only fill an absent key, which is the whole
+    /// difference between them and their always-writing counterparts.
+    pub fn overwrites_existing(&self) -> bool {
+        matches!(self, Self::Opengl | Self::Vulkan)
+    }
+}
+
+/// The options.txt key the game reads the graphics backend from.
+pub const GRAPHICS_BACKEND_KEY: &str = "preferredGraphicsBackend";
+
+/// The client jar entry that has to exist for the key to mean anything. When it
+/// is missing the game ignores the setting, so the file is left alone.
+pub const GRAPHICS_BACKEND_JAR_ENTRY: &str = "net/minecraft/client/PreferredGraphicsApi.class";
+
+/// The current value of the key in an options.txt, unquoted, or None when the
+/// file has no such key.
+///
+/// The caller needs this before deciding, because `default` and
+/// `default_opengl` only write when the key is absent.
+pub fn read_graphics_backend(options_txt: &str) -> Option<String> {
+    let prefix = format!("{GRAPHICS_BACKEND_KEY}:");
+    options_txt.lines().find_map(|line| {
+        let value = line.trim().strip_prefix(&prefix)?;
+        Some(value.trim().trim_matches('"').to_string())
+    })
+}
+
+/// The exact `preferredGraphicsBackend` line to write into an instance's
+/// options.txt, or None when the file must be left untouched.
+///
+/// `client_declares_key` is whether the version's client jar contains
+/// [GRAPHICS_BACKEND_JAR_ENTRY]; `current_value` is what
+/// [read_graphics_backend] returned for the same file. The value goes in quoted
+/// because options.txt stores this option as a string.
+pub fn graphics_backend_line(
+    setting: GraphicsApi,
+    client_declares_key: bool,
+    current_value: Option<&str>,
+) -> Option<String> {
+    if !client_declares_key {
+        return None;
+    }
+    let value = setting.written_value()?;
+    if current_value.is_some() && !setting.overwrites_existing() {
+        return None;
+    }
+    Some(format!("{GRAPHICS_BACKEND_KEY}:\"{value}\""))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1037,14 +1090,68 @@ mod resolution_tests {
 
     #[test]
     fn graphics_api_is_the_options_switch_not_the_renderer() {
-        assert_eq!(GraphicsApi::Default.options_value(), Some("default"));
-        assert_eq!(GraphicsApi::Opengl.options_value(), Some("opengl"));
-        assert_eq!(GraphicsApi::DefaultOpengl.options_value(), Some("default_opengl"));
-        assert_eq!(GraphicsApi::Vulkan.options_value(), Some("vulkan"));
-        assert_eq!(GraphicsApi::Auto.options_value(), None, "AUTO writes nothing");
+        assert_eq!(GraphicsApi::Default.written_value(), Some("default"));
+        assert_eq!(GraphicsApi::Opengl.written_value(), Some("opengl"));
+        assert_eq!(
+            GraphicsApi::DefaultOpengl.written_value(),
+            Some("opengl"),
+            "default_opengl carries opengl's literal"
+        );
+        assert_eq!(GraphicsApi::Vulkan.written_value(), Some("vulkan"));
+        assert_eq!(GraphicsApi::Auto.written_value(), None, "AUTO writes nothing");
         assert_eq!(
             LaunchSettings::for_device(3000).graphics_api,
             GraphicsApi::Default
+        );
+    }
+
+    #[test]
+    fn the_backend_line_is_quoted_and_named_the_way_the_game_reads_it() {
+        assert_eq!(
+            graphics_backend_line(GraphicsApi::Opengl, true, None).as_deref(),
+            Some("preferredGraphicsBackend:\"opengl\"")
+        );
+        assert_eq!(
+            graphics_backend_line(GraphicsApi::Vulkan, true, Some("opengl")).as_deref(),
+            Some("preferredGraphicsBackend:\"vulkan\""),
+            "vulkan always replaces what is there"
+        );
+    }
+
+    #[test]
+    fn default_and_default_opengl_only_fill_an_absent_key() {
+        assert_eq!(
+            graphics_backend_line(GraphicsApi::Default, true, None).as_deref(),
+            Some("preferredGraphicsBackend:\"default\"")
+        );
+        assert_eq!(graphics_backend_line(GraphicsApi::Default, true, Some("opengl")), None);
+        assert_eq!(
+            graphics_backend_line(GraphicsApi::DefaultOpengl, true, None).as_deref(),
+            Some("preferredGraphicsBackend:\"opengl\"")
+        );
+        assert_eq!(
+            graphics_backend_line(GraphicsApi::DefaultOpengl, true, Some("default")),
+            None,
+            "an existing value is not overwritten"
+        );
+    }
+
+    #[test]
+    fn nothing_is_written_without_the_client_class_or_for_auto() {
+        assert_eq!(graphics_backend_line(GraphicsApi::Opengl, false, None), None);
+        assert_eq!(graphics_backend_line(GraphicsApi::Vulkan, false, None), None);
+        assert_eq!(graphics_backend_line(GraphicsApi::Auto, true, None), None);
+        assert_eq!(graphics_backend_line(GraphicsApi::Auto, true, Some("opengl")), None);
+    }
+
+    #[test]
+    fn the_current_value_is_read_back_out_of_options_txt() {
+        let file = "version:1343\npreferredGraphicsBackend:\"vulkan\"\nfov:0.0\n";
+        assert_eq!(read_graphics_backend(file).as_deref(), Some("vulkan"));
+        assert_eq!(read_graphics_backend("fov:0.0\n"), None);
+        assert_eq!(
+            read_graphics_backend("preferredGraphicsBackend:\"default\"\n").as_deref(),
+            Some("default")
         );
     }
 
