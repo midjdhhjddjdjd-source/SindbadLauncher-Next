@@ -75,7 +75,14 @@ fun LaunchScreen(
                 val attempt = withContext(Dispatchers.IO) {
                     runCatching {
                         runner.run(planned.planJson, onStage = { update ->
-                            main.post { stage = update }
+                            // FINISHED is the engine's "I am returning", not a step
+                            // the launch got through. Reporting it as the stage
+                            // reached would say a launch completed next to the
+                            // failure that stopped it, so the last working stage is
+                            // what this keeps.
+                            if (update != LaunchRun.Stage.FINISHED) {
+                                main.post { stage = update }
+                            }
                         })
                     }
                 }
