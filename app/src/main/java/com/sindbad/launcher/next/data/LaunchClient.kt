@@ -1,5 +1,6 @@
 package com.sindbad.launcher.next.data
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -20,9 +21,11 @@ import com.sindbad.launcher.next.launch.LaunchService
  *   saying why, and the stage record it was writing is what gets shown;
  * - the child never starts, which is the same case with no stage at all.
  *
- * The binding is what makes the second case visible: when the child's process
- * goes, the service connection drops, and that is the signal to look for a
- * result instead of waiting for one that will never come.
+ * Death is detected three ways, because any one of them can fail alone: the
+ * service connection dropping, a binding dying, and a liveness poll that does not
+ * depend on the connection at all. The deadline is only a backstop for a child
+ * that is alive and silent, which a real launch is not, since it writes a stage
+ * as it goes.
  */
 class LaunchClient(private val context: Context) {
 
@@ -35,6 +38,7 @@ class LaunchClient(private val context: Context) {
         var delivered = false
         var connection: ServiceConnection? = null
         val main = Handler(Looper.getMainLooper())
+        val startedAt = System.currentTimeMillis()
 
         fun deliver(result: LaunchResult) {
             if (delivered) return
@@ -51,13 +55,17 @@ class LaunchClient(private val context: Context) {
             deliver(result)
         }
 
+        fun childGone() {
+            Log.i(TAG, "the launch process is gone")
+            main.post { settle() }
+        }
+
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
 
-            override fun onServiceDisconnected(name: ComponentName?) {
-                Log.i(TAG, "the launch process ended")
-                main.post { settle() }
-            }
+            override fun onServiceDisconnected(name: ComponentName?) = childGone()
+
+            override fun onBindingDied(name: ComponentName?) = childGone()
         }
         connection = conn
 
@@ -66,15 +74,13 @@ class LaunchClient(private val context: Context) {
         }.getOrDefault(false)
         if (!bound) {
             Log.w(TAG, "could not bind to the launch process")
-            settle()
-            return
         }
-        context.startService(intent)
+        runCatching { context.startService(intent) }
 
-        // The child stops itself when it has written a result, which does not drop
-        // the connection, so the file is also watched directly. The deadline is a
-        // backstop for a launch that never ends at all.
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
+        // The poll is the detector that survives a connection that never happened:
+        // a child that is not in the process list and wrote no result is a launch
+        // that ended without one. The stall deadline covers a child that is alive
+        // and silent, which a launch writing stages never is.
         val poll = object : Runnable {
             override fun run() {
                 if (delivered) return
@@ -82,8 +88,14 @@ class LaunchClient(private val context: Context) {
                     settle()
                     return
                 }
-                if (System.currentTimeMillis() > deadline) {
-                    Log.w(TAG, "the launch process did not answer in time")
+                val lastStageAt = LaunchAttempt.read(context)?.at ?: startedAt
+                val silentFor = System.currentTimeMillis() - lastStageAt
+                if (!childAlive()) {
+                    childGone()
+                    return
+                }
+                if (silentFor > STALL_MS) {
+                    Log.w(TAG, "no stage progress for ${silentFor}ms")
                     settle()
                     return
                 }
@@ -93,9 +105,21 @@ class LaunchClient(private val context: Context) {
         main.postDelayed(poll, POLL_MS)
     }
 
+    /** Whether the `:game` process exists. Unknown answers true, so a doubt never ends a live launch. */
+    private fun childAlive(): Boolean {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return true
+        val processes = runCatching { manager.runningAppProcesses }.getOrNull() ?: return true
+        if (processes.isEmpty()) return true
+        val name = context.packageName + ":game"
+        return processes.any { it.processName == name }
+    }
+
     companion object {
         private const val TAG = "SindbadLaunch"
-        private const val POLL_MS = 400L
-        private const val TIMEOUT_MS = 15 * 60 * 1000L
+        private const val POLL_MS = 1_000L
+
+        /** No stage for this long means the launch is not going anywhere. */
+        private const val STALL_MS = 2 * 60 * 1000L
     }
 }

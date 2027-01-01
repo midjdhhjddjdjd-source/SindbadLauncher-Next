@@ -18,7 +18,10 @@ import java.io.File
  * for the second therefore gets the engine's refusal naming it, which is the
  * honest answer rather than an invented pointer.
  */
-class AndroidPlatformExec(private val context: Context) : PlatformExec {
+class AndroidPlatformExec(
+    private val context: Context,
+    private val instanceId: String,
+) : PlatformExec {
 
     override fun setEnv(key: String, value: String) {
         Os.setenv(key, value, true)
@@ -63,7 +66,17 @@ class AndroidPlatformExec(private val context: Context) : PlatformExec {
             .toList()
     }
 
-    override fun launchJvm(args: Array<String>): Int = VmLauncher.launchJVM(args)
+    override fun launchJvm(args: Array<String>): Int {
+        // The last record before the JVM takes over: if it ends the process, this
+        // is the line that says the launch got as far as starting.
+        LaunchAttempt.record(
+            context,
+            instanceId,
+            stage = com.sindbad.engine.exec.LaunchRun.Stage.STARTING,
+            step = "calling the JVM launcher",
+        )
+        return VmLauncher.launchJVM(args)
+    }
 
     override fun lastExitWasSignal(): Boolean = AndroidExitTrap.lastWasSignal()
 }
