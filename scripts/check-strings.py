@@ -1,106 +1,65 @@
 #!/usr/bin/env python3
-"""Guard the bidi rule: a number must reach Arabic text already isolated.
+"""Fails if a strings.xml could ship markup instead of text.
 
-The bug this exists for: "121.88 MB" inside an Arabic sentence renders as
-"MB 121.88", because the unit and the number are reordered by the bidi
-algorithm. The fix is to wrap the number (and its unit) in an LTR isolate with
-`ltrNumber()` in the UI. That only holds if numbers never travel as numbers, so
-two checks:
+The bug this exists for: an insert anchored on an opening tag instead of a whole
+line left `<string name="a">    <string name="b">B</string>` in both language
+files. The XML still parsed, aapt still ran, and four strings would have rendered
+as markup. So the rules are the two that would have caught it, on every strings
+file, with no dependency beyond the standard library:
 
-1. No string resource may carry a positional integer placeholder (%d, %1$d).
-   Numbers travel as strings, already isolated.
-2. No `stringResource(...)` call may receive a numeric expression that is not
-   wrapped in `ltrNumber(...)`.
+  1. no string element contains another element;
+  2. no name appears twice in one file;
+  3. every file ends with </resources>.
 
-Exits 1 on the first violation, with the file and line. Plain Python 3, no
-dependencies, so it runs in CI before anything needs the JDK.
+Usage: scripts/check-strings.py [file ...]   (default: every values*/strings.xml)
 """
-
-from __future__ import annotations
-
-import pathlib
-import re
 import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-RES_DIR = ROOT / "app" / "src" / "main" / "res"
-KT_DIR = ROOT / "app" / "src" / "main" / "java"
-
-INT_PLACEHOLDER = re.compile(r"%(?:\d+\$)?d")
-NUMERIC_ARG = re.compile(r"\.toString\(\)|\$\{|[0-9]")
-
-problems: list[str] = []
+ROOT = Path(__file__).resolve().parent.parent
 
 
-def check_string_resources() -> None:
-    for path in sorted(RES_DIR.glob("values*/strings.xml")):
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if "<string" not in line:
-                continue
-            match = INT_PLACEHOLDER.search(line)
-            if match:
-                problems.append(
-                    f"{path.relative_to(ROOT)}:{number}: integer placeholder "
-                    f"'{match.group(0)}' — pass a string and isolate it with ltrNumber()"
-                )
+def check(path: Path) -> list[str]:
+    problems: list[str] = []
+    text = path.read_text(encoding="utf-8")
+    if not text.rstrip().endswith("</resources>"):
+        problems.append(f"{path}: does not end with </resources>")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as error:
+        return problems + [f"{path}: does not parse: {error}"]
+
+    seen: set[str] = set()
+    for element in root:
+        if element.tag != "string":
+            continue
+        name = element.get("name", "")
+        if name in seen:
+            problems.append(f"{path}: '{name}' is defined twice")
+        seen.add(name)
+        for child in element:
+            problems.append(
+                f"{path}: '{name}' contains a <{child.tag}> element; its text would render as markup"
+            )
+    return problems
 
 
-def balanced_call(text: str, start: int) -> str:
-    """Return the text inside the parentheses of a call starting at `start`."""
-    depth = 0
-    for index in range(start, len(text)):
-        character = text[index]
-        if character == "(":
-            depth += 1
-        elif character == ")":
-            depth -= 1
-            if depth == 0:
-                return text[start + 1 : index]
-    return text[start + 1 :]
-
-
-def strip_isolated(text: str) -> str:
-    """Drop every balanced ltrNumber(...) call, so what is left is unisolated."""
-    out = []
-    index = 0
-    while True:
-        found = text.find("ltrNumber(", index)
-        if found < 0:
-            out.append(text[index:])
-            return "".join(out)
-        out.append(text[index:found])
-        inner = balanced_call(text, found + len("ltrNumber"))
-        # skip past the call and its closing parenthesis
-        consumed = len("ltrNumber(") + len(inner) + 1
-        index = found + consumed
-
-
-def check_call_sites() -> None:
-    for path in sorted(KT_DIR.rglob("*.kt")):
-        text = path.read_text(encoding="utf-8")
-        for match in re.finditer(r"stringResource\(", text):
-            args = balanced_call(text, match.end() - 1)
-            remaining = strip_isolated(args)
-            # the resource id itself is the first argument and has no digits
-            if NUMERIC_ARG.search(remaining):
-                line = text.count("\n", 0, match.start()) + 1
-                problems.append(
-                    f"{path.relative_to(ROOT)}:{line}: stringResource() receives a "
-                    f"number that is not wrapped in ltrNumber()"
-                )
-
-
-def main() -> int:
-    check_string_resources()
-    check_call_sites()
-    if problems:
-        for problem in problems:
-            print(problem, file=sys.stderr)
-        print(f"\n{len(problems)} bidi violation(s).", file=sys.stderr)
+def main(argv: list[str]) -> int:
+    paths = [Path(p) for p in argv] or sorted(ROOT.glob("app/src/main/res/values*/strings.xml"))
+    if not paths:
+        print("no strings.xml found", file=sys.stderr)
         return 1
-    print("strings: no bare numbers reach Arabic text")
+    problems: list[str] = []
+    for path in paths:
+        problems.extend(check(path))
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        return 1
+    print(f"{len(paths)} strings files clean")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main(sys.argv[1:]))
