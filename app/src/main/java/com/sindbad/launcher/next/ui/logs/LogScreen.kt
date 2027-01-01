@@ -135,11 +135,13 @@ fun LogScreen(
                     // A log line is Latin text with braces, slashes and tabs in it.
                     // Laid out under the app's right-to-left direction the runs
                     // reorder and a stack frame reads backwards, so the paragraph
-                    // direction is set in the style: Text has no textDirection
-                    // parameter of its own, and the style is where Compose reads it.
-                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                    fontFamily = FontFamily.Monospace,
-                    textAlign = TextAlign.Start,
+                    // direction is set in the style rather than inherited. Text has
+                    // no direction parameter of its own: it takes it from TextStyle.
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        textDirection = TextDirection.Ltr,
+                        textAlign = TextAlign.Start,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()

@@ -520,8 +520,14 @@ fun main() {
     check("the fixture set has a valid plan and refusals", Fixtures.cases().count { it.expectOk } == 1 && Fixtures.cases().size >= 8)
 
     // Renderers.
-    check("the registry knows all eight renderers", RendererRegistry.ALL.size == 8)
-    check("ids are unique", RendererRegistry.ALL.map { it.id }.toSet().size == 8)
+    // Only what ships. The plan refuses every other id, so a longer registry would be a
+    // screen offering choices that end in a refusal; the six the old tree shipped are
+    // recorded in the registry's comment, with the libraries each would need.
+    check(
+        "the registry offers exactly the renderers this build can start",
+        RendererRegistry.ALL.map { it.id }.toSet() == setOf("ltw", "mobileglues")
+    )
+    check("ids are unique", RendererRegistry.ALL.map { it.id }.toSet().size == RendererRegistry.ALL.size)
     check(
         "the three OSMesa builds are all present and distinct",
         RendererRegistry.OSMESA_LIBRARIES.toSet() ==
