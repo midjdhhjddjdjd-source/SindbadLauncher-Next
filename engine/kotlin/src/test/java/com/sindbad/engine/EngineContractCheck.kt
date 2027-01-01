@@ -19,6 +19,8 @@ import com.sindbad.engine.plan.LaunchPlan
 import com.sindbad.engine.plan.LaunchSettings
 import com.sindbad.engine.plan.LaunchTarget
 import com.sindbad.engine.plan.Reader
+import com.sindbad.engine.renderer.RendererCheck
+import com.sindbad.engine.renderer.RendererRegistry
 import com.sindbad.engine.runtime.FileProbe
 import com.sindbad.engine.runtime.JavaFirst
 import com.sindbad.engine.runtime.JavaFirstDecision
@@ -503,6 +505,43 @@ fun main() {
     val fixtureFailures = Fixtures.failures()
     check("every plan fixture behaves as its index says", fixtureFailures.isEmpty(), fixtureFailures.joinToString("; "))
     check("the fixture set has a valid plan and refusals", Fixtures.cases().count { it.expectOk } == 1 && Fixtures.cases().size >= 8)
+
+    // Renderers.
+    check("the registry knows all eight renderers", RendererRegistry.ALL.size == 8)
+    check("ids are unique", RendererRegistry.ALL.map { it.id }.toSet().size == 8)
+    check(
+        "the three OSMesa builds are all present and distinct",
+        RendererRegistry.OSMESA_LIBRARIES.toSet() ==
+            setOf("libOSMesa_2121.so", "libOSMesa_8.so", "libOSMesa_2300d.so")
+    )
+    check("LTW's EGL library is libltw.so", RendererRegistry.byId("3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31")?.eglLibrary == "libltw.so")
+    check(
+        "an unknown renderer id is refused",
+        RendererCheck.check(
+            object : FileProbe { override fun exists(path: String) = true },
+            "not-a-renderer", "libltw.so", null, listOf("/data/natives")
+        ) == RendererCheck.Result.UnknownRenderer("not-a-renderer")
+    )
+    val hasLtw = object : FileProbe { override fun exists(path: String) = path.endsWith("libltw.so") }
+    check(
+        "a renderer whose library is on the search path is ready",
+        RendererCheck.check(hasLtw, "3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31", "libglxshim.so", "libltw.so", listOf("/data/natives")) ==
+            RendererCheck.Result.MissingLibraries(listOf("libglxshim.so"))
+    )
+    check(
+        "a missing renderer library is named",
+        RendererCheck.check(
+            object : FileProbe { override fun exists(path: String) = false },
+            "3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31", "libglxshim.so", "libltw.so", listOf("/data/natives")
+        ) == RendererCheck.Result.MissingLibraries(listOf("libglxshim.so", "libltw.so"))
+    )
+    check(
+        "an absolute library path is checked as a path",
+        RendererCheck.check(
+            object : FileProbe { override fun exists(path: String) = path == "/data/natives/libltw.so" },
+            "3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31", "/data/natives/libltw.so", null, emptyList()
+        ) == RendererCheck.Result.Ready
+    )
 
     println()
     if (failures == 0) {
