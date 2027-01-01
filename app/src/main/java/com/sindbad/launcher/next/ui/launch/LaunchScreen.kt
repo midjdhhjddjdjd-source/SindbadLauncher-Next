@@ -40,6 +40,7 @@ import com.sindbad.launcher.next.data.LaunchResult
 import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.FailureCard
 import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.ShareLogButton
 import com.sindbad.launcher.next.ui.components.ShareErrorButton
 import com.sindbad.launcher.next.ui.components.diagnosticReport
 import com.sindbad.launcher.next.ui.components.ltrNumber
@@ -320,7 +321,7 @@ private fun launchReport(
             // The JVM's own words are the only thing that can explain a silent
             // exit, so the tail travels with the report rather than behind a
             // second action the reader may not have.
-            val tail = runCatching { log.readText().lines().takeLast(30).joinToString("\n") }
+            val tail = runCatching { log.readText().lines().takeLast(40).joinToString("\n") }
                 .getOrNull()
             if (!tail.isNullOrBlank()) {
                 appendLine("Log tail:")
@@ -338,44 +339,3 @@ private fun launchReport(
     )
 }
 
-/**
- * Share the log as a file, not as a path, and say so when there is none.
- */
-@Composable
-private fun ShareLogButton(appContext: Context, logPath: String) {
-    val file = remember(logPath) { File(logPath) }
-    if (!file.isFile) {
-        Text(
-            text = stringResource(R.string.launch_log_missing),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        return
-    }
-    Button(
-        onClick = {
-            val authority = appContext.packageName + ".fileprovider"
-            val uri = runCatching {
-                FileProvider.getUriForFile(appContext, authority, file)
-            }.getOrNull() ?: return@Button
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Sindbad launch log")
-                clipData = ClipData.newRawUri(null, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            appContext.startActivity(Intent.createChooser(intent, null))
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .heightIn(min = SindbadDimens.TouchTarget),
-    ) {
-        Text(
-            text = stringResource(R.string.launch_share_log),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}

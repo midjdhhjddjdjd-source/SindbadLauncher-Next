@@ -77,7 +77,7 @@ object LaunchProtocol {
         File(File(File(context.filesDir, "instances"), instance), "logs/latest_jvm.log")
 
     /** The last [lines] lines of that log, or null when there is no log yet. */
-    fun logTail(context: Context, instance: String, lines: Int = 30): String? {
+    fun logTail(context: Context, instance: String, lines: Int = 40): String? {
         val file = logPath(context, instance)
         if (!file.isFile) return null
         val text = runCatching { file.readText() }.getOrNull() ?: return null

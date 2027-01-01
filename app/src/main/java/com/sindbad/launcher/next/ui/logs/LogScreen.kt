@@ -1,0 +1,148 @@
+package com.sindbad.launcher.next.ui.logs
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.LaunchProtocol
+import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.ShareLogButton
+import com.sindbad.launcher.next.ui.components.ltrNumber
+import com.sindbad.launcher.next.ui.theme.SindbadDimens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** How much of the file the page shows. The share button sends all of it. */
+private const val VISIBLE_LINES = 400
+
+/**
+ * The instance's log, as it is on disk.
+ *
+ * This is the file the plan writes to, the child's stdio goes to, and the launch
+ * card quotes from. The page shows the end of it, says which file it is, and
+ * offers the whole file to share, because a log a person cannot get out of the
+ * app is a log nobody reads.
+ */
+@Composable
+fun LogScreen(
+    store: InstanceStore,
+    instanceId: String,
+    onBack: () -> Unit,
+) {
+    val appContext = LocalContext.current
+    var text by remember { mutableStateOf<String?>(null) }
+    var lineCount by remember { mutableStateOf(0) }
+    var exists by remember { mutableStateOf(false) }
+    var reload by remember { mutableStateOf(0) }
+    var instanceName by remember { mutableStateOf(instanceId) }
+
+    val logPath = remember(instanceId) {
+        LaunchProtocol.logPath(appContext, instanceId).absolutePath
+    }
+
+    LaunchedEffect(instanceId) {
+        instanceName = withContext(Dispatchers.IO) {
+            runCatching { store.config(instanceId).optString("name") }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: instanceId
+        }
+    }
+
+    LaunchedEffect(reload) {
+        val read = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = LaunchProtocol.logPath(appContext, instanceId)
+                if (!file.isFile) {
+                    Triple(false, "", 0)
+                } else {
+                    val lines = file.readText().lines()
+                    Triple(true, lines.takeLast(VISIBLE_LINES).joinToString("\n"), lines.size)
+                }
+            }.getOrElse { Triple(false, "", 0) }
+        }
+        exists = read.first
+        text = read.second
+        lineCount = read.third
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.log_title), onBack = onBack)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = SindbadDimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
+        ) {
+            Text(
+                text = instanceName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (exists) {
+                    stringResource(R.string.log_lines_shown, ltrNumber("$lineCount"))
+                } else {
+                    stringResource(R.string.log_empty)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = ltrNumber(logPath),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { reload += 1 },
+                    modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                ) {
+                    Text(stringResource(R.string.log_refresh))
+                }
+            }
+
+            val body = text
+            if (exists && !body.isNullOrBlank()) {
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = SindbadDimens.SectionGap),
+                )
+            }
+
+            ShareLogButton(appContext, logPath)
+        }
+    }
+}

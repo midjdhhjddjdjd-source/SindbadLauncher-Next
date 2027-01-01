@@ -152,7 +152,12 @@
     <string name="graphics_kept_existing">Saved. options.txt already had a value, and this setting doesn't replace it.</string>
     <string name="graphics_jar_cannot">Saved, but not written into options.txt: this version doesn't read the setting.</string>
     <string name="graphics_nothing">Saved. This setting writes nothing into options.txt.</string>
-    <string name="save">Save</string>
+    <string name="save">    <string name="log_button">Log</string>
+    <string name="log_title">Launch log</string>
+    <string name="log_lines_shown">%1$s lines; the end of the log is shown here.</string>
+    <string name="log_empty">No log yet. The first launch writes one.</string>
+    <string name="log_refresh">Refresh</string>
+Save</string>
 This version already has an instance called "%1$s". One install per version is enough.</string>
     <string name="instance_pick_ram">How much RAM</string>
     <string name="instance_ram_auto">Auto</string>

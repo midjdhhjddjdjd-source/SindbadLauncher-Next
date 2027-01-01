@@ -159,7 +159,12 @@
     <string name="graphics_kept_existing">انحفظ. options.txt عنده قيمة من قبل، وهاي الخيار ما يغيّرها.</string>
     <string name="graphics_jar_cannot">انحفظ، بس ما انكتب في options.txt: هذي النسخة ما تقرا هذا الخيار.</string>
     <string name="graphics_nothing">انحفظ. هذا الخيار ما يكتب شي في options.txt.</string>
-    <string name="save">حفظ</string>
+    <string name="save">    <string name="log_button">السجل</string>
+    <string name="log_title">سجل التشغيل</string>
+    <string name="log_lines_shown">%1$s سطر، وآخر السجل معروض هنا.</string>
+    <string name="log_empty">ما في سجل بعد. أول تشغيل يكتب واحد.</string>
+    <string name="log_refresh">تحديث</string>
+حفظ</string>
 هذي النسخة عندها تثبيت اسمه «%1$s». التثبيت الواحد يكفي للنسخة الوحدة.</string>
     <string name="instance_pick_ram">مقدار الرام</string>
     <string name="instance_ram_auto">تلقائي</string>

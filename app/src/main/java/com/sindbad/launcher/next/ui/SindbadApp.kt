@@ -47,6 +47,7 @@ import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstanceSettingsScreen
+import com.sindbad.launcher.next.ui.logs.LogScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.launch.LaunchScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
@@ -65,7 +66,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Settings }
+private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Log, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -77,6 +78,7 @@ fun SindbadApp() {
     val runtimeController = remember { RuntimeController(context) }
     var planInstance by remember { mutableStateOf("") }
     var settingsInstance by remember { mutableStateOf("") }
+    var logInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }
     val current = stack.last()
@@ -163,6 +165,10 @@ fun SindbadApp() {
                         settingsInstance = instanceId
                         push(Destination.InstanceSettings)
                     },
+                    onOpenLog = { instanceId ->
+                        logInstance = instanceId
+                        push(Destination.Log)
+                    },
                     onLaunch = { instanceId ->
                         planInstance = instanceId
                         push(Destination.Launch)
@@ -172,6 +178,12 @@ fun SindbadApp() {
                 Destination.InstanceSettings -> InstanceSettingsScreen(
                     store = store,
                     instanceId = settingsInstance,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+                )
+
+                Destination.Log -> LogScreen(
+                    store = store,
+                    instanceId = logInstance,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
