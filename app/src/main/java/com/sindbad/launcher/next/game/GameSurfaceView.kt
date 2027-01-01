@@ -21,7 +21,10 @@ import com.movtery.zalithlauncher.bridge.ZLBridge
  * and a tap is a button press and release - the same shape the old tree sent.
  */
 @SuppressLint("ViewConstructor")
-class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
+class GameSurfaceView(
+    context: Context,
+    private val onReady: () -> Unit,
+) : SurfaceView(context), SurfaceHolder.Callback {
 
     init {
         holder.addCallback(this)
@@ -31,6 +34,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         ZLBridge.setupBridgeWindow(holder.surface)
+        // The bridge has the window now; the launch screen may start the JVM.
+        onReady()
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {

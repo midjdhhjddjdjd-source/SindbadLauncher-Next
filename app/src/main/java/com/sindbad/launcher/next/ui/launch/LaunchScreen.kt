@@ -35,6 +35,9 @@ import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.PlanPreview
 import com.sindbad.launcher.next.data.LaunchAttempt
 import com.sindbad.launcher.next.data.LaunchClient
+import com.sindbad.launcher.next.data.LaunchProtocol
+import com.sindbad.launcher.next.game.GameActivity
+import com.sindbad.launcher.next.game.SurfaceGate
 import com.sindbad.launcher.next.data.LaunchPlanner
 import com.sindbad.launcher.next.data.LaunchResult
 import com.sindbad.launcher.next.ui.components.Blame
@@ -76,6 +79,10 @@ fun LaunchScreen(
     var planPreview by remember { mutableStateOf<PlanPreview?>(null) }
     var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var result by remember { mutableStateOf<LaunchResult?>(null) }
+    // Set when the window never appeared. A JVM started without a Surface is the one
+    // failure this build used to walk into blind, so it is refused here rather than
+    // launched and left to die asking for a context.
+    var windowMissing by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(true) }
 
     // The notification permission is asked for once at first open, in MainActivity, not
@@ -92,6 +99,34 @@ fun LaunchScreen(
                 runtimeWarnings = planned.runtimeWarnings
                 // Written before the handover: if the launch process dies inside
                 // the launch, this is the only thing left saying it was tried.
+                LaunchAttempt.record(
+                    appContext,
+                    instanceId,
+                    stage = null,
+                    step = "opening the game window",
+                )
+                // The window first. The activity writes the gate once EGL has the
+                // Surface; only then does the JVM start, which is the old tree's rule
+                // and the reason a first frame ever arrives.
+                SurfaceGate.clear(appContext)
+                val opened = runCatching {
+                    appContext.startActivity(
+                        Intent(appContext, GameActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .putExtra(LaunchProtocol.EXTRA_INSTANCE, instanceId),
+                    )
+                }.isSuccess
+                val deadline = System.currentTimeMillis() + WINDOW_WAIT_MS
+                while (opened && !SurfaceGate.isReady(appContext) &&
+                    System.currentTimeMillis() < deadline
+                ) {
+                    delay(50)
+                }
+                if (!opened || !SurfaceGate.isReady(appContext)) {
+                    windowMissing = true
+                    running = false
+                    return@LaunchedEffect
+                }
                 LaunchAttempt.record(
                     appContext,
                     instanceId,
@@ -150,6 +185,28 @@ fun LaunchScreen(
                     ),
                     retryText = stringResource(R.string.plan_action_runtimes),
                     onRetry = onOpenRuntimes,
+                )
+            }
+
+            if (windowMissing) {
+                FailureCard(
+                    context = appContext,
+                    title = stringResource(R.string.no_frame_title),
+                    blame = Blame.App,
+                    message = stringResource(
+                        R.string.no_frame_body,
+                        planPreview?.rendererId ?: "ltw",
+                    ),
+                    report = launchReport(
+                        appContext = appContext,
+                        instanceId = instanceId,
+                        plan = planPreview,
+                        headline = stringResource(R.string.no_frame_title),
+                        message = stringResource(R.string.no_frame_body, "ltw"),
+                        logPath = LaunchProtocol.logPath(appContext, instanceId).path,
+                        stage = "opening the game window",
+                        warnings = runtimeWarnings,
+                    ),
                 )
             }
 
@@ -341,3 +398,5 @@ private fun launchReport(
     )
 }
 
+/** How long the launch waits for the game window before refusing to start the JVM. */
+private const val WINDOW_WAIT_MS = 5_000L
