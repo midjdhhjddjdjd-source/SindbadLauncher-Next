@@ -213,6 +213,7 @@ private fun CreateInstanceDialog(
     onDismiss: () -> Unit,
     onCreate: (String, String) -> Unit,
 ) {
+    val appContext = LocalContext.current
     var name by remember { mutableStateOf("") }
     var version by remember { mutableStateOf(defaultVersion) }
     val canCreate = name.isNotBlank() && version.isNotBlank()
@@ -238,12 +239,12 @@ private fun CreateInstanceDialog(
                 )
                 if (error != null) {
                     FailureCard(
-                        context = LocalContext.current,
+                        context = appContext,
                         title = stringResource(R.string.instances_create_error_title),
                         blame = Blame.App,
                         message = error,
                         report = diagnosticReport(
-                            context = LocalContext.current,
+                            context = appContext,
                             area = "create instance",
                             headline = stringResource(R.string.instances_create_error_title),
                             message = error,
