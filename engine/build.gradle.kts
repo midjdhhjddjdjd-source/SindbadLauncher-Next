@@ -2,11 +2,12 @@
 // resources. That is deliberate, and it is what lets the contract checks run on a
 // plain JVM in CI instead of needing an emulator.
 //
-// The Kotlin version here must track `kotlin` in gradle/libs.versions.toml. It is
-// written out rather than taken from the catalog because this module is not applied
-// through the root build file.
+// The Kotlin plugin comes from the build classpath, which the root project already
+// puts there, so no version is declared here: declaring one is rejected as soon as
+// the plugin is already on the classpath. The version in use is the one in
+// gradle/libs.versions.toml, which the root build resolves.
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "2.4.21"
+    id("org.jetbrains.kotlin.jvm")
 }
 
 java {
