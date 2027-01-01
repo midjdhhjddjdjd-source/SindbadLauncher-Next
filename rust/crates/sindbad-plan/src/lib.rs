@@ -155,6 +155,139 @@ pub fn required_java_major(version: &VersionJson) -> u32 {
         .unwrap_or(DEFAULT_JAVA_MAJOR)
 }
 
+/// `R` for a modern runtime, `R/jre` for a JDK 8 layout.
+fn runtime_base(runtime: &InstalledRuntime) -> PathBuf {
+    if runtime.manifest.jdk8 {
+        runtime.root.join("jre")
+    } else {
+        runtime.root.clone()
+    }
+}
+
+/// Candidate directory names for one segment of the runtime's arch string.
+/// `x86` is the one arch that is not named after itself in a JRE.
+fn arch_candidates(segment: &str) -> Vec<String> {
+    match segment {
+        "x86" | "i386" | "i486" | "i586" | "i686" => {
+            vec!["i386".into(), "i486".into(), "i586".into(), "x86".into()]
+        }
+        other => vec![other.to_string()],
+    }
+}
+
+/// The directory the runtime's libraries live in: `libDir` in the contract, which
+/// is `R` (or `R/jre`) plus `/lib/<arch>`.
+///
+/// `<arch>` is resolved by walking the arch string segment by segment against
+/// `lib/<segment>`, with x86 mapped to the i386/i486/i586 paths first. When no
+/// segment matches a real directory the answer is plain `lib`, not a failure: an
+/// unknown arch should still produce a plan, and a missing library then names
+/// itself instead of dlopen failing blind.
+pub fn runtime_lib_dir(runtime: &InstalledRuntime) -> PathBuf {
+    let base = runtime_base(runtime);
+    let lib = base.join("lib");
+    let arch = runtime.manifest.arch.clone();
+
+    // The whole arch string first, then its segments, then the aliases.
+    let mut candidates: Vec<String> = Vec::new();
+    let whole: String = arch
+        .chars()
+        .map(|c| if c == '-' { '_' } else { c })
+        .collect();
+    if !whole.is_empty() {
+        candidates.push(whole.clone());
+    }
+    for segment in whole.split('_').filter(|segment| !segment.is_empty()) {
+        for candidate in arch_candidates(segment) {
+            if !candidates.contains(&candidate) {
+                candidates.push(candidate);
+            }
+        }
+    }
+    for candidate in candidates {
+        let path = lib.join(&candidate);
+        if path.is_dir() {
+            return path;
+        }
+    }
+    lib
+}
+
+/// The runtime libraries, in the order the executor must dlopen them.
+///
+/// Every path is present in the list even when the file is not on disk: the
+/// engine reports the exact missing file, which is the whole point of naming them
+/// here instead of letting dlopen fail with a bare handle.
+pub fn dlopen_libraries(runtime: &InstalledRuntime) -> Vec<String> {
+    let lib_dir = runtime_lib_dir(runtime);
+    let mut libraries = Vec::with_capacity(10);
+
+    let jli = {
+        let nested = lib_dir.join("jli").join("libjli.so");
+        if nested.is_file() {
+            nested
+        } else {
+            lib_dir.join("libjli.so")
+        }
+    };
+    libraries.push(jli);
+
+    let jvm = {
+        let server = lib_dir.join("server").join("libjvm.so");
+        if server.is_file() {
+            server
+        } else {
+            lib_dir.join("client").join("libjvm.so")
+        }
+    };
+    libraries.push(jvm);
+
+    for name in [
+        "libfreetype.so",
+        "libverify.so",
+        "libjava.so",
+        "libnet.so",
+        "libnio.so",
+        "libawt.so",
+        "libawt_headless.so",
+        "libfontmanager.so",
+    ] {
+        libraries.push(lib_dir.join(name));
+    }
+
+    libraries
+        .into_iter()
+        .map(|path| path.to_string_lossy().to_string())
+        .collect()
+}
+
+/// Exactly one directory: the runtime root, swept recursively by the executor.
+pub fn dlopen_all_under(runtime: &InstalledRuntime) -> Vec<String> {
+    vec![runtime.root.to_string_lossy().to_string()]
+}
+
+/// Every `*.so` below `root`, sorted. The old code used filesystem order, which
+/// makes a failure impossible to reproduce; this is the sorted form.
+pub fn sorted_so_files(root: &Path) -> Vec<String> {
+    fn walk(dir: &Path, found: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path.extension().map(|ext| ext == "so").unwrap_or(false) {
+                found.push(path.to_string_lossy().to_string());
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(root, &mut found);
+    found.sort();
+    found
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlanAccount {
     pub username: String,
@@ -192,14 +325,16 @@ pub struct PlanInputs {
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
     pub runtime_bound_env: Vec<String>,
+    /// Loaded after the runtime libraries and before the working directory
+    /// changes. Today that is `libopenal.so` from the app's native library
+    /// directory.
+    pub engine_libraries: Vec<String>,
+    /// Applied last: every library is loaded before the chdir, never the reverse.
     pub cwd: String,
     pub log_path: String,
     pub marker_dir: String,
     pub launch_record_path: String,
     pub jna_library_path: String,
-    /// Supplied until the engine's ordered rule for these is in the contract.
-    pub dlopen_libraries: Vec<String>,
-    pub dlopen_all_under: Vec<String>,
     pub offline_account_login: bool,
     pub enable_touch_proxy: bool,
     pub fpe_emulator_mod_detected: bool,
@@ -254,6 +389,11 @@ pub struct PlanExec {
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
     pub runtime_bound_env: Vec<String>,
+    /// Loaded after the runtime libraries and before the working directory
+    /// changes. Today that is `libopenal.so` from the app's native library
+    /// directory.
+    pub engine_libraries: Vec<String>,
+    /// Applied last: every library is loaded before the chdir, never the reverse.
     pub cwd: String,
     pub log_path: String,
     pub marker_dir: String,
@@ -317,8 +457,8 @@ pub fn build_plan(
             arch: runtime.manifest.arch.clone(),
             classpath: inputs.classpath.clone(),
             jna_library_path: inputs.jna_library_path.clone(),
-            dlopen_libraries: inputs.dlopen_libraries.clone(),
-            dlopen_all_under: inputs.dlopen_all_under.clone(),
+            dlopen_libraries: dlopen_libraries(runtime),
+            dlopen_all_under: dlopen_all_under(runtime),
         },
         files: PlanFiles {
             assets_dir: inputs.assets_dir.clone(),
@@ -346,6 +486,7 @@ pub fn build_plan(
             args: inputs.args.clone(),
             env: inputs.env.clone(),
             runtime_bound_env: inputs.runtime_bound_env.clone(),
+            engine_libraries: inputs.engine_libraries.clone(),
             cwd: inputs.cwd.clone(),
             log_path: inputs.log_path.clone(),
             marker_dir: inputs.marker_dir.clone(),
@@ -427,13 +568,13 @@ mod tests {
             args: vec!["-Xmx1024M".to_string(), "net.minecraft.client.main.Main".to_string()],
             env: BTreeMap::from([("SINDBAD_LAUNCH_MARKERS".to_string(), "/m".to_string())]),
             runtime_bound_env: vec!["LD_LIBRARY_PATH".to_string()],
+            engine_libraries: vec!["/data/app/lib/arm64/libopenal.so".to_string()],
             cwd: "/i/minecraft".to_string(),
             log_path: "/i/logs/latest.log".to_string(),
             marker_dir: "/i/markers".to_string(),
             launch_record_path: "/i/launch.json".to_string(),
             jna_library_path: "/i/jna".to_string(),
-            dlopen_libraries: vec!["/i/runtimes/jre21/lib/libjvm.so".to_string()],
-            dlopen_all_under: vec![],
+
             offline_account_login: false,
             enable_touch_proxy: true,
             fpe_emulator_mod_detected: false,
@@ -544,5 +685,206 @@ mod tests {
         let error = build_plan(&target(), &version_json(), &inputs(root.clone())).unwrap_err();
         assert!(matches!(error, PlanError::NoRuntime { required: 21, .. }));
         fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod dlopen_tests {
+    use super::*;
+    use std::io::Write;
+
+    fn target() -> LaunchTarget {
+        let mut config =
+            sindbad_instance::InstanceConfig::create("لعبة", "26.4.1", 3000, "").unwrap();
+        config.version_dir_name = sindbad_instance::slug("لعبة");
+        let layout = sindbad_instance::InstanceLayout::new("/data/instances/لعبة");
+        config.launch_target(&layout, sindbad_instance::VersionType::Release, 100)
+    }
+
+    fn version_json() -> VersionJson {
+        VersionJson::parse(
+            r#"{"id":"26.4.1","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21},"libraries":[]}"#,
+        )
+        .unwrap()
+    }
+
+    fn inputs(runtimes_root: PathBuf) -> PlanInputs {
+        PlanInputs {
+            launch_id: "launch-1".to_string(),
+            runtimes_root,
+            device_total_ram_mb: 3000,
+            screen_width: 2400,
+            screen_height: 1080,
+            global_resolution_ratio: 100,
+            assets_dir: "/i/assets".to_string(),
+            natives_dir: "/i/natives".to_string(),
+            lwjgl_natives_dir: "/i/lwjgl".to_string(),
+            lwjgl_version: "3.4.3".to_string(),
+            resolv_conf: "/i/resolv.conf".to_string(),
+            classpath: vec!["/i/a.jar".to_string()],
+            renderer: PlanRenderer {
+                id: "egl".to_string(),
+                plugin_path: None,
+                egl_library: None,
+                gl_library: None,
+                driver: None,
+            },
+            account: PlanAccount {
+                username: "Moza".to_string(),
+                uuid: "uuid".to_string(),
+                token_substituted: true,
+            },
+            args: vec!["-Xmx1024M".to_string()],
+            env: BTreeMap::new(),
+            runtime_bound_env: vec!["LD_LIBRARY_PATH".to_string()],
+            engine_libraries: vec!["/data/app/lib/arm64/libopenal.so".to_string()],
+            cwd: "/i".to_string(),
+            log_path: "/i/logs/latest.log".to_string(),
+            marker_dir: "/i/markers".to_string(),
+            launch_record_path: "/i/launch.json".to_string(),
+            jna_library_path: "/i/jna".to_string(),
+            offline_account_login: false,
+            enable_touch_proxy: true,
+            fpe_emulator_mod_detected: false,
+            use_local_language: true,
+            has_vulkan_backend: false,
+        }
+    }
+
+    fn root(name: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("sindbad-dlopen-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn runtime(root: &Path, id: &str, major: u32, arch: &str, jdk8: bool) -> InstalledRuntime {
+        let dir = root.join(id);
+        fs::create_dir_all(&dir).unwrap();
+        let mut file = fs::File::create(dir.join(RUNTIME_MANIFEST)).unwrap();
+        write!(
+            file,
+            r#"{{"id":"{id}","java_major":{major},"arch":"{arch}","jdk8":{jdk8}}}"#
+        )
+        .unwrap();
+        InstalledRuntime {
+            manifest: RuntimeManifest {
+                id: id.to_string(),
+                java_major: major,
+                arch: arch.to_string(),
+                jdk8,
+                pack_sha256: None,
+                installed_at: None,
+                source: None,
+            },
+            root: dir,
+        }
+    }
+
+    fn touch(path: &Path) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::File::create(path).unwrap();
+    }
+
+    #[test]
+    fn the_lib_dir_is_lib_plus_the_arch_and_jre_for_jdk8() {
+        let base = root("libdir");
+        let modern = runtime(&base, "jre21", 21, "aarch64", false);
+        fs::create_dir_all(modern.root.join("lib/aarch64")).unwrap();
+        assert!(runtime_lib_dir(&modern).ends_with("jre21/lib/aarch64"));
+
+        let eight = runtime(&base, "jre8", 8, "aarch64", true);
+        fs::create_dir_all(eight.root.join("jre/lib/aarch64")).unwrap();
+        assert!(runtime_lib_dir(&eight).ends_with("jre8/jre/lib/aarch64"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn x86_prefers_the_i386_directory_and_an_unknown_arch_falls_back_to_lib() {
+        let base = root("arch");
+        let x86 = runtime(&base, "jre8", 8, "x86", false);
+        fs::create_dir_all(x86.root.join("lib/i386")).unwrap();
+        assert!(runtime_lib_dir(&x86).ends_with("jre8/lib/i386"));
+
+        let odd = runtime(&base, "jre17", 17, "sparc", false);
+        fs::create_dir_all(odd.root.join("lib")).unwrap();
+        assert!(runtime_lib_dir(&odd).ends_with("jre17/lib"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_dlopen_order_is_the_contract_order() {
+        let base = root("order");
+        let rt = runtime(&base, "jre21", 21, "aarch64", false);
+        let lib = rt.root.join("lib/aarch64");
+        fs::create_dir_all(&lib).unwrap();
+        touch(&lib.join("jli/libjli.so"));
+        touch(&lib.join("server/libjvm.so"));
+
+        let list = dlopen_libraries(&rt);
+        assert_eq!(list.len(), 10);
+        assert!(list[0].ends_with("lib/aarch64/jli/libjli.so"), "{}", list[0]);
+        assert!(list[1].ends_with("lib/aarch64/server/libjvm.so"), "{}", list[1]);
+        for (index, name) in [
+            "libfreetype.so",
+            "libverify.so",
+            "libjava.so",
+            "libnet.so",
+            "libnio.so",
+            "libawt.so",
+            "libawt_headless.so",
+            "libfontmanager.so",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert!(list[index + 2].ends_with(name), "{}", list[index + 2]);
+        }
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_flat_runtime_uses_the_flat_paths_and_client_vm() {
+        let base = root("flat");
+        let rt = runtime(&base, "jre8", 8, "arm", true);
+        let lib = rt.root.join("jre/lib/arm");
+        fs::create_dir_all(&lib).unwrap();
+        touch(&lib.join("libjli.so"));
+        let list = dlopen_libraries(&rt);
+        assert!(list[0].ends_with("jre/lib/arm/libjli.so"));
+        assert!(list[1].ends_with("jre/lib/arm/client/libjvm.so"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn one_sweep_directory_and_a_sorted_so_list() {
+        let base = root("sweep");
+        let rt = runtime(&base, "jre21", 21, "aarch64", false);
+        touch(&rt.root.join("lib/aarch64/libjava.so"));
+        touch(&rt.root.join("lib/aarch64/jli/libjli.so"));
+        touch(&rt.root.join("lib/aarch64/notes.txt"));
+
+        assert_eq!(dlopen_all_under(&rt), vec![rt.root.to_string_lossy().to_string()]);
+
+        let files = sorted_so_files(&rt.root);
+        assert_eq!(files.len(), 2);
+        let mut sorted = files.clone();
+        sorted.sort();
+        assert_eq!(files, sorted);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_plan_carries_the_runtime_libraries_and_the_engine_library() {
+        let base = root("plan");
+        let rt = runtime(&base, "jre21", 21, "aarch64", false);
+        fs::create_dir_all(rt.root.join("lib/aarch64")).unwrap();
+        let plan = build_plan(&target(), &version_json(), &inputs(base.clone())).unwrap();
+        assert_eq!(plan.java.dlopen_libraries.len(), 10);
+        assert_eq!(plan.java.dlopen_all_under, vec![rt.root.to_string_lossy().to_string()]);
+        assert_eq!(plan.exec.engine_libraries.len(), 1);
+        assert!(plan.exec.engine_libraries[0].ends_with("libopenal.so"));
+        fs::remove_dir_all(&base).unwrap();
     }
 }
