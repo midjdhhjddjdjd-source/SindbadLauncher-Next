@@ -1,0 +1,12 @@
+# One line per fixture: file, expected outcome, and for a rejection the phrase the reason must contain.
+# Every invalid fixture is invalid for exactly one reason, so a failure names one thing.
+valid.json	ok
+invalid-schema-version.json	reject	schema version 2 is not the 1 this build understands
+invalid-missing-launch-id.json	reject	missing field 'launch_id'
+invalid-missing-renderer-id.json	reject	missing field 'renderer.id'
+invalid-bound-env-unknown.json	reject	runtime_bound_env' names 'SOMETHING_ELSE'
+invalid-bound-env-duplicate.json	reject	one value, one source
+invalid-empty-args.json	reject	no arguments
+invalid-token-not-substituted.json	reject	token_substituted
+invalid-lwjgl-version.json	reject	must be 3.3.3 or 3.4.3
+invalid-render-width-zero.json	reject	render_width' must be at least 1

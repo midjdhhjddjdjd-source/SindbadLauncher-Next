@@ -42,3 +42,6 @@ tasks.named<Test>("test") {
 tasks.named("check") {
     dependsOn(contractCheck)
 }
+
+// The fixtures are resources of the test source set, beside the sources.
+sourceSets["test"].resources.setSrcDirs(listOf("kotlin/src/test/resources"))

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "launch_id": "fixture-launch-1",
+  "target": {
+    "version_dir_name": "26-4-1",
+    "game_home": "/data/mc"
+  },
+  "java": {
+    "home": "/data/jre21",
+    "runtime_name": "jre21",
+    "is_jdk8": false,
+    "arch": "arm64",
+    "classpath": [
+      "/data/mc/26-4-1/26-4-1.jar"
+    ],
+    "jna_library_path": null,
+    "dlopen_libraries": [
+      "/data/jre21/lib/jli/libjli.so",
+      "/data/jre21/lib/server/libjvm.so",
+      "/data/jre21/lib/libfreetype.so",
+      "/data/jre21/lib/libverify.so",
+      "/data/jre21/lib/libjava.so",
+      "/data/jre21/lib/libnet.so",
+      "/data/jre21/lib/libnio.so",
+      "/data/jre21/lib/libawt.so",
+      "/data/jre21/lib/libawt_headless.so",
+      "/data/jre21/lib/libfontmanager.so"
+    ],
+    "dlopen_all_under": [
+      "/data/jre21"
+    ]
+  },
+  "files": {
+    "merged_manifest_json": "{\"id\":\"26.4.1\"}",
+    "assets_dir": "/data/mc/assets",
+    "natives_dir": "/data/mc/26-4-1/natives",
+    "lwjgl_natives_dir": "/data/components/lwjgl/3.4.3/natives/arm64-v8a",
+    "lwjgl_version": "3.4.3",
+    "resolv_conf": "/data/mc/resolv.conf"
+  },
+  "renderer": {
+    "plugin_path": null,
+    "egl_library": "libEGL.so",
+    "gl_library": "libltw.so",
+    "driver": "turnip"
+  },
+  "derived": {
+    "offline_account_login": false,
+    "enable_touch_proxy": true,
+    "fpe_emulator_mod_detected": false,
+    "use_local_language": true,
+    "device_total_ram_mb": 3000,
+    "screen_width": 2400,
+    "screen_height": 1080,
+    "has_vulkan_backend": true,
+    "render_width": 1920,
+    "render_height": 864
+  },
+  "account": {
+    "username": "Moza",
+    "uuid": "00000000000000000000000000000001",
+    "token_substituted": true
+  },
+  "exec": {
+    "args": [
+      "/data/jre21/bin/java",
+      "-Djava.home=/data/jre21",
+      "-cp",
+      "/data/mc/26-4-1/26-4-1.jar",
+      "net.minecraft.client.main.Main"
+    ],
+    "env": {
+      "JAVA_HOME": "/data/jre21",
+      "PATH": "/data/jre21/bin:/system/bin"
+    },
+    "engine_libraries": [
+      "/data/natives/libopenal.so"
+    ],
+    "runtime_bound_env": [
+      "DALVIK_JAVAVM",
+      "DALVIK_APPLICATION"
+    ],
+    "cwd": "/data/mc",
+    "log_path": "/data/mc/logs/latest_jvm.log",
+    "marker_dir": "/data/cache/launch-markers",
+    "launch_record_path": "/data/cache/launch/record-1.json"
+  }
+}

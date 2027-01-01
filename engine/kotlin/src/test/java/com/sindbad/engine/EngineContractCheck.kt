@@ -489,6 +489,11 @@ fun main() {
         ArgumentCheck.redacted(listOf("--accessToken=abc123")).single() == "--accessToken=" + ArgumentCheck.MASK
     )
 
+    // The checked-in fixtures, the same ones the Rust side runs.
+    val fixtureFailures = Fixtures.failures()
+    check("every plan fixture behaves as its index says", fixtureFailures.isEmpty(), fixtureFailures.joinToString("; "))
+    check("the fixture set has a valid plan and refusals", Fixtures.cases().count { it.expectOk } == 1 && Fixtures.cases().size >= 8)
+
     println()
     if (failures == 0) {
         println("all checks passed")
