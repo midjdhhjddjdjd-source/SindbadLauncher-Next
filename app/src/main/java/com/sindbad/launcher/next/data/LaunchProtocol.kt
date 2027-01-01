@@ -1,0 +1,123 @@
+package com.sindbad.launcher.next.data
+
+import android.content.Context
+import com.sindbad.engine.exec.LaunchRun
+import java.io.File
+import org.json.JSONObject
+
+/**
+ * The contract between the app and the process that runs the JVM.
+ *
+ * The JVM cannot run in the main process: a game that calls `System.exit`, or a
+ * JVM that dies, would take the launcher with it, which is exactly what happened
+ * before this existed. So the launch runs in `:game`, the plan goes in as an
+ * intent extra, and the result comes back as a file. Nothing is shared through a
+ * static, because the two sides are different processes and a static would only
+ * look like it worked.
+ *
+ * The third case is the one that matters most: the child died and wrote nothing.
+ * That is not a crash of the app and not a refusal; it is a launch that ended
+ * without telling us why, and the record the child was writing at every stage is
+ * what gets shown.
+ */
+data class LaunchResult(
+    val kind: Kind,
+    val outcome: String,
+    val exitCode: Int?,
+    val reason: String?,
+    val logPath: String,
+    val stage: String?,
+    val runtimeName: String?,
+    val javaHome: String?,
+    val skippedLibraries: List<String> = emptyList(),
+) {
+    enum class Kind {
+        /** The engine returned an outcome the card can render. */
+        FINISHED,
+
+        /** The engine refused to start the launch at all. */
+        REFUSED,
+
+        /** The child died without writing a result. */
+        DIED,
+    }
+}
+
+object LaunchProtocol {
+
+    const val SCHEMA = 1
+
+    /** The result the child writes, and the app reads. */
+    const val EXTRA_PLAN = "com.sindbad.launcher.next.PLAN"
+    const val EXTRA_INSTANCE = "com.sindbad.launcher.next.INSTANCE"
+
+    fun resultFile(context: Context): File =
+        File(File(context.filesDir, "launch"), "result.json")
+
+    fun clearResult(context: Context) {
+        runCatching { resultFile(context).delete() }
+    }
+
+    /** Written by the child, once, when the engine returns. */
+    fun writeResult(context: Context, instance: String, result: LaunchResult) {
+        val json = JSONObject()
+            .put("schema", SCHEMA)
+            .put("instance", instance)
+            .put("kind", result.kind.name)
+            .put("outcome", result.outcome)
+            .put("exit_code", result.exitCode ?: JSONObject.NULL)
+            .put("reason", result.reason ?: JSONObject.NULL)
+            .put("log_path", result.logPath)
+            .put("stage", result.stage ?: JSONObject.NULL)
+            .put("runtime_name", result.runtimeName ?: JSONObject.NULL)
+            .put("java_home", result.javaHome ?: JSONObject.NULL)
+            .put("skipped_libraries", result.skippedLibraries.joinToString("\u001f"))
+        val file = resultFile(context)
+        file.parentFile?.mkdirs()
+        val temporary = File(file.parentFile, file.name + ".tmp")
+        temporary.writeText(json.toString())
+        temporary.renameTo(file)
+    }
+
+    fun readResult(context: Context): LaunchResult? {
+        val file = resultFile(context)
+        if (!file.isFile) return null
+        val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
+        val kind = runCatching { LaunchResult.Kind.valueOf(json.optString("kind")) }.getOrNull()
+            ?: return null
+        return LaunchResult(
+            kind = kind,
+            outcome = json.optString("outcome", ""),
+            exitCode = if (json.isNull("exit_code")) null else json.optInt("exit_code"),
+            reason = json.optString("reason", "").ifBlank { null },
+            logPath = json.optString("log_path", ""),
+            stage = json.optString("stage", "").ifBlank { null },
+            runtimeName = json.optString("runtime_name", "").ifBlank { null },
+            javaHome = json.optString("java_home", "").ifBlank { null },
+            skippedLibraries = json.optString("skipped_libraries", "")
+                .split('\u001f')
+                .filter { it.isNotBlank() },
+        )
+    }
+
+    /** The result of a child that died without writing one. */
+    fun diedResult(context: Context, instance: String): LaunchResult {
+        val attempt = LaunchAttempt.read(context)
+        return LaunchResult(
+            kind = LaunchResult.Kind.DIED,
+            outcome = "",
+            exitCode = null,
+            reason = attempt?.reason,
+            logPath = "",
+            stage = attempt?.stage,
+            runtimeName = null,
+            javaHome = null,
+        ).also {
+            // The record is the evidence for this case, so it stays until the
+            // person has seen the card: it is cleared when the next attempt starts.
+        }
+    }
+
+    /** The engine's stage names, so the record and the log agree. */
+    fun stageName(stage: LaunchRun.Stage?): String = stage?.name ?: "PREPARING"
+}

@@ -27,46 +27,50 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.sindbad.engine.LaunchOutcome
-import com.sindbad.engine.exec.LaunchRun
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.core.PlanPreview
 import com.sindbad.launcher.next.data.LaunchAttempt
+import com.sindbad.launcher.next.data.LaunchClient
 import com.sindbad.launcher.next.data.LaunchPlanner
-import com.sindbad.launcher.next.data.LaunchRunner
-import com.sindbad.launcher.next.ui.components.Panel
+import com.sindbad.launcher.next.data.LaunchResult
+import com.sindbad.launcher.next.ui.components.Blame
+import com.sindbad.launcher.next.ui.components.FailureCard
 import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.components.ShareErrorButton
-import com.sindbad.launcher.next.ui.components.StackedRow
 import com.sindbad.launcher.next.ui.components.diagnosticReport
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import java.io.File
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /**
  * One launch attempt, and what it came to.
  *
- * The stage line comes from the engine as it works, so this screen shows the
- * engine's order rather than a copy of it. The result is rendered as one of the
- * five outcomes, with a host failure to start kept separate: a plan that is fine
- * and an app that cannot start it are different things, and a person reading this
- * needs to know which one they have.
+ * The launch itself runs in the `:game` process, so this screen never starts a
+ * JVM: it hands the plan over and renders the answer. There are three answers,
+ * and each gets its own card: an outcome, a refusal to start, and a launch
+ * process that went without writing anything, which shows the last stage the
+ * child recorded.
  */
 @Composable
 fun LaunchScreen(
     planner: LaunchPlanner,
-    runner: LaunchRunner,
     instanceId: String,
     onBack: () -> Unit,
+    onOpenRuntimes: () -> Unit,
 ) {
     val appContext = LocalContext.current
-    var stage by remember { mutableStateOf<LaunchRun.Stage?>(null) }
-    var result by remember { mutableStateOf<LaunchRun.Result?>(null) }
+    var stageName by remember { mutableStateOf<String?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
-    var planPreview by remember { mutableStateOf<com.sindbad.launcher.next.core.PlanPreview?>(null) }
+    var planPreview by remember { mutableStateOf<PlanPreview?>(null) }
     var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
-    var hostRefusal by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<LaunchResult?>(null) }
     var running by remember { mutableStateOf(true) }
 
     LaunchedEffect(instanceId) {
@@ -77,44 +81,30 @@ fun LaunchScreen(
             is LaunchPlanner.Outcome.Ready -> {
                 planPreview = planned.plan
                 runtimeWarnings = planned.runtimeWarnings
-                // Written before the handover: if the process dies inside the
-                // launch, this is the only thing left saying it was tried.
+                // Written before the handover: if the launch process dies inside
+                // the launch, this is the only thing left saying it was tried.
                 LaunchAttempt.record(
                     appContext,
                     instanceId,
                     stage = null,
-                    step = "handing the plan to the engine",
+                    step = "handing the plan to the launch process",
                 )
-                val attempt = withContext(Dispatchers.IO) {
-                    runCatching {
-                        runner.run(planned.planJson, instanceId, onStage = { update ->
-                            // FINISHED is the engine's "I am returning", not a step
-                            // the launch got through. Reporting it as the stage
-                            // reached would say a launch completed next to the
-                            // failure that stopped it, so the last working stage is
-                            // what this keeps.
-                            if (update != LaunchRun.Stage.FINISHED) {
-                                main.post { stage = update }
-                            }
-                        })
+                // The child writes the record at every stage, so the panel can say
+                // where the launch is while it runs, without a callback across
+                // processes.
+                val watcher = launch {
+                    while (isActive) {
+                        stageName = LaunchAttempt.read(appContext)?.stage ?: stageName
+                        delay(500)
                     }
                 }
-                attempt.exceptionOrNull()?.let { error ->
-                    hostRefusal = error.message ?: error.toString()
-                    LaunchAttempt.record(
-                        appContext,
-                        instanceId,
-                        stage,
-                        step = "the engine threw before returning",
-                        reason = hostRefusal,
-                    )
+                val answered = suspendCancellableCoroutine<LaunchResult> { continuation ->
+                    LaunchClient(appContext).launch(planned.planJson, instanceId) { outcome ->
+                        main.post { if (continuation.isActive) continuation.resume(outcome) }
+                    }
                 }
-                result = attempt.getOrNull()
-                if (result != null) {
-                    // The engine returned something the card can show, so the
-                    // record is not owed to the next start.
-                    LaunchAttempt.clear(appContext)
-                }
+                watcher.cancel()
+                result = answered
             }
         }
         running = false
@@ -130,174 +120,179 @@ fun LaunchScreen(
             verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
         ) {
             if (running) {
-                Panel {
-                    Text(
-                        text = stringResource(R.string.launch_running),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    stage?.let { current ->
-                        Text(
-                            text = stageLabel(current),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
+                RunningPanel(stageName)
             }
 
             planRefusal?.let { reason ->
-                Panel {
-                    Text(
-                        text = stringResource(R.string.plan_refused),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        text = reason,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.launch_refused_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                FailureCard(
+                    context = appContext,
+                    title = stringResource(R.string.plan_refused),
+                    blame = Blame.Setup,
+                    message = reason,
+                    report = launchReport(
+                        appContext = appContext,
+                        instanceId = instanceId,
+                        plan = planPreview,
+                        headline = stringResource(R.string.plan_refused),
+                        message = reason,
+                        logPath = "",
+                        stage = null,
+                        warnings = runtimeWarnings,
+                    ),
+                    retryText = stringResource(R.string.plan_action_runtimes),
+                    onRetry = onOpenRuntimes,
+                )
             }
 
-            hostRefusal?.let { reason ->
-                Panel {
-                    Text(
-                        text = stringResource(R.string.launch_refused_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        text = stringResource(R.string.launch_refused_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
-                        text = reason,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-
-            when (val outcome = result) {
-                null -> Unit
-                is LaunchRun.Result.Refused -> Panel {
-                    Text(
-                        text = stringResource(R.string.launch_refused_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        text = stringResource(R.string.launch_refused_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
-                        text = outcome.reason,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.launch_refused_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    StackedRow(stringResource(R.string.launch_log), outcome.logPath)
-                    ShareLogButton(appContext, outcome.logPath)
-                    ShareErrorButton(
-                        appContext,
-                        launchReport(
-                            context = appContext,
+            result?.let { answered ->
+                when (answered.kind) {
+                    LaunchResult.Kind.DIED -> FailureCard(
+                        context = appContext,
+                        title = stringResource(R.string.launch_died_title),
+                        blame = Blame.App,
+                        message = stringResource(R.string.launch_died_body) + " " +
+                            (answered.stage ?: "—"),
+                        report = launchReport(
+                            appContext = appContext,
                             instanceId = instanceId,
                             plan = planPreview,
-                            headline = stringResource(R.string.launch_refused_title),
-                            reason = outcome.reason,
-                            logPath = outcome.logPath,
-                            stage = stage?.name,
+                            headline = stringResource(R.string.launch_died_title),
+                            message = answered.reason ?: "",
+                            logPath = answered.logPath,
+                            stage = answered.stage,
                             warnings = runtimeWarnings,
                         ),
                     )
+
+                    LaunchResult.Kind.REFUSED -> FailureCard(
+                        context = appContext,
+                        title = stringResource(R.string.launch_refused_title),
+                        blame = Blame.App,
+                        message = answered.reason ?: "",
+                        report = launchReport(
+                            appContext = appContext,
+                            instanceId = instanceId,
+                            plan = planPreview,
+                            headline = stringResource(R.string.launch_refused_title),
+                            message = answered.reason ?: "",
+                            logPath = answered.logPath,
+                            stage = answered.stage,
+                            warnings = runtimeWarnings,
+                        ),
+                    )
+
+                    LaunchResult.Kind.FINISHED -> {
+                        val headline = outcomeTitle(answered.outcome)
+                        val report = launchReport(
+                            appContext = appContext,
+                            instanceId = instanceId,
+                            plan = planPreview,
+                            headline = headline,
+                            message = outcomeDetail(answered),
+                            logPath = answered.logPath,
+                            stage = answered.stage,
+                            warnings = runtimeWarnings,
+                        )
+                        if (answered.outcome == "DrewAFrameExitedCleanly") {
+                            OutcomePanel(headline, answered, report)
+                        } else {
+                            FailureCard(
+                                context = appContext,
+                                title = headline,
+                                blame = Blame.App,
+                                message = outcomeDetail(answered),
+                                report = report,
+                            )
+                        }
+                    }
                 }
 
-                is LaunchRun.Result.Finished -> {
-                    val finished = outcome
-                    Panel {
-                        val (title, body) = describe(finished)
-                        val drawn = finished.outcome is LaunchOutcome.DrewAFrameExitedCleanly
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (drawn) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                        )
-                        body?.let { text ->
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                        StackedRow(stringResource(R.string.launch_log), finished.logPath)
-                        finished.exitCode?.let { code ->
-                            Text(
-                                text = ltrNumber("$code"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                        ShareLogButton(appContext, finished.logPath)
-                        ShareErrorButton(
-                            appContext,
-                            launchReport(
-                                context = appContext,
-                                instanceId = instanceId,
-                                plan = planPreview,
-                                headline = title,
-                                reason = body,
-                                logPath = finished.logPath,
-                                stage = stage?.name,
-                                warnings = runtimeWarnings,
-                                skippedLibraries = finished.skippedLibraries,
-                            ),
-                        )
-                    }
+                if (answered.logPath.isNotBlank()) {
+                    ShareLogButton(appContext, answered.logPath)
                 }
             }
         }
     }
 }
 
+/** The stage line while the launch runs. */
+@Composable
+private fun RunningPanel(stage: String?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.launch_running),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stageLabel(stage),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The record stores the engine's stage names; the panel shows them in the app's language. */
+@Composable
+private fun stageLabel(stage: String?): String = when (stage) {
+    "PARSING" -> stringResource(R.string.stage_parsing)
+    "BINDING_HANDLES" -> stringResource(R.string.stage_binding)
+    "ENVIRONMENT" -> stringResource(R.string.stage_environment)
+    "LIBRARIES" -> stringResource(R.string.stage_libraries)
+    "WORKING_DIRECTORY" -> stringResource(R.string.stage_working_directory)
+    "STARTING" -> stringResource(R.string.stage_starting)
+    "FINISHED" -> stringResource(R.string.stage_finished)
+    "PREPARING" -> stringResource(R.string.launch_running)
+    else -> stage ?: stringResource(R.string.launch_running)
+}
+
+@Composable
+private fun outcomeTitle(outcome: String): String = stringResource(
+    when (outcome) {
+        "DrewAFrameExitedCleanly" -> R.string.outcome_ok
+        "Crashed" -> R.string.outcome_crashed
+        "DiedBeforeAFrame" -> R.string.outcome_died
+        "Cancelled" -> R.string.outcome_cancelled
+        else -> R.string.outcome_rejected
+    },
+)
+
+@Composable
+private fun outcomeDetail(answered: LaunchResult): String {
+    val exit = answered.exitCode ?: return ""
+    return ltrNumber("$exit")
+}
+
+/** A launch that drew a frame: the one outcome that is not a failure. */
+@Composable
+private fun OutcomePanel(headline: String, answered: LaunchResult, report: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = headline,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        answered.stage?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        ShareErrorButton(LocalContext.current, report)
+    }
+}
+
 /** The launch facts that go on top of the shared report block. */
 private fun launchReport(
-    context: Context,
+    appContext: Context,
     instanceId: String,
-    plan: com.sindbad.launcher.next.core.PlanPreview?,
+    plan: PlanPreview?,
     headline: String,
-    reason: String?,
+    message: String,
     logPath: String,
     stage: String?,
     warnings: List<String> = emptyList(),
-    skippedLibraries: List<String> = emptyList(),
 ): String {
     val extra = buildString {
         plan?.let {
@@ -309,7 +304,6 @@ private fun launchReport(
             )
         }
         stage?.let { appendLine("Stage reached: " + it) }
-        skippedLibraries.forEach { appendLine("Skipped library: " + it) }
         appendLine(
             "Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath,
         )
@@ -318,57 +312,17 @@ private fun launchReport(
         context = appContext,
         area = "launch of " + instanceId,
         headline = headline,
-        message = reason.orEmpty(),
+        message = message,
         extra = extra,
         warnings = warnings,
     )
 }
 
-@Composable
-private fun stageLabel(stage: LaunchRun.Stage): String = stringResource(
-    when (stage) {
-        LaunchRun.Stage.PARSING -> R.string.stage_parsing
-        LaunchRun.Stage.BINDING_HANDLES -> R.string.stage_binding
-        LaunchRun.Stage.ENVIRONMENT -> R.string.stage_environment
-        LaunchRun.Stage.LIBRARIES -> R.string.stage_libraries
-        LaunchRun.Stage.WORKING_DIRECTORY -> R.string.stage_working_directory
-        LaunchRun.Stage.STARTING -> R.string.stage_starting
-        LaunchRun.Stage.FINISHED -> R.string.stage_finished
-    },
-)
-
-/** The headline and, when it helps, the sentence under it. */
-@Composable
-private fun describe(finished: LaunchRun.Result.Finished): Pair<String, String?> =
-    when (val outcome = finished.outcome) {
-        is LaunchOutcome.DrewAFrameExitedCleanly ->
-            stringResource(R.string.outcome_ok) to null
-
-        is LaunchOutcome.Crashed ->
-            stringResource(R.string.outcome_crashed) to
-                ltrNumber("${outcome.exitCode}") + (if (outcome.isSignal) " (signal)" else "")
-
-        is LaunchOutcome.DiedBeforeAFrame ->
-            stringResource(R.string.outcome_died) to ltrNumber("${outcome.exitCode}")
-
-        is LaunchOutcome.Cancelled -> stringResource(R.string.outcome_cancelled) to null
-
-        is LaunchOutcome.PlanRejected ->
-            stringResource(R.string.outcome_rejected) to outcome.reason
-    }
-
 /**
- * Share the log as a file, not as a path.
- *
- * A path is a string the receiver cannot open, and the share sheet even labels it
- * as text. The file goes out as a content URI the receiver can read, which is what
- * "send me the log" means. When no log was written, which is exactly the case for
- * a launch that never reached the JVM, there is nothing to send and the screen
- * says so instead of offering a button that hands over a dead path.
+ * Share the log as a file, not as a path, and say so when there is none.
  */
 @Composable
 private fun ShareLogButton(appContext: Context, logPath: String) {
-    if (logPath.isBlank()) return
     val file = remember(logPath) { File(logPath) }
     if (!file.isFile) {
         Text(
@@ -384,8 +338,7 @@ private fun ShareLogButton(appContext: Context, logPath: String) {
             val authority = appContext.packageName + ".fileprovider"
             val uri = runCatching {
                 FileProvider.getUriForFile(appContext, authority, file)
-            }.getOrNull()
-            if (uri == null) return@Button
+            }.getOrNull() ?: return@Button
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -406,4 +359,3 @@ private fun ShareLogButton(appContext: Context, logPath: String) {
         )
     }
 }
-

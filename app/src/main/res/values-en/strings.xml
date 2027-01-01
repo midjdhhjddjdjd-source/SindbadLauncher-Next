@@ -105,6 +105,8 @@
     <string name="launch_share_log">Share log</string>
     <string name="launch_log_missing">No log was written for this attempt, so there is nothing to send.</string>
     <string name="launch_share_error">Share this error</string>
+    <string name="launch_died_title">The launch ended without a result</string>
+    <string name="launch_died_body">The launch process went without returning an outcome. That is not a fault in your setup. The last stage it reached:</string>
     <string name="failure_blame_app">This is a gap or a bug in the app, not in your device.</string>
     <string name="failure_blame_setup">This is about your setup on this device, and there is something you can do.</string>
     <string name="failure_blame_connection">This is about the connection, not the app.</string>
