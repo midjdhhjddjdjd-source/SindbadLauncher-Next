@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/midjdhhjddjdjd-source/SindbadLauncher-Next/engine/contract/launch_plan.schema.json",
+  "title": "Sindbad LaunchPlan",
+  "description": "The one contract between the Rust core and the Kotlin launch engine. Written by Rust, read and validated by the engine. Every field is filled by Rust except the keys named in exec.runtime_bound_env, which by their nature can only be bound by the host process at exec time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "launch_id",
+    "target",
+    "java",
+    "files",
+    "renderer",
+    "derived",
+    "account",
+    "exec"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Required. The engine refuses to launch on any other value."
+    },
+    "launch_id": {
+      "type": "string",
+      "description": "Unique per launch attempt. Names the plan file and the launch record."
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version_dir_name",
+        "game_home",
+        "versions_home",
+        "version_path",
+        "version_json_path",
+        "launcher_version_path",
+        "client_jar"
+      ],
+      "properties": {
+        "version_dir_name": {
+          "type": "string",
+          "description": "The folder name under versions_home. A slug, never display text. No path may be built from it inside the engine."
+        },
+        "game_home": {
+          "type": "string"
+        },
+        "versions_home": {
+          "type": "string"
+        },
+        "version_path": {
+          "type": "string"
+        },
+        "version_json_path": {
+          "type": "string"
+        },
+        "launcher_version_path": {
+          "type": "string"
+        },
+        "client_jar": {
+          "type": "string"
+        }
+      }
+    },
+    "java": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home",
+        "runtime_name",
+        "is_jdk8",
+        "arch"
+      ],
+      "properties": {
+        "home": {
+          "type": "string",
+          "description": "Runtime root. For JDK 8 the JRE lives in home/jre."
+        },
+        "runtime_name": {
+          "type": "string"
+        },
+        "is_jdk8": {
+          "type": "boolean"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "classpath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ordered, already resolved."
+        },
+        "jna_library_path": {
+          "type": "string"
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "merged_manifest_json",
+        "natives_dir",
+        "lwjgl_natives_dir",
+        "lwjgl_version"
+      ],
+      "properties": {
+        "assets_dir": {
+          "type": "string"
+        },
+        "natives_dir": {
+          "type": "string"
+        },
+        "lwjgl_natives_dir": {
+          "type": "string"
+        },
+        "lwjgl_version": {
+          "type": "string",
+          "enum": [
+            "3.3.3",
+            "3.4.3"
+          ]
+        },
+        "resolv_conf": {
+          "type": "string",
+          "description": "Path to the resolv.conf the launch must use."
+        },
+        "merged_manifest_json": {
+          "type": "string",
+          "description": "The resolved version manifest, inheritance already merged and inheritsFrom stripped, as JSON text. The engine never reads a version JSON from disk and never looks for a parent folder."
+        }
+      }
+    },
+    "renderer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "plugin_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "egl_library": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gl_library": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "derived": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "offline_account_login",
+        "enable_touch_proxy",
+        "fpe_emulator_mod_detected",
+        "use_local_language"
+      ],
+      "properties": {
+        "offline_account_login": {
+          "type": "boolean"
+        },
+        "enable_touch_proxy": {
+          "type": "boolean"
+        },
+        "fpe_emulator_mod_detected": {
+          "type": "boolean"
+        },
+        "use_local_language": {
+          "type": "boolean"
+        },
+        "device_total_ram_mb": {
+          "type": "integer"
+        },
+        "screen_width": {
+          "type": "integer"
+        },
+        "screen_height": {
+          "type": "integer"
+        },
+        "has_vulkan_backend": {
+          "type": "boolean"
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "username",
+        "uuid",
+        "token_substituted"
+      ],
+      "properties": {
+        "username": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        },
+        "token_substituted": {
+          "type": "boolean",
+          "description": "True when the access token is already inside exec.args. The token itself is never a separate field: one copy only."
+        }
+      }
+    },
+    "exec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "args",
+        "env",
+        "runtime_bound_env",
+        "cwd",
+        "log_path",
+        "marker_dir",
+        "launch_record_path"
+      ],
+      "properties": {
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The finished argument array, in order. The engine adds nothing."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The full environment map, already resolved."
+        },
+        "runtime_bound_env": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keys the host must bind at exec time because their values are process handles. The engine binds exactly these keys and refuses any key it does not know."
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "log_path": {
+          "type": "string"
+        },
+        "marker_dir": {
+          "type": "string"
+        },
+        "launch_record_path": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

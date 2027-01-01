@@ -1,0 +1,85 @@
+# LaunchTarget
+
+What to launch. Read-only: the engine never writes to it, and nothing the launch
+learns goes back onto it.
+
+Filled from the instance model, which must be able to satisfy every field below.
+It is the launch face of the instance, not a second instance model: if the instance
+model cannot answer one of these, the gap is in the instance model.
+
+## Paths are resolved by the instance, never derived by the engine
+
+Every path below arrives as a value. The engine does not join a name onto a parent
+directory, and does not assume a layout. `version_dir_name` is a folder name; it is
+never display text, and no path may be built from it inside the engine.
+
+## Fields
+
+| field | type | notes |
+|---|---|---|
+| `version_dir_name` | string | the folder name under `versions_home`. A slug, never the display name |
+| `game_home` | string | the instance's game directory |
+| `versions_home` | string | `<game_home>/versions` today, but it arrives as a value |
+| `version_path` | string | the folder for this version |
+| `version_json_path` | string | the on-disk version JSON the engine would read if it needed to |
+| `launcher_version_path` | string | the per-version folder the launcher owns: log, icon, config, renderer config |
+| `client_jar` | string | path to the client jar |
+| `version_type` | enum | `release`, `snapshot`, `old`, `unknown` |
+| `merged_manifest_json` | string | the resolved manifest, inheritance already merged, as JSON text |
+| `settings` | object | see below |
+| `quick_play` | object? | `{ mode, target }`, mode is `singleplayer` or `server` |
+
+### `settings`
+
+Persisted per-instance settings only: what the user chose, not what the last launch
+happened to see.
+
+| field | type |
+|---|---|
+| `renderer` | string, renderer id |
+| `driver` | string, Vulkan driver id |
+| `graphics_api` | enum: `egl`, `virgl`, `ltw`, `ng_gl4es`, `gl4es`, `kopper_zink`, `mobile_glues`, `freedreno`, `panfrost` |
+| `java_runtime` | string |
+| `jvm_args` | string, verbatim |
+| `game_args` | string, verbatim |
+| `ram_mb` | int, already clamped, 256 minimum |
+| `resolution_ratio` | int |
+| `isolation` | bool |
+| `skip_integrity_check` | bool |
+| `sfpew_plugin_layer` | bool |
+| `sfpew_relaxed_context` | bool |
+| `zink_prefer_system_driver` | bool |
+| `server_ip` | string? |
+| `custom_info` | string |
+| `control_layout` | string?, path |
+
+## What is deliberately not here
+
+- The three launch-derived values, `offline_account_login`, `enable_touch_proxy` and
+  `fpe_emulator_mod_detected`. They are recomputed on every launch from the network
+  state and the mod scan, and they live in `LaunchPlan.derived`, filled by Rust.
+  Storing them on the instance would be storing what the last launch happened to see.
+- Total device RAM and screen size. Device facts, not instance facts; they go in the
+  plan.
+- Pinned state and the version icon. List-screen concerns.
+
+## Two facts the instance model has to keep
+
+1. A rename is a filesystem move, not a field edit. In the old code the name is the
+   folder name and `renameVersion` moves the folder, the `<name>.json` and the
+   `<name>.jar`, taking `launcher_version_path` with it. If a rename only edits a
+   field, every renamed instance becomes unlaunchable.
+2. The game directory is a level below the instance, not the instance itself: it is
+   the version path when isolation is on, else the instance's custom path when set,
+   else `game_home`.
+
+## The manifest id
+
+The engine never compares the folder name with the `"id"` inside the manifest, and
+nothing errors when they differ. What the game receives as its version name is the
+manifest's own `id`, not the folder name.
+
+The one place a name is used as a lookup key is inheritance: `inheritsFrom` resolves
+to `<versions_home>/<inheritsFrom>/<inheritsFrom>.json`. So the merged manifest that
+arrives in `merged_manifest_json` should have `inheritsFrom` stripped once Rust has
+merged it, or the parent folder must exist under exactly that name.
