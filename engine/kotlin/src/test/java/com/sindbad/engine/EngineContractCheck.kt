@@ -12,6 +12,7 @@ package com.sindbad.engine
 
 import com.sindbad.engine.exec.LaunchPlanExecutor
 import com.sindbad.engine.exec.PlatformExec
+import com.sindbad.engine.args.ArgumentCheck
 import com.sindbad.engine.lwjgl.LwjglRule
 import com.sindbad.engine.lwjgl.NativeSet
 import com.sindbad.engine.plan.LaunchPlan
@@ -441,6 +442,43 @@ fun main() {
     check(
         "spirv-cross inside the 3.3.3 set is refused, not ignored",
         NativeSet.check(withSpvc, "/n/3.3.3", LwjglRule.DIR_333) == NativeSet.Result.Unexpected(listOf(NativeSet.SPIRV_CROSS))
+    )
+
+    // The argument array, before it reaches a JVM.
+    val goodArgs = listOf(
+        "-Djava.home=/data/jre21",
+        "-Duser.home=/data/mc",
+        "-Dorg.lwjgl.librarypath=/data/mc/26-4-1/lwjgl",
+        "-Dpojav.path.minecraft=/data/mc",
+        "-Dlog4j2.formatMsgNoLookups=true",
+        "-cp", "/data/mc/26-4-1/26-4-1.jar",
+        "--accessToken", "secret-token",
+        "net.minecraft.client.main.Main",
+    )
+    check("a complete argument array is ready", ArgumentCheck.check(goodArgs) == ArgumentCheck.Result.Ready)
+    val withPlaceholder = goodArgs + "--username=\${auth_player_name}"
+    check(
+        "an unresolved placeholder is refused and named",
+        (ArgumentCheck.check(withPlaceholder) as? ArgumentCheck.Result.UnresolvedPlaceholders)?.names == listOf("auth_player_name")
+    )
+    val noLwjglPath = goodArgs.filterNot { it.startsWith("-Dorg.lwjgl.librarypath") }
+    check(
+        "a missing lwjgl library path is refused",
+        (ArgumentCheck.check(noLwjglPath) as? ArgumentCheck.Result.MissingProperties)?.names == listOf("org.lwjgl.librarypath")
+    )
+    val noCp = goodArgs.filterNot { it == "-cp" || it.startsWith("/data/mc/26-4-1/26-4-1.jar") }
+    check("an array with no classpath is refused", ArgumentCheck.check(noCp) == ArgumentCheck.Result.NoClasspath)
+    val noMain = goodArgs.filterNot { it == "net.minecraft.client.main.Main" }
+    check(
+        "an array with no main class is refused",
+        (ArgumentCheck.check(noMain) as? ArgumentCheck.Result.NoMainClass)?.expected == "net.minecraft.client.main.Main"
+    )
+    val redacted = ArgumentCheck.redacted(goodArgs)
+    check("the token is masked when the array is logged", "secret-token" !in redacted && ArgumentCheck.MASK in redacted)
+    check("the rest of the array survives redaction", redacted.size == goodArgs.size)
+    check(
+        "the --accessToken=value form is masked too",
+        ArgumentCheck.redacted(listOf("--accessToken=abc123")).single() == "--accessToken=" + ArgumentCheck.MASK
     )
 
     println()
