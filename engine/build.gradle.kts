@@ -32,6 +32,13 @@ val contractCheck by tasks.registering(JavaExec::class) {
     mainClass.set("com.sindbad.engine.EngineContractCheckKt")
 }
 
+// The engine's checks are a plain main() run by contractCheck, not JUnit tests, so
+// the standard test task has nothing to discover and is turned off rather than left
+// to fail on an empty test source set.
+tasks.named<Test>("test") {
+    enabled = false
+}
+
 tasks.named("check") {
     dependsOn(contractCheck)
 }
