@@ -256,6 +256,7 @@ fun LaunchScreen(
                                 logPath = finished.logPath,
                                 stage = stage?.name,
                                 warnings = runtimeWarnings,
+                                skippedLibraries = finished.skippedLibraries,
                             ),
                         )
                     }
@@ -275,6 +276,7 @@ private fun launchReport(
     logPath: String,
     stage: String?,
     warnings: List<String> = emptyList(),
+    skippedLibraries: List<String> = emptyList(),
 ): String {
     val extra = buildString {
         plan?.let {
@@ -286,6 +288,7 @@ private fun launchReport(
             )
         }
         stage?.let { appendLine("Stage reached: " + it) }
+        skippedLibraries.forEach { appendLine("Skipped library: " + it) }
         appendLine(
             "Log: " + if (logPath.isBlank() || !File(logPath).isFile) "none written" else logPath,
         )

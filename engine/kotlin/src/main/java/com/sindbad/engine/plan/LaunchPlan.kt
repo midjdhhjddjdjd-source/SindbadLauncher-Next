@@ -52,13 +52,6 @@ data class LaunchPlan(
         val dlopenLibraries: List<String>,
         /** Directories to sweep for further shared libraries, after the list above. */
         val dlopenAllUnder: List<String>,
-        /**
-         * Natives in the runtime that are built for another architecture, each line
-         * naming the file and both machines. Empty unless the pack carries one. The
-         * launch does not load them; the report says so rather than leaving the pack's
-         * own defect to look like a launch failure.
-         */
-        val foreignNatives: List<String>,
     )
 
     data class Files(
@@ -178,7 +171,6 @@ data class LaunchPlan(
                             }
                         },
                         dlopenAllUnder = if (it.has("dlopen_all_under")) it.strings("dlopen_all_under") else emptyList(),
-                        foreignNatives = if (it.has("foreign_natives")) it.strings("foreign_natives") else emptyList(),
                     )
                 },
                 files = reader.obj("files").let {
