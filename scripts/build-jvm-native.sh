@@ -46,10 +46,21 @@ for abi in "${ABIS[@]}"; do
     # The app's lib/<abi> is in the app's linker namespace, so the runtime's copy of
     # libc++ resolves there. The old launcher got this from `APP_STL := c++_shared`;
     # here the NDK's CMake puts the same file in the build directory.
+    case "$abi" in
+        arm64-v8a) triple=aarch64-linux-android ;;
+        armeabi-v7a) triple=arm-linux-androideabi ;;
+        x86) triple=i686-linux-android ;;
+        x86_64) triple=x86_64-linux-android ;;
+        *) echo "unknown abi $abi" >&2; exit 1 ;;
+    esac
+    sysroot="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$triple"
     stl="$build/libc++_shared.so"
-    if [[ ! -f "$stl" ]]; then
-        stl="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$abi/libc++_shared.so"
-    fi
+    for candidate in "$stl" "$sysroot/libc++_shared.so" "$sysroot/$API_LEVEL/libc++_shared.so"; do
+        if [[ -f "$candidate" ]]; then
+            stl="$candidate"
+            break
+        fi
+    done
     if [[ ! -f "$stl" ]]; then
         echo "no libc++_shared.so for $abi; the runtime's libjli would fail to load" >&2
         exit 1
