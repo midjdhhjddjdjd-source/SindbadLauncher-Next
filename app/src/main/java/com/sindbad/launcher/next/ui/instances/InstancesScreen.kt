@@ -74,17 +74,6 @@ fun InstancesScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.instances_title), onSettings = onOpenSettings)
 
-        Column(modifier = Modifier.padding(horizontal = SindbadDimens.ScreenPadding)) {
-            OutlinedButton(
-                onClick = { createError = null; creating = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SindbadDimens.TouchTarget),
-            ) {
-                Text(stringResource(R.string.instances_new), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-
         val list = instances
         when {
             list == null -> Text(
@@ -104,19 +93,44 @@ fun InstancesScreen(
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = SindbadDimens.ScreenPadding,
+                    end = SindbadDimens.ScreenPadding,
+                    top = 4.dp,
+                    bottom = SindbadDimens.SectionGap,
+                ),
             ) {
+                // The button lives in the list rather than beside it: as a sibling
+                // of the list its top edge was being drawn over.
+                item(key = "new-install") {
+                    OutlinedButton(
+                        onClick = { createError = null; creating = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SindbadDimens.TouchTarget),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.instances_new),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
                 items(list, key = { it.id }) { instance ->
-                    Panel {
+                    Panel(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = instance.name,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            InfoRow(
-                                label = stringResource(R.string.instance_version),
-                                value = instance.versionId,
-                            )
+                            // When the install was named after its version, the row
+                            // would only repeat the title.
+                            if (instance.name != instance.versionId) {
+                                InfoRow(
+                                    label = stringResource(R.string.instance_version),
+                                    value = ltrNumber(instance.versionId),
+                                )
+                            }
                             InfoRow(
                                 label = stringResource(R.string.label_ram),
                                 value = ltrNumber("${instance.ramMb}"),
@@ -128,7 +142,6 @@ fun InstancesScreen(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(SindbadDimens.SectionGap)) }
             }
         }
     }

@@ -119,7 +119,7 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
             SectionLabel(stringResource(R.string.settings_storage))
             Panel {
                 Text(
-                    text = store.root.path,
+                    text = store.root.path.replace("//", "/"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

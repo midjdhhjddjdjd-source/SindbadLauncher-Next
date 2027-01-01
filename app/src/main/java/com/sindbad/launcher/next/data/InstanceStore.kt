@@ -15,7 +15,7 @@ import java.time.Instant
 class InstanceStore(private val context: Context) {
 
     val root: File
-        get() = File(context.filesDir, "instances").apply { mkdirs() }
+        get() = File(context.filesDir.absolutePath.trimEnd('/'), "instances").apply { mkdirs() }
 
     fun list(): List<InstanceRow> = CoreJson.parseInstances(RustCore.nativeInstanceList(root.path))
 
@@ -29,9 +29,10 @@ class InstanceStore(private val context: Context) {
         ),
     )
 
+    /** One install per Minecraft version, named so the card title is not just the version. */
     fun findOrCreate(versionId: String): InstanceRow {
         list().firstOrNull { it.versionId == versionId }?.let { return it }
-        return create(versionId, versionId)
+        return create("Minecraft $versionId", versionId)
     }
 
     fun gameDir(instanceId: String): File = File(root, "$instanceId/minecraft")

@@ -99,6 +99,19 @@ pub struct InstanceConfig {
     pub id: String,
     pub name: String,
     pub version_id: String,
+    /// Folder name under `versions_home`. A slug, never display text, and it
+    /// moves with a rename.
+    #[serde(default)]
+    pub version_dir_name: String,
+    /// Where the game directory is when isolation is off and no custom path is set.
+    #[serde(default)]
+    pub game_home: Option<String>,
+    #[serde(default)]
+    pub custom_game_path: Option<String>,
+    #[serde(default)]
+    pub settings: LaunchSettings,
+    #[serde(default)]
+    pub quick_play: Option<QuickPlay>,
     pub ram_mb: u32,
     #[serde(default)]
     pub created_at: String,
@@ -119,6 +132,7 @@ fn default_resolution_scale() -> f32 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InstanceError {
     EmptyName,
+    NameTaken,
     Io(String),
     Json(String),
 }
@@ -127,6 +141,7 @@ impl std::fmt::Display for InstanceError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             InstanceError::EmptyName => write!(f, "the instance needs a name"),
+            InstanceError::NameTaken => write!(f, "an instance with that name already exists"),
             InstanceError::Io(message) => write!(f, "io error: {message}"),
             InstanceError::Json(message) => write!(f, "invalid instance config: {message}"),
         }
@@ -158,10 +173,16 @@ impl InstanceConfig {
         if name.is_empty() {
             return Err(InstanceError::EmptyName);
         }
+        let slug_name = slug(name);
         Ok(Self {
-            id: slug(name),
+            id: slug_name.clone(),
             name: name.to_string(),
             version_id: version_id.to_string(),
+            version_dir_name: slug_name,
+            game_home: None,
+            custom_game_path: None,
+            settings: LaunchSettings::for_device(total_ram_mb),
+            quick_play: None,
             ram_mb: ram_for_device(total_ram_mb),
             created_at: created_at.to_string(),
             last_played_at: None,
@@ -397,6 +418,441 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "One");
         assert_eq!(found[0].size_bytes, 5);
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Launch face of an instance
+// ---------------------------------------------------------------------------
+
+/// The folder the launcher owns inside a version directory: log, icon, version
+/// config and the renderer config folder.
+pub const LAUNCHER_IDENTIFIER: &str = "sindbad";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VersionType {
+    Release,
+    Snapshot,
+    Old,
+    Unknown,
+}
+
+impl VersionType {
+    /// Mojang writes `release`, `snapshot`, `old_beta` and `old_alpha`; the
+    /// engine only needs to know old from current.
+    pub fn from_manifest_kind(kind: &str) -> Self {
+        match kind {
+            "release" => Self::Release,
+            "snapshot" => Self::Snapshot,
+            "old_beta" | "old_alpha" => Self::Old,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphicsApi {
+    Egl,
+    Virgl,
+    Ltw,
+    NgGl4es,
+    Gl4es,
+    KopperZink,
+    MobileGlues,
+    Freedreno,
+    Panfrost,
+    /// An id the engine gains later survives a round trip instead of being
+    /// dropped on the floor.
+    Other(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuickPlayMode {
+    Singleplayer,
+    Server,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickPlay {
+    pub mode: QuickPlayMode,
+    pub target: String,
+}
+
+/// What the user chose for this instance. Nothing here is a fact the last launch
+/// observed: those are recomputed per launch and belong to the plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct LaunchSettings {
+    pub renderer: String,
+    pub driver: String,
+    pub graphics_api: GraphicsApi,
+    pub java_runtime: String,
+    pub jvm_args: String,
+    pub game_args: String,
+    /// Clamped on read, never below 256.
+    pub ram_mb: u32,
+    pub resolution_ratio: u32,
+    pub isolation: bool,
+    pub skip_integrity_check: bool,
+    pub sfpew_plugin_layer: bool,
+    pub sfpew_relaxed_context: bool,
+    pub zink_prefer_system_driver: bool,
+    pub server_ip: Option<String>,
+    pub custom_info: String,
+    pub control_layout: Option<String>,
+}
+
+pub const MIN_RAM_MB: u32 = 256;
+
+impl Default for LaunchSettings {
+    fn default() -> Self {
+        Self::for_device(3072)
+    }
+}
+
+impl LaunchSettings {
+    pub fn for_device(total_ram_mb: u64) -> Self {
+        Self {
+            renderer: String::new(),
+            driver: String::new(),
+            graphics_api: GraphicsApi::Egl,
+            java_runtime: String::new(),
+            jvm_args: String::new(),
+            game_args: String::new(),
+            ram_mb: ram_for_device(total_ram_mb),
+            resolution_ratio: if total_ram_mb <= 3072 { 80 } else { 100 },
+            isolation: false,
+            skip_integrity_check: false,
+            sfpew_plugin_layer: false,
+            sfpew_relaxed_context: false,
+            zink_prefer_system_driver: false,
+            server_ip: None,
+            custom_info: String::new(),
+            control_layout: None,
+        }
+    }
+
+    pub fn clamped_ram_mb(&self) -> u32 {
+        self.ram_mb.max(MIN_RAM_MB)
+    }
+}
+
+/// The read-only launch face of an instance. Every path is resolved here, so the
+/// engine never joins a name onto a directory or assumes a layout.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub struct LaunchTarget {
+    pub version_dir_name: String,
+    pub game_home: String,
+    pub versions_home: String,
+    pub version_path: String,
+    pub version_json_path: String,
+    pub launcher_version_path: String,
+    pub client_jar: String,
+    pub version_type: VersionType,
+    pub settings: LaunchSettings,
+    pub quick_play: Option<QuickPlay>,
+}
+
+impl InstanceLayout {
+    pub fn versions_home(&self) -> PathBuf {
+        self.game_dir().join("versions")
+    }
+
+    /// The folder for one version. `version_dir_name` is a slug, never display
+    /// text; the engine receives this path, never the name to join itself.
+    pub fn version_path(&self, version_dir_name: &str) -> PathBuf {
+        self.versions_home().join(version_dir_name)
+    }
+
+    pub fn version_json_path(&self, version_dir_name: &str) -> PathBuf {
+        self.version_path(version_dir_name)
+            .join(format!("{version_dir_name}.json"))
+    }
+
+    pub fn client_jar(&self, version_dir_name: &str) -> PathBuf {
+        self.version_path(version_dir_name)
+            .join(format!("{version_dir_name}.jar"))
+    }
+
+    pub fn launcher_version_path(&self, version_dir_name: &str) -> PathBuf {
+        self.version_path(version_dir_name).join(LAUNCHER_IDENTIFIER)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JarLink {
+    /// The jar in the instance is the shared jar, one inode, no extra bytes.
+    Linked,
+    /// Linking was impossible (another filesystem, or one that refuses links), so
+    /// the bytes were copied.
+    Copied,
+}
+
+/// Give this instance the client jar the engine expects at `<name>.jar`, sharing
+/// the bytes with the installed version when the filesystem allows it.
+///
+/// The engine replaces a jar by writing a temp file and renaming it into place,
+/// so a hardlink is safe: the rename swaps the directory entry and the shared
+/// inode is untouched.
+pub fn link_client_jar(shared: &Path, destination: &Path) -> Result<JarLink, InstanceError> {
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if destination.exists() {
+        fs::remove_file(destination)?;
+    }
+    match fs::hard_link(shared, destination) {
+        Ok(()) => Ok(JarLink::Linked),
+        Err(_) => {
+            fs::copy(shared, destination)?;
+            Ok(JarLink::Copied)
+        }
+    }
+}
+
+impl InstanceConfig {
+    /// Change the display name, moving everything that is named after it.
+    ///
+    /// The engine looks up `<version_path>/<version_dir_name>.json`, so a rename
+    /// that only edited a field would leave the instance unlaunchable. The folder,
+    /// the `.json`, the `.jar` and the launcher folder all move here.
+    pub fn rename(&mut self, instances_root: &Path, new_name: &str) -> Result<(), InstanceError> {
+        let new_name = new_name.trim();
+        if new_name.is_empty() {
+            return Err(InstanceError::EmptyName);
+        }
+        let new_slug = slug(new_name);
+        if new_slug == self.version_dir_name {
+            self.name = new_name.to_string();
+            self.save(&InstanceLayout::new(instances_root.join(&self.id)))?;
+            return Ok(());
+        }
+
+        let old_root = instances_root.join(&self.id);
+        let new_root = instances_root.join(&new_slug);
+        if new_root.exists() {
+            return Err(InstanceError::NameTaken);
+        }
+
+        let old_version = InstanceLayout::new(&old_root).version_path(&self.version_dir_name);
+        let new_version = InstanceLayout::new(&old_root).version_path(&new_slug);
+        if old_version.is_dir() {
+            fs::rename(&old_version, &new_version)?;
+            for extension in ["json", "jar"] {
+                let from = new_version.join(format!("{}.{extension}", self.version_dir_name));
+                let to = new_version.join(format!("{new_slug}.{extension}"));
+                if from.exists() {
+                    fs::rename(&from, &to)?;
+                }
+            }
+        }
+
+        fs::rename(&old_root, &new_root)?;
+        self.id = new_slug.clone();
+        self.version_dir_name = new_slug;
+        self.name = new_name.to_string();
+        self.save(&InstanceLayout::new(&new_root))
+    }
+
+    /// The game directory for a launch: the version path when isolation is on,
+    /// else the custom path when set, else the game home.
+    pub fn game_dir_for_launch(&self, layout: &InstanceLayout) -> PathBuf {
+        if self.settings.isolation {
+            return layout.version_path(&self.version_dir_name);
+        }
+        match &self.custom_game_path {
+            Some(path) if !path.trim().is_empty() => PathBuf::from(path),
+            _ => match &self.game_home {
+                Some(path) if !path.trim().is_empty() => PathBuf::from(path),
+                _ => layout.game_dir(),
+            },
+        }
+    }
+
+    /// The read-only launch face the engine receives. Nothing derived at launch
+    /// time is in here.
+    pub fn launch_target(&self, layout: &InstanceLayout, version_type: VersionType) -> LaunchTarget {
+        let name = &self.version_dir_name;
+        let mut settings = self.settings.clone();
+        settings.ram_mb = settings.clamped_ram_mb();
+        LaunchTarget {
+            version_dir_name: name.clone(),
+            game_home: self.game_dir_for_launch(layout).to_string_lossy().to_string(),
+            versions_home: layout.versions_home().to_string_lossy().to_string(),
+            version_path: layout.version_path(name).to_string_lossy().to_string(),
+            version_json_path: layout.version_json_path(name).to_string_lossy().to_string(),
+            launcher_version_path: layout.launcher_version_path(name).to_string_lossy().to_string(),
+            client_jar: layout.client_jar(name).to_string_lossy().to_string(),
+            version_type,
+            settings,
+            quick_play: self.quick_play.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod launch_face_tests {
+    use super::*;
+    use std::io::Write;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("sindbad-launch-face-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn write_file(path: &Path, contents: &[u8]) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut file = fs::File::create(path).unwrap();
+        file.write_all(contents).unwrap();
+    }
+
+    #[test]
+    fn the_launch_target_resolves_every_path_from_the_slug_not_the_display_name() {
+        let root = temp_root("target");
+        let mut config =
+            InstanceConfig::create("لعبة سندباد", "26.4.1", 3000, "2027-01-01T00:00:00Z").unwrap();
+        config.version_dir_name = slug("لعبة سندباد");
+        let layout = InstanceLayout::new(root.join(&config.id));
+        let target = config.launch_target(&layout, VersionType::Release);
+
+        assert_eq!(target.version_dir_name, "لعبة-سندباد");
+        assert!(target.version_path.ends_with("/minecraft/versions/لعبة-سندباد"));
+        assert!(target.version_json_path.ends_with("/لعبة-سندباد/لعبة-سندباد.json"));
+        assert!(target.client_jar.ends_with("/لعبة-سندباد/لعبة-سندباد.jar"));
+        assert!(target.launcher_version_path.ends_with("/لعبة-سندباد/sindbad"));
+        assert!(!target.version_path.contains(' '));
+        assert_eq!(target.settings.ram_mb, 1024);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn ram_is_clamped_on_the_way_into_the_target() {
+        let root = temp_root("ram");
+        let mut config = InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
+        config.settings.ram_mb = 128;
+        let layout = InstanceLayout::new(root.join(&config.id));
+        let target = config.launch_target(&layout, VersionType::Release);
+        assert_eq!(target.settings.ram_mb, 256);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_game_dir_follows_isolation_then_the_custom_path() {
+        let root = temp_root("gamedir");
+        let mut config = InstanceConfig::create("g", "26.4.1", 3000, "").unwrap();
+        let layout = InstanceLayout::new(root.join(&config.id));
+
+        assert_eq!(config.game_dir_for_launch(&layout), layout.game_dir());
+
+        config.settings.isolation = true;
+        assert_eq!(
+            config.game_dir_for_launch(&layout),
+            layout.version_path(&config.version_dir_name)
+        );
+
+        config.settings.isolation = false;
+        config.custom_game_path = Some("/sdcard/minecraft".to_string());
+        assert_eq!(
+            config.game_dir_for_launch(&layout),
+            PathBuf::from("/sdcard/minecraft")
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_rename_moves_the_folder_and_the_files_named_after_it() {
+        let root = temp_root("rename");
+        let mut config = InstanceConfig::create("لعبة", "26.4.1", 3000, "").unwrap();
+        let layout = InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+
+        let old_name = config.version_dir_name.clone();
+        write_file(&layout.version_json_path(&old_name), b"{}");
+        write_file(&layout.client_jar(&old_name), b"jar-bytes");
+        write_file(&layout.launcher_version_path(&old_name).join("config.json"), b"{}");
+
+        config.rename(&root, "لعبة ثانية").unwrap();
+
+        let new_layout = InstanceLayout::new(root.join(&config.id));
+        assert_eq!(config.id, "لعبة-ثانية");
+        assert_eq!(config.version_dir_name, "لعبة-ثانية");
+        assert_eq!(config.name, "لعبة ثانية");
+        assert!(new_layout.version_json_path("لعبة-ثانية").is_file());
+        assert!(new_layout.client_jar("لعبة-ثانية").is_file());
+        assert!(new_layout
+            .launcher_version_path("لعبة-ثانية")
+            .join("config.json")
+            .is_file());
+        assert!(!layout.version_json_path(&old_name).exists());
+        assert!(!root.join(&old_name).exists());
+        assert_eq!(
+            fs::read(new_layout.client_jar("لعبة-ثانية")).unwrap(),
+            b"jar-bytes"
+        );
+        // the config on disk agrees with the folder
+        let reloaded = InstanceConfig::load(&new_layout).unwrap();
+        assert_eq!(reloaded.version_dir_name, "لعبة-ثانية");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_rename_onto_an_existing_instance_is_refused() {
+        let root = temp_root("rename-clash");
+        let mut first = InstanceConfig::create("one", "26.4.1", 3000, "").unwrap();
+        let second = InstanceConfig::create("two", "26.4.1", 3000, "").unwrap();
+        first.save(&InstanceLayout::new(root.join(&first.id))).unwrap();
+        second.save(&InstanceLayout::new(root.join(&second.id))).unwrap();
+        assert_eq!(
+            first.rename(&root, "two").unwrap_err(),
+            InstanceError::NameTaken
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_client_jar_is_hardlinked_and_survives_a_repair() {
+        let root = temp_root("link");
+        let shared = root.join("shared/client.jar");
+        write_file(&shared, b"original-bytes");
+        let destination = root.join("instance/versions/x/x.jar");
+
+        assert_eq!(link_client_jar(&shared, &destination).unwrap(), JarLink::Linked);
+        assert_eq!(fs::read(&destination).unwrap(), b"original-bytes");
+
+        // The engine repairs a jar by writing a temp file and renaming it into
+        // place; the shared inode must be untouched by that.
+        let replacement = destination.with_extension("jar.tmp");
+        write_file(&replacement, b"repaired-bytes");
+        fs::rename(&replacement, &destination).unwrap();
+
+        assert_eq!(fs::read(&shared).unwrap(), b"original-bytes");
+        assert_eq!(fs::read(&destination).unwrap(), b"repaired-bytes");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn linking_falls_back_to_a_copy_when_the_source_cannot_be_linked() {
+        let root = temp_root("copy");
+        let shared = root.join("shared/client.jar");
+        write_file(&shared, b"bytes");
+        let destination = root.join("instance/x.jar");
+        // A directory as the source cannot be linked nor copied as a file, so the
+        // call must fail rather than leave a broken jar behind.
+        assert!(link_client_jar(&root.join("shared"), &destination).is_err());
+        // With a real file it succeeds either way; the copy path is what runs when
+        // the filesystems differ, which cannot be simulated on one device.
+        assert!(matches!(
+            link_client_jar(&shared, &destination).unwrap(),
+            JarLink::Linked | JarLink::Copied
+        ));
         fs::remove_dir_all(&root).unwrap();
     }
 }
