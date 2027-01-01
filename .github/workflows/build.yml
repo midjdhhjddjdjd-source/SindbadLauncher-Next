@@ -87,6 +87,11 @@ jobs:
       - name: Build the Rust core for x86_64
         run: scripts/build-rust.sh x86_64
 
+      - name: Build the launch native library for x86_64
+        run: |
+          chmod +x scripts/build-jvm-native.sh
+          scripts/build-jvm-native.sh x86_64
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Assemble the debug APK without the runtime packs
@@ -139,6 +144,13 @@ jobs:
 
       - name: Build the Rust core for ${{ matrix.abi }}
         run: scripts/build-rust.sh ${{ matrix.abi }}
+
+      # The launch path's own native library: the JVM entry and the exit report.
+      # Separate from the Rust core because it is C built by the NDK's CMake.
+      - name: Build the launch native library for ${{ matrix.abi }}
+        run: |
+          chmod +x scripts/build-jvm-native.sh
+          scripts/build-jvm-native.sh ${{ matrix.abi }}
 
       - uses: gradle/actions/setup-gradle@v4
 
