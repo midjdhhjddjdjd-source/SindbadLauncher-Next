@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,7 +48,7 @@ fun RuntimesScreen(controller: RuntimeController, onBack: () -> Unit) {
     var installed by remember { mutableStateOf<List<RuntimeRow>?>(null) }
     var progress by remember { mutableStateOf<Map<String, RuntimeInstallProgress>>(emptyMap()) }
     var busy by remember { mutableStateOf<String?>(null) }
-    var failure by remember { mutableStateMapOf<String, String>() }
+    var failure by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val scope = rememberCoroutineScope()
 
     suspend fun reload() {
@@ -115,16 +114,17 @@ fun RuntimesScreen(controller: RuntimeController, onBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        val failedLabel = stringResource(R.string.runtimes_failed)
                         failure[id]?.let { message ->
                             Text(
-                                text = stringResource(R.string.runtimes_failed) + ": " + message,
+                                text = failedLabel + ": " + message,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
                         Button(
                             onClick = {
-                                failure.remove(id)
+                                failure = failure - id
                                 busy = id
                                 scope.launch {
                                     val error = withContext(Dispatchers.IO) {
@@ -136,7 +136,7 @@ fun RuntimesScreen(controller: RuntimeController, onBack: () -> Unit) {
                                     }
                                     busy = null
                                     if (error != null) {
-                                        failure[id] = error.message ?: error.toString()
+                                        failure = failure + (id to (error.message ?: error.toString()))
                                     } else {
                                         progress = progress - id
                                         reload()
