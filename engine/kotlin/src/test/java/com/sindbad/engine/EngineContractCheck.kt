@@ -590,6 +590,7 @@ fun main() {
         )
     )
     // A clean exit counts only with the marker: that is the rule now.
+    File(runRoot, "markers").mkdirs()
     File(File(runRoot, "markers"), PreFrameRule.MARKER_FRAMES).writeText("1")
     val clean = LaunchRun.run(runPlan, FakePlatform(exitCode = 0)) as LaunchRun.Result.Finished
     check("a clean exit after a frame is a launch that drew a frame", clean.outcome == LaunchOutcome.DrewAFrameExitedCleanly)
