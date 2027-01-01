@@ -629,6 +629,13 @@ pub struct PlanInputs {
     pub screen_height: u32,
     /// The launcher-wide resolution default, used to resolve an unset instance value.
     pub global_resolution_ratio: u32,
+    /// The instance's own render size, already resolved by the app: `Some` means
+    /// this instance has a value and it wins over the global default. `None` keeps
+    /// the target's own setting, which is what a caller that has no instance gets.
+    pub resolution_ratio: Option<u32>,
+    /// A fixed box for the instance's render size. `Some` only for the custom rule.
+    pub custom_width: Option<u32>,
+    pub custom_height: Option<u32>,
     pub assets_dir: String,
     pub natives_dir: String,
     pub lwjgl_natives_dir: String,
@@ -752,14 +759,26 @@ pub fn build_plan(
     let merged_manifest_json =
         serde_json::to_string(&stripped).map_err(|error| PlanError::Json(error.to_string()))?;
 
-    let (render_width, render_height) = match target.settings.resolution_rule {
-        ResolutionRule::Percentage => target
-            .settings
-            .render_size(inputs.screen_width, inputs.screen_height, inputs.global_resolution_ratio),
-        ResolutionRule::Custom => target
-            .settings
-            .render_size(inputs.screen_width, inputs.screen_height, inputs.global_resolution_ratio),
-    };
+    // The render size is the instance's, not the launcher's: a per-instance value
+    // that the plan silently replaced with the global default would be worse than
+    // not offering the setting. The caller's resolved values win; the target's own
+    // settings are the fallback, and the rule itself (percentage or custom box) is
+    // resolved inside render_size so the arithmetic lives in one place.
+    let mut render_settings = target.settings.clone();
+    if let Some(ratio) = inputs.resolution_ratio {
+        render_settings.resolution_ratio = ratio;
+    }
+    if inputs.custom_width.is_some() {
+        render_settings.custom_width = inputs.custom_width;
+    }
+    if inputs.custom_height.is_some() {
+        render_settings.custom_height = inputs.custom_height;
+    }
+    let (render_width, render_height) = render_settings.render_size(
+        inputs.screen_width,
+        inputs.screen_height,
+        inputs.global_resolution_ratio,
+    );
 
     Ok(LaunchPlan {
         schema_version: SCHEMA_VERSION,
@@ -886,6 +905,9 @@ mod tests {
             screen_width: 2400,
             screen_height: 1080,
             global_resolution_ratio: 100,
+            resolution_ratio: None,
+            custom_width: None,
+            custom_height: None,
             assets_dir: "/i/minecraft/assets".to_string(),
             natives_dir: "/i/minecraft/natives/لعبة".to_string(),
             lwjgl_natives_dir: "/i/lwjgl/3.4.3".to_string(),
@@ -1013,6 +1035,52 @@ mod tests {
     }
 
     #[test]
+    fn a_per_instance_ratio_the_app_resolved_reaches_the_render_size() {
+        let root = temp_root("ratio");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut i = inputs(root.clone());
+        // The instance stores 80% from the first-run profile and the launcher-wide
+        // default is 100. The person chose 60 for this instance, so 60 is what the
+        // plan must carry: neither of the other two numbers may win.
+        i.resolution_ratio = Some(60);
+        let plan = build_plan(&target(), &version_json(), &i).unwrap();
+        assert_eq!(plan.derived.render_width, 1440);
+        assert_eq!(plan.derived.render_height, 648);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_custom_box_is_the_render_size_the_plan_carries() {
+        let root = temp_root("custom");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut t = target();
+        t.settings.resolution_rule = sindbad_instance::ResolutionRule::Custom;
+        let mut i = inputs(root.clone());
+        i.custom_width = Some(800);
+        i.custom_height = Some(480);
+        let plan = build_plan(&t, &version_json(), &i).unwrap();
+        assert_eq!(plan.derived.render_width, 800);
+        assert_eq!(plan.derived.render_height, 480);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn without_an_instance_value_the_global_default_still_applies() {
+        let root = temp_root("global");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut t = target();
+        // An unresolved 0 is "follow the launcher-wide setting", which is what an
+        // instance created before the setting existed carries.
+        t.settings.resolution_ratio = 0;
+        let mut i = inputs(root.clone());
+        i.global_resolution_ratio = 50;
+        let plan = build_plan(&t, &version_json(), &i).unwrap();
+        assert_eq!(plan.derived.render_width, 1200);
+        assert_eq!(plan.derived.render_height, 540);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_version_without_a_declared_java_version_asks_for_8() {
         let version = VersionJson::parse(r#"{"id":"1.12.2","mainClass":"x"}"#).unwrap();
         assert_eq!(required_java_major(&version), DEFAULT_JAVA_MAJOR);
@@ -1055,6 +1123,9 @@ mod dlopen_tests {
             screen_width: 2400,
             screen_height: 1080,
             global_resolution_ratio: 100,
+            resolution_ratio: None,
+            custom_width: None,
+            custom_height: None,
             assets_dir: "/i/assets".to_string(),
             natives_dir: "/i/natives".to_string(),
             lwjgl_natives_dir: "/i/lwjgl".to_string(),

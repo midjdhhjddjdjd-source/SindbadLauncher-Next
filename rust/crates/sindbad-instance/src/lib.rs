@@ -112,7 +112,6 @@ pub struct InstanceConfig {
     pub settings: LaunchSettings,
     #[serde(default)]
     pub quick_play: Option<QuickPlay>,
-    pub ram_mb: u32,
     #[serde(default)]
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -183,7 +182,6 @@ impl InstanceConfig {
             custom_game_path: None,
             settings: LaunchSettings::for_device(total_ram_mb),
             quick_play: None,
-            ram_mb: ram_for_device(total_ram_mb),
             created_at: created_at.to_string(),
             last_played_at: None,
             renderer: None,
@@ -404,7 +402,7 @@ pub fn list_instances(root: &Path) -> io::Result<Vec<InstanceSummary>> {
             id: config.id,
             name: config.name,
             version_id: config.version_id,
-            ram_mb: config.ram_mb,
+            ram_mb: config.settings.ram_mb,
             size_bytes: dir_size(&layout.game_dir()),
         });
     }
@@ -459,7 +457,7 @@ mod tests {
         let loaded = InstanceConfig::load(&layout).unwrap();
         assert_eq!(loaded, config);
         assert_eq!(loaded.id, "سندباد-لانشر");
-        assert_eq!(loaded.ram_mb, 1024);
+        assert_eq!(loaded.settings.ram_mb, 1024);
         assert!((loaded.resolution_scale - 0.8).abs() < f32::EPSILON);
         fs::remove_dir_all(&root).unwrap();
     }

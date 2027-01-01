@@ -419,7 +419,9 @@ pub fn instance_save(root: &str, id: &str, config_json: &str) -> String {
         ));
     }
     let layout = InstanceLayout::new(std::path::Path::new(root).join(id));
-    config.ram_mb = config.ram_mb.max(256);
+    // One RAM field, and it is the one -Xmx reads. A save cannot store a value the
+    // launch would then clamp to something else.
+    config.settings.ram_mb = config.settings.ram_mb.max(256);
     match config.save(&layout) {
         Ok(()) => serde_json::json!({ "ok": true, "instance": config }).to_string(),
         Err(error) => error_reply(&error.to_string()),
@@ -640,7 +642,9 @@ mod tests {
         .unwrap();
         assert_eq!(created["ok"], true);
         assert_eq!(created["instance"]["id"], "لعبة");
-        assert_eq!(created["instance"]["ramMb"], 1024);
+        // One RAM field, and it is the one -Xmx reads.
+        assert_eq!(created["instance"]["settings"]["ram_mb"], 1024);
+        assert!(created["instance"].get("ramMb").is_none());
 
         let listed: serde_json::Value = serde_json::from_str(&instance_list(&root_str)).unwrap();
         assert_eq!(listed["instances"].as_array().unwrap().len(), 1);
@@ -650,9 +654,9 @@ mod tests {
 
     #[test]
     fn the_ram_a_person_chose_is_the_ram_the_plan_uses() {
-        // Two places hold a RAM figure: the top-level `ramMb` the card shows and
-        // `settings.ram_mb` the plan reads. A screen that wrote only one of them
-        // would show a number the JVM never got, so the bridge test walks both.
+        // RAM is stored once, in `settings.ram_mb`, and that is the number the plan
+        // reads. There used to be a second copy at the top level for the card; two
+        // fields that must agree is a bug waiting for the day someone writes one.
         let mut root = std::env::temp_dir();
         root.push(format!("sindbad-jni-ram-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -667,12 +671,11 @@ mod tests {
         ))
         .unwrap();
         let id = created["instance"]["id"].as_str().unwrap().to_string();
-        assert_ne!(created["instance"]["ramMb"], 4096);
+        assert_ne!(created["instance"]["settings"]["ram_mb"], 4096);
 
         let fetched: serde_json::Value =
             serde_json::from_str(&instance_get(&root_str, &id)).unwrap();
         let mut config = fetched["instance"].clone();
-        config["ramMb"] = serde_json::json!(4096);
         config["settings"]["ram_mb"] = serde_json::json!(4096);
         let saved: serde_json::Value =
             serde_json::from_str(&instance_save(&root_str, &id, &config.to_string())).unwrap();
@@ -746,6 +749,14 @@ struct PlanInputsJson {
     screen_width: u32,
     screen_height: u32,
     global_resolution_ratio: u32,
+    /// The instance's resolved render ratio, custom box included. Absent means the
+    /// caller has no instance value and the target's own setting is used.
+    #[serde(default)]
+    resolution_ratio: Option<u32>,
+    #[serde(default)]
+    custom_width: Option<u32>,
+    #[serde(default)]
+    custom_height: Option<u32>,
     assets_dir: String,
     natives_dir: String,
     lwjgl_natives_dir: String,
@@ -824,6 +835,9 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         screen_width: inputs.screen_width,
         screen_height: inputs.screen_height,
         global_resolution_ratio: inputs.global_resolution_ratio,
+        resolution_ratio: inputs.resolution_ratio,
+        custom_width: inputs.custom_width,
+        custom_height: inputs.custom_height,
         assets_dir: inputs.assets_dir,
         natives_dir: inputs.natives_dir,
         lwjgl_natives_dir: inputs.lwjgl_natives_dir,

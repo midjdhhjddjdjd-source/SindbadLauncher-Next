@@ -45,7 +45,7 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         return try {
             val reply = RustCore.nativeLaunchPlanForDevice(
                 target,
-                inputs(instanceId).toString(),
+                inputs(instanceId, target).toString(),
                 versionJson.readText(),
             )
             val plan = CoreJson.parsePlan(reply)
@@ -65,11 +65,29 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         }
     }
 
-    private fun inputs(instanceId: String): JSONObject {
+    /**
+     * The instance's own render size, taken from the target the core resolved. It is
+     * sent to the plan explicitly because a per-instance setting that the plan
+     * silently replaces with the launcher-wide default is worse than not offering it.
+     * `null` for either value means "no instance value", and the plan falls back to
+     * the global default itself.
+     */
+    private fun instanceRenderSize(targetJson: String): Triple<Int?, Int?, Int?> {
+        val settings = runCatching { JSONObject(targetJson).optJSONObject("settings") }.getOrNull()
+            ?: return Triple(null, null, null)
+        val ratio = settings.optInt("resolution_ratio", 0).takeIf { it > 0 }
+        if (settings.optString("resolution_rule") != "custom") return Triple(ratio, null, null)
+        val width = settings.optInt("custom_width", 0).takeIf { it > 0 }
+        val height = settings.optInt("custom_height", 0).takeIf { it > 0 }
+        return Triple(ratio, width, height)
+    }
+
+    private fun inputs(instanceId: String, targetJson: String): JSONObject {
         val gameDir = store.gameDir(instanceId)
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
-        return JSONObject()
+        val (instanceRatio, customWidth, customHeight) = instanceRenderSize(targetJson)
+        val body = JSONObject()
             .put("launchId", "preview-${System.currentTimeMillis()}")
             .put("runtimesRoot", runtimesRoot.path)
             .put("deviceTotalRamMb", store.deviceRamMb())
@@ -98,6 +116,10 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("cwd", gameDir.path)
             .put("logPath", LaunchProtocol.logPath(context, instanceId).path)
             .put("markerDir", File(context.cacheDir, "launch-markers").path)
+        if (instanceRatio != null) body.put("resolutionRatio", instanceRatio)
+        if (customWidth != null) body.put("customWidth", customWidth)
+        if (customHeight != null) body.put("customHeight", customHeight)
+        return body
             // One record, one path: the app writes the attempt as it goes, and the
             // plan carries the same file so the engine and the app cannot disagree
             // about where the last attempt is written down.

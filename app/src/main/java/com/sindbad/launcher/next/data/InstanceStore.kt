@@ -30,14 +30,12 @@ class InstanceStore(private val context: Context) {
                 Instant.now().toString(),
             ),
         )
-        // The core picks a RAM figure from the device; a chosen one is written
-        // over it, so the number on the card is the number the plan will use.
+        // The core picks a RAM figure from the device; a chosen one is written over
+        // it. RAM is stored once, in `settings.ram_mb`, which is the field the plan
+        // turns into -Xmx and the field the card reads back. A second copy at the top
+        // level used to exist and had to be kept in step by hand.
         if (ramMb != null) {
             val config = config(row.id)
-            // Two fields carry RAM: `ramMb` is what the card shows, and
-            // `settings.ram_mb` is the one the plan turns into -Xmx. Writing one
-            // without the other is how a screen shows a number the game never got.
-            config.put("ramMb", ramMb)
             config.optJSONObject("settings")?.put("ram_mb", ramMb)
             save(row.id, config)
         }
