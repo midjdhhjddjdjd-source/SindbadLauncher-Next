@@ -428,6 +428,63 @@ pub fn instance_save(root: &str, id: &str, config_json: &str) -> String {
     }
 }
 
+/// The renderers this build knows, with the graphics values each can present.
+///
+/// A settings screen offers what this returns rather than its own list: the rule
+/// about which pairing works is the plan's, and a second copy of it in the UI is
+/// how the two drift apart.
+pub fn renderers() -> String {
+    let rows: Vec<serde_json::Value> = sindbad_plan::RENDERERS
+        .iter()
+        .map(|spec| {
+            serde_json::json!({
+                "id": spec.id,
+                "name": spec.name,
+                "glLibrary": spec.gl_library,
+                "eglLibrary": spec.egl_library,
+                "graphicsApis": spec.graphics_apis,
+            })
+        })
+        .collect();
+    serde_json::json!({ "ok": true, "renderers": rows }).to_string()
+}
+
+/// Applies the graphics backend setting to one instance's options.txt.
+///
+/// The setting arrives as the word the settings screen shows. Whether the client
+/// jar declares the key comes from the app, because a jar is a zip and this
+/// crate does not open zips; the rule about what to write stays here.
+pub fn instance_apply_graphics(
+    root: &str,
+    id: &str,
+    setting: &str,
+    client_declares_key: bool,
+) -> String {
+    if !sindbad_instance::is_valid_instance_id(id) {
+        return error_reply(&format!("'{id}' is not an instance id"));
+    }
+    let setting: sindbad_instance::GraphicsApi = match serde_json::from_value(
+        serde_json::Value::String(setting.to_string()),
+    ) {
+        Ok(setting) => setting,
+        Err(_) => {
+            return error_reply(&format!(
+                "'{setting}' is not a graphics setting: use auto, default, opengl, default_opengl or vulkan"
+            ))
+        }
+    };
+    let layout = InstanceLayout::new(std::path::Path::new(root).join(id));
+    match sindbad_instance::apply_graphics_backend(&layout, setting, client_declares_key) {
+        Ok(outcome) => serde_json::json!({
+            "ok": true,
+            "outcome": outcome.label(),
+            "value": outcome.value(),
+        })
+        .to_string(),
+        Err(error) => error_reply(&error.to_string()),
+    }
+}
+
 /// Renames an instance: the name, the folder, and the version folder with its
 /// json and jar.
 pub fn instance_rename(root: &str, id: &str, new_name: &str) -> String {
@@ -712,6 +769,56 @@ mod tests {
         assert_eq!(value["mainClass"], "net.minecraft.client.main.Main");
         assert_eq!(value["gameArgs"][1], "Moza");
         assert_eq!(value["jvmArgs"][0], "-Xmx1024M");
+    }
+
+    #[test]
+    fn the_renderer_list_comes_from_the_plan_with_its_graphics_values() {
+        let reply: serde_json::Value = serde_json::from_str(&renderers()).unwrap();
+        assert_eq!(reply["ok"], true);
+        let rows = reply["renderers"].as_array().unwrap();
+        let ltw = rows.iter().find(|row| row["id"] == "ltw").unwrap();
+        assert_eq!(ltw["name"], "LTW");
+        let apis: Vec<&str> = ltw["graphicsApis"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap())
+            .collect();
+        assert!(apis.contains(&"opengl"));
+        assert!(!apis.contains(&"vulkan"), "ltw cannot present vulkan");
+    }
+
+    #[test]
+    fn a_renderer_id_is_refused_where_a_graphics_setting_belongs() {
+        let mut root = std::env::temp_dir();
+        root.push(format!("sindbad-jni-graphics-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let root_str = root.to_string_lossy().to_string();
+        let created: serde_json::Value = serde_json::from_str(&instance_create(
+            &root_str,
+            "جرافيك",
+            "26.4.1",
+            6144,
+            "2027-01-01T17:00:00Z",
+        ))
+        .unwrap();
+        let id = created["instance"]["id"].as_str().unwrap().to_string();
+
+        let refused: serde_json::Value =
+            serde_json::from_str(&instance_apply_graphics(&root_str, &id, "ltw", true)).unwrap();
+        assert_eq!(refused["ok"], false);
+
+        let written: serde_json::Value =
+            serde_json::from_str(&instance_apply_graphics(&root_str, &id, "vulkan", true)).unwrap();
+        assert_eq!(written["ok"], true);
+        assert_eq!(written["outcome"], "written");
+        assert_eq!(written["value"], "vulkan");
+
+        let options = std::fs::read_to_string(format!("{root_str}/{id}/minecraft/options.txt"))
+            .unwrap();
+        assert!(options.contains("preferredGraphicsBackend:\"vulkan\""));
+
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

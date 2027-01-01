@@ -1,0 +1,287 @@
+package com.sindbad.launcher.next.ui.instances
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.core.RendererOption
+import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.ui.components.Blame
+import com.sindbad.launcher.next.ui.components.FailureCard
+import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.diagnosticReport
+import com.sindbad.launcher.next.ui.components.ltrNumber
+import com.sindbad.launcher.next.ui.theme.SindbadDimens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/**
+ * What one instance runs with: how much RAM, which renderer, how the graphics
+ * backend is forced into options.txt, and the offline player name.
+ *
+ * The config is edited as json and written back whole, so a field this screen
+ * does not show survives a save. Nothing here decides what a value means: the
+ * renderer list and the graphics values each renderer accepts come from the
+ * core, and the options.txt rule lives there too.
+ */
+@Composable
+fun InstanceSettingsScreen(
+    store: InstanceStore,
+    instanceId: String,
+    onBack: () -> Unit,
+) {
+    val appContext = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var config by remember { mutableStateOf<JSONObject?>(null) }
+    var renderers by remember { mutableStateOf<List<RendererOption>>(emptyList()) }
+    var ram by remember { mutableStateOf<Int?>(null) }
+    var renderer by remember { mutableStateOf("") }
+    var graphicsApi by remember { mutableStateOf("auto") }
+    var playerName by remember { mutableStateOf("") }
+    var deviceRamMb by remember { mutableStateOf(0L) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var savedOutcome by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(instanceId) {
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                Triple(store.config(instanceId), store.renderers(), store.deviceRamMb())
+            }
+        }
+        loaded.onSuccess { (stored, catalog, deviceRam) ->
+            val settings = stored.optJSONObject("settings") ?: JSONObject()
+            ram = settings.optInt("ram_mb", 0).takeIf { it > 0 }
+            renderer = settings.optString("renderer", "")
+                .ifBlank { catalog.firstOrNull()?.id.orEmpty() }
+            graphicsApi = settings.optString("graphics_api", "auto").ifBlank { "auto" }
+            playerName = stored.optString("playerName", "")
+            renderers = catalog
+            deviceRamMb = deviceRam
+            config = stored
+        }
+        loaded.onFailure { failure ->
+            error = failure.message ?: failure.toString()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.instance_settings_title), onBack = onBack)
+
+        val loadedConfig = config
+        if (loadedConfig == null) {
+            Text(
+                text = stringResource(R.string.loading),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(SindbadDimens.ScreenPadding),
+            )
+        } else {
+
+        val chosen = renderers.firstOrNull { it.id == renderer }
+        val allowedApis = chosen?.graphicsApis ?: emptyList()
+        val ramChoices = remember(deviceRamMb) {
+            listOf(1024, 2048, 3072, 4096).filter { deviceRamMb <= 0L || it <= deviceRamMb - 1024 }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = SindbadDimens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(SindbadDimens.Gap),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_ram_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = ram == null,
+                    onClick = { ram = null },
+                    label = { Text(stringResource(R.string.instance_ram_auto)) },
+                )
+                ramChoices.forEach { choice ->
+                    FilterChip(
+                        selected = ram == choice,
+                        onClick = { ram = choice },
+                        label = { Text(ltrNumber("$choice")) },
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_renderer_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                renderers.forEach { option ->
+                    FilterChip(
+                        selected = renderer == option.id,
+                        onClick = {
+                            renderer = option.id
+                            // A graphics value the new renderer cannot present would
+                            // be a black screen, so the choice follows the renderer.
+                            if (graphicsApi !in option.graphicsApis) {
+                                graphicsApi = option.graphicsApis.firstOrNull() ?: "auto"
+                            }
+                        },
+                        label = { Text(option.name) },
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_graphics_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.settings_graphics_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                allowedApis.forEach { api ->
+                    FilterChip(
+                        selected = graphicsApi == api,
+                        onClick = { graphicsApi = api },
+                        label = { Text(stringResource(graphicsApiRes(api))) },
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.settings_player_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = playerName,
+                onValueChange = { playerName = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_player_label)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            savedOutcome?.let { outcome ->
+                Text(
+                    text = stringResource(graphicsOutcomeRes(outcome)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            error?.let { message ->
+                FailureCard(
+                    context = appContext,
+                    title = stringResource(R.string.instance_settings_error_title),
+                    blame = Blame.App,
+                    message = message,
+                    report = diagnosticReport(
+                        context = appContext,
+                        area = "instance settings",
+                        headline = stringResource(R.string.instance_settings_error_title),
+                        message = message,
+                    ),
+                )
+            }
+
+            Button(
+                enabled = !busy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SindbadDimens.TouchTarget),
+                onClick = {
+                    busy = true
+                    error = null
+                    savedOutcome = null
+                    scope.launch {
+                        val outcome = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val edited = JSONObject(loadedConfig.toString())
+                                val settings = edited.optJSONObject("settings") ?: JSONObject()
+                                // The plan reads settings.ram_mb. The top-level
+                                // ramMb is what the card shows today, so both are
+                                // written until the duplicate is removed.
+                                val chosenRam = ram
+                                if (chosenRam != null) {
+                                    settings.put("ram_mb", chosenRam)
+                                    edited.put("ramMb", chosenRam)
+                                }
+                                settings.put("renderer", renderer)
+                                settings.put("graphics_api", graphicsApi)
+                                edited.put("settings", settings)
+                                val chosenName = playerName.trim()
+                                if (chosenName.isEmpty()) {
+                                    // Absent, not an empty name: the plan falls back
+                                    // to its own default rather than launching as "".
+                                    edited.remove("playerName")
+                                } else {
+                                    edited.put("playerName", chosenName)
+                                }
+                                store.save(instanceId, edited)
+                                store.applyGraphics(instanceId, graphicsApi)
+                            }
+                        }
+                        busy = false
+                        outcome.onSuccess { result ->
+                            config = withContext(Dispatchers.IO) { store.config(instanceId) }
+                            savedOutcome = result
+                        }
+                        outcome.onFailure { failure ->
+                            error = failure.message ?: failure.toString()
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        }
+        }
+    }
+}
+
+@StringRes
+private fun graphicsApiRes(api: String): Int = when (api) {
+    "default" -> R.string.graphics_api_default
+    "opengl" -> R.string.graphics_api_opengl
+    "default_opengl" -> R.string.graphics_api_default_opengl
+    "vulkan" -> R.string.graphics_api_vulkan
+    else -> R.string.graphics_api_auto
+}
+
+@StringRes
+private fun graphicsOutcomeRes(outcome: String): Int = when (outcome) {
+    "written" -> R.string.graphics_written
+    "kept_existing" -> R.string.graphics_kept_existing
+    "jar_does_not_declare_key" -> R.string.graphics_jar_cannot
+    else -> R.string.graphics_nothing
+}

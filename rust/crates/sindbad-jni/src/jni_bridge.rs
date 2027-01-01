@@ -3,7 +3,7 @@
 
 use jni::JNIEnv;
 use jni::objects::{JObject, JString};
-use jni::sys::{jlong, jstring};
+use jni::sys::{jboolean, jlong, jstring};
 use std::ptr::null_mut;
 
 fn read(env: &mut JNIEnv<'_>, value: &JString<'_>) -> Option<String> {
@@ -317,4 +317,28 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstan
 ) -> jstring {
     read_or_reply!(env, root, id);
     write(&mut env, crate::instance_delete(&root, &id))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstanceApplyGraphics(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    root: JString<'_>,
+    id: JString<'_>,
+    setting: JString<'_>,
+    client_declares_key: jboolean,
+) -> jstring {
+    read_or_reply!(env, root, id, setting);
+    write(
+        &mut env,
+        crate::instance_apply_graphics(&root, &id, &setting, client_declares_key != 0),
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeRenderers(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+) -> jstring {
+    write(&mut env, crate::renderers())
 }

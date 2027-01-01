@@ -69,6 +69,34 @@ class InstanceStore(private val context: Context) {
         CoreJson.checkOk(RustCore.nativeInstanceDelete(root.path, instanceId))
     }
 
+    /** The renderers this build knows, from the core rather than a list here. */
+    fun renderers(): List<com.sindbad.launcher.next.core.RendererOption> =
+        CoreJson.parseRenderers(RustCore.nativeRenderers())
+
+    /** The client jar of an instance, or null when it has not been installed. */
+    fun clientJar(instanceId: String): File? {
+        val versionDir = runCatching { config(instanceId).optString("versionDirName") }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: instanceId
+        val jar = File(gameDir(instanceId), "versions/$versionDir/$versionDir.jar")
+        return jar.takeIf { it.isFile }
+    }
+
+    /**
+     * Applies the graphics backend switch to the instance's options.txt and
+     * returns what the core did: written, kept_existing, nothing_to_write or
+     * jar_does_not_declare_key. The jar fact comes from here because the core
+     * does not open zips; the rule about what to write stays in the core.
+     */
+    fun applyGraphics(instanceId: String, setting: String): String {
+        val declares = clientJar(instanceId)
+            ?.let { ClientJarProbe.declaresGraphicsBackend(it) }
+            ?: false
+        val reply = RustCore.nativeInstanceApplyGraphics(root.path, instanceId, setting, declares)
+        return CoreJson.parseGraphicsOutcome(reply)
+    }
+
     /**
      * Versions that are installed on this device: a version folder that actually
      * holds a client jar. That is the list the create dialog offers, so an instance

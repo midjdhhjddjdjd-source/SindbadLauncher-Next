@@ -122,6 +122,10 @@ pub struct InstanceConfig {
     /// 0.8 so a 3 GB phone renders fewer pixels than its screen has.
     #[serde(default = "default_resolution_scale")]
     pub resolution_scale: f32,
+    /// The offline player name. None means nobody has typed one yet, and the
+    /// planner uses its own default rather than this crate inventing a name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player_name: Option<String>,
 }
 
 fn default_resolution_scale() -> f32 {
@@ -186,6 +190,7 @@ impl InstanceConfig {
             last_played_at: None,
             renderer: None,
             resolution_scale: if total_ram_mb <= 3072 { 0.8 } else { 1.0 },
+            player_name: None,
         })
     }
 
@@ -640,6 +645,82 @@ pub fn graphics_backend_line(
         return None;
     }
     Some(format!("{GRAPHICS_BACKEND_KEY}:\"{value}\""))
+}
+
+/// What applying the graphics setting did, so a screen can say it out loud
+/// instead of implying the file changed when it did not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GraphicsOutcome {
+    /// The line was written, and this is it.
+    Written(String),
+    /// The client jar does not carry the key, so the game would ignore it and
+    /// the file is left alone.
+    JarDoesNotDeclareKey,
+    /// The setting never writes anything (`auto`).
+    NothingToWrite,
+    /// The file already held a value and this setting only fills an absent one.
+    KeptExisting(String),
+}
+
+impl GraphicsOutcome {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Written(_) => "written",
+            Self::JarDoesNotDeclareKey => "jar_does_not_declare_key",
+            Self::NothingToWrite => "nothing_to_write",
+            Self::KeptExisting(_) => "kept_existing",
+        }
+    }
+
+    /// The value the file holds after the call, when there is one.
+    pub fn value(&self) -> Option<&str> {
+        match self {
+            Self::Written(line) => line
+                .split_once(':')
+                .map(|(_, value)| value.trim().trim_matches('"')),
+            Self::KeptExisting(value) => Some(value.as_str()),
+            _ => None,
+        }
+    }
+}
+
+/// Applies the graphics backend setting to an instance's options.txt.
+///
+/// The file is the game's, so it is edited in place and only that one line is
+/// touched: every other option the player set stays exactly as it was. When the
+/// jar does not declare the key, nothing is written, because the game would
+/// ignore the setting and the file would carry a lie.
+pub fn apply_graphics_backend(
+    layout: &InstanceLayout,
+    setting: GraphicsApi,
+    client_declares_key: bool,
+) -> std::io::Result<GraphicsOutcome> {
+    let path = layout.game_dir().join("options.txt");
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let current = read_graphics_backend(&existing);
+    let wanted = setting.written_value();
+    let Some(line) = graphics_backend_line(setting, client_declares_key, current.as_deref()) else {
+        return Ok(match (client_declares_key, wanted, current) {
+            (false, _, _) => GraphicsOutcome::JarDoesNotDeclareKey,
+            (true, None, _) => GraphicsOutcome::NothingToWrite,
+            (true, Some(_), Some(value)) => GraphicsOutcome::KeptExisting(value),
+            (true, Some(_), None) => GraphicsOutcome::NothingToWrite,
+        });
+    };
+
+    let prefix = format!("{GRAPHICS_BACKEND_KEY}:");
+    let mut lines: Vec<String> = existing.lines().map(str::to_string).collect();
+    match lines.iter().position(|l| l.trim_start().starts_with(&prefix)) {
+        Some(index) => lines[index] = line.clone(),
+        None => lines.push(line.clone()),
+    }
+    let mut text = lines.join("\n");
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    fs::create_dir_all(layout.game_dir())?;
+    fs::write(path, text)?;
+    Ok(GraphicsOutcome::Written(line))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1348,6 +1429,92 @@ mod instance_lifecycle_tests {
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    fn options_layout(name: &str) -> (PathBuf, InstanceLayout) {
+        let root = temp_root(name);
+        let layout = InstanceLayout::new(&root);
+        fs::create_dir_all(layout.game_dir()).unwrap();
+        (root, layout)
+    }
+
+    #[test]
+    fn the_graphics_switch_writes_one_quoted_line_and_leaves_the_rest_alone() {
+        let (root, layout) = options_layout("graphics-write");
+        fs::write(layout.game_dir().join("options.txt"), "fov:0.5\nguiScale:2\n").unwrap();
+
+        let outcome = apply_graphics_backend(&layout, GraphicsApi::Vulkan, true).unwrap();
+        assert!(matches!(outcome, GraphicsOutcome::Written(_)));
+        assert_eq!(outcome.value(), Some("vulkan"));
+
+        let text = fs::read_to_string(layout.game_dir().join("options.txt")).unwrap();
+        assert!(text.contains("fov:0.5"));
+        assert!(text.contains("guiScale:2"));
+        assert!(text.contains("preferredGraphicsBackend:\"vulkan\""));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_graphics_switch_replaces_the_key_it_finds() {
+        let (root, layout) = options_layout("graphics-replace");
+        fs::write(
+            layout.game_dir().join("options.txt"),
+            "preferredGraphicsBackend:\"default\"\nfov:0.5\n",
+        )
+        .unwrap();
+
+        apply_graphics_backend(&layout, GraphicsApi::Vulkan, true).unwrap();
+        let text = fs::read_to_string(layout.game_dir().join("options.txt")).unwrap();
+        assert_eq!(text.matches("preferredGraphicsBackend").count(), 1);
+        assert!(text.contains("preferredGraphicsBackend:\"vulkan\""));
+        assert!(text.contains("fov:0.5"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_graphics_switch_does_nothing_when_the_jar_cannot_read_it() {
+        let (root, layout) = options_layout("graphics-nojar");
+        let before = "fov:0.5\n";
+        fs::write(layout.game_dir().join("options.txt"), before).unwrap();
+
+        let outcome = apply_graphics_backend(&layout, GraphicsApi::Vulkan, false).unwrap();
+        assert_eq!(outcome, GraphicsOutcome::JarDoesNotDeclareKey);
+        assert_eq!(
+            fs::read_to_string(layout.game_dir().join("options.txt")).unwrap(),
+            before
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn auto_writes_nothing_and_default_keeps_a_value_that_is_already_there() {
+        let (root, layout) = options_layout("graphics-default");
+        fs::write(layout.game_dir().join("options.txt"), "fov:0.5\n").unwrap();
+
+        assert_eq!(
+            apply_graphics_backend(&layout, GraphicsApi::Auto, true).unwrap(),
+            GraphicsOutcome::NothingToWrite
+        );
+        assert!(!fs::read_to_string(layout.game_dir().join("options.txt"))
+            .unwrap()
+            .contains("preferredGraphicsBackend"));
+
+        fs::write(
+            layout.game_dir().join("options.txt"),
+            "preferredGraphicsBackend:\"vulkan\"\n",
+        )
+        .unwrap();
+        let kept = apply_graphics_backend(&layout, GraphicsApi::Default, true).unwrap();
+        assert_eq!(kept, GraphicsOutcome::KeptExisting("vulkan".to_string()));
+        assert!(fs::read_to_string(layout.game_dir().join("options.txt"))
+            .unwrap()
+            .contains("\"vulkan\""));
+
+        // default fills an absent key, which is the difference from auto
+        fs::write(layout.game_dir().join("options.txt"), "fov:0.5\n").unwrap();
+        let filled = apply_graphics_backend(&layout, GraphicsApi::Default, true).unwrap();
+        assert_eq!(filled.value(), Some("default"));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     fn instance_with_version_files(root: &Path, name: &str) -> InstanceConfig {

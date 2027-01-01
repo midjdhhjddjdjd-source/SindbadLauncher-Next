@@ -134,7 +134,26 @@
     <string name="done">Done</string>
     <string name="instance_pick_version">Game version</string>
     <string name="instance_version_filter">Find a version</string>
-    <string name="instance_version_taken">This version already has an instance called "%1$s". One install per version is enough.</string>
+    <string name="instance_version_taken">    <string name="instance_settings_title">Instance settings</string>
+    <string name="instance_settings_button">Settings</string>
+    <string name="instance_settings_error_title">Couldn't save the settings</string>
+    <string name="settings_ram_title">RAM</string>
+    <string name="settings_renderer_title">Renderer</string>
+    <string name="settings_graphics_title">Graphics backend</string>
+    <string name="settings_graphics_body">This is written into options.txt before the game starts, and only when the version reads it.</string>
+    <string name="settings_player_title">Player name (offline)</string>
+    <string name="settings_player_label">Name</string>
+    <string name="graphics_api_auto">Auto</string>
+    <string name="graphics_api_default">The game decides</string>
+    <string name="graphics_api_opengl">Force OpenGL</string>
+    <string name="graphics_api_default_opengl">OpenGL if nothing is set</string>
+    <string name="graphics_api_vulkan">Force Vulkan</string>
+    <string name="graphics_written">Saved, and written into options.txt.</string>
+    <string name="graphics_kept_existing">Saved. options.txt already had a value, and this setting doesn't replace it.</string>
+    <string name="graphics_jar_cannot">Saved, but not written into options.txt: this version doesn't read the setting.</string>
+    <string name="graphics_nothing">Saved. This setting writes nothing into options.txt.</string>
+    <string name="save">Save</string>
+This version already has an instance called "%1$s". One install per version is enough.</string>
     <string name="instance_pick_ram">How much RAM</string>
     <string name="instance_ram_auto">Auto</string>
     <string name="instances_create_error_title">Could not create the instance</string>

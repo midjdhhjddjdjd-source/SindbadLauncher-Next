@@ -46,6 +46,7 @@ import com.sindbad.launcher.next.data.RuntimeController
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
+import com.sindbad.launcher.next.ui.instances.InstanceSettingsScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.launch.LaunchScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
@@ -64,7 +65,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, Plan, Runtimes, Launch, Settings }
+private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -75,6 +76,7 @@ fun SindbadApp() {
     val planner = remember { LaunchPlanner(context, store) }
     val runtimeController = remember { RuntimeController(context) }
     var planInstance by remember { mutableStateOf("") }
+    var settingsInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }
     val current = stack.last()
@@ -157,10 +159,20 @@ fun SindbadApp() {
                         planInstance = instanceId
                         push(Destination.Plan)
                     },
+                    onOpenInstanceSettings = { instanceId ->
+                        settingsInstance = instanceId
+                        push(Destination.InstanceSettings)
+                    },
                     onLaunch = { instanceId ->
                         planInstance = instanceId
                         push(Destination.Launch)
                     },
+                )
+
+                Destination.InstanceSettings -> InstanceSettingsScreen(
+                    store = store,
+                    instanceId = settingsInstance,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
                 Destination.Plan -> PlanScreen(

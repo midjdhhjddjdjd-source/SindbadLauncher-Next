@@ -55,6 +55,7 @@ fun InstancesScreen(
     onOpenSettings: () -> Unit,
     onOpenVersions: () -> Unit,
     onOpenPlan: (String) -> Unit,
+    onOpenInstanceSettings: (String) -> Unit,
     onLaunch: (String) -> Unit,
 ) {
     var instances by remember { mutableStateOf<List<InstanceRow>?>(null) }
@@ -222,6 +223,15 @@ fun InstancesScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                TextButton(
+                                    onClick = { onOpenInstanceSettings(instance.id) },
+                                    modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.instance_settings_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
                                 TextButton(
                                     onClick = { renaming = instance },
                                     modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),

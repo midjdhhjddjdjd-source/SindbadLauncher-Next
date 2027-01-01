@@ -31,7 +31,12 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
 
     fun plan(instanceId: String): Outcome {
         val gameDir = store.gameDir(instanceId)
-        val versionJson = File(gameDir, "versions/$instanceId/$instanceId.json")
+        val config = runCatching { store.config(instanceId) }.getOrNull()
+        // The folder name is a field, not the instance id: a rename moves both,
+        // and reading the id here would look for a folder the install moved away.
+        val versionDir = config?.optString("versionDirName")?.takeIf { it.isNotBlank() }
+            ?: instanceId
+        val versionJson = File(gameDir, "versions/$versionDir/$versionDir.json")
         if (!versionJson.isFile) {
             return Outcome.Refused("نسخة اللعبة غير مثبتة كاملة: ${versionJson.name} مو موجود")
         }
@@ -45,7 +50,7 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         return try {
             val reply = RustCore.nativeLaunchPlanForDevice(
                 target,
-                inputs(instanceId, target).toString(),
+                inputs(instanceId, target, config).toString(),
                 versionJson.readText(),
             )
             val plan = CoreJson.parsePlan(reply)
@@ -82,7 +87,12 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         return Triple(ratio, width, height)
     }
 
-    private fun inputs(instanceId: String, targetJson: String): JSONObject {
+    private fun inputs(instanceId: String, targetJson: String, config: JSONObject?): JSONObject {
+        val settings = config?.optJSONObject("settings")
+        // The renderer and the player name are the instance's, chosen on its
+        // settings screen. The fallbacks are only for a config that predates them.
+        val rendererId = settings?.optString("renderer")?.takeIf { it.isNotBlank() } ?: "ltw"
+        val playerName = config?.optString("playerName")?.takeIf { it.isNotBlank() } ?: "Player"
         val gameDir = store.gameDir(instanceId)
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
@@ -101,8 +111,8 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("resolvConf", File(gameDir, "resolv.conf").path)
             .put("classpath", JSONArray())
             .put("archHint", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64")
-            .put("rendererId", "ltw")
-            .put("accountUsername", "Moza")
+            .put("rendererId", rendererId)
+            .put("accountUsername", playerName)
             .put("accountUuid", "00000000-0000-0000-0000-000000000000")
             .put("accountTokenSubstituted", true)
             .put("args", JSONArray())

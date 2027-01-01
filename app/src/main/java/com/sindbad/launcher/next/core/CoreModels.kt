@@ -77,6 +77,13 @@ data class PlanPreview(
     val markerDir: String,
 )
 
+/** One renderer the build knows, with the graphics values it can present. */
+data class RendererOption(
+    val id: String,
+    val name: String,
+    val graphicsApis: List<String>,
+)
+
 data class InstanceRow(
     val id: String,
     val name: String,
@@ -181,6 +188,30 @@ object CoreJson {
     /** One instance's stored config, kept as json so editing it keeps every field. */
     fun parseInstanceConfig(json: String): JSONObject =
         JSONObject(json).requireOk().getJSONObject("instance")
+
+    fun parseRenderers(json: String): List<RendererOption> {
+        val root = JSONObject(json).requireOk()
+        val rows = root.optJSONArray("renderers") ?: JSONArray()
+        val renderers = ArrayList<RendererOption>(rows.length())
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            val apis = row.optJSONArray("graphicsApis") ?: JSONArray()
+            val values = ArrayList<String>(apis.length())
+            for (api in 0 until apis.length()) values += apis.getString(api)
+            renderers += RendererOption(
+                id = row.getString("id"),
+                name = row.optString("name", row.getString("id")),
+                graphicsApis = values,
+            )
+        }
+        return renderers
+    }
+
+    /** What applying the graphics switch did, as the core named it. */
+    fun parseGraphicsOutcome(json: String): String {
+        val root = JSONObject(json).requireOk()
+        return root.optString("outcome", "")
+    }
 
     /** For calls that only report success or failure, like delete. */
     fun checkOk(json: String) {

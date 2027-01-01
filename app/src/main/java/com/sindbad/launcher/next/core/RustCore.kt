@@ -57,6 +57,16 @@ object RustCore {
 
     external fun nativeInstanceDelete(root: String, id: String): String
 
+    external fun nativeInstanceApplyGraphics(
+        root: String,
+        id: String,
+        setting: String,
+        clientDeclaresKey: Boolean,
+    ): String
+
+    /** The renderers this build knows, each with the graphics values it can present. */
+    external fun nativeRenderers(): String
+
     external fun nativeVerifyFile(path: String, expectedSha1: String): String
 
     external fun nativeFormatBytes(bytes: Long): String

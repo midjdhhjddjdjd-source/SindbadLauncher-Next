@@ -1572,8 +1572,14 @@ mod classpath_tests {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RendererSpec {
     pub id: &'static str,
+    /// The name a person reads on a settings screen.
+    pub name: &'static str,
     pub gl_library: &'static str,
     pub egl_library: &'static str,
+    /// The `graphics_api` values this renderer can present. Forcing Vulkan on a
+    /// renderer that cannot present it is a black screen, so the screen offers
+    /// only these.
+    pub graphics_apis: &'static [&'static str],
 }
 
 /// The renderers whose library names are known. The rest arrive with their names
@@ -1581,13 +1587,17 @@ pub struct RendererSpec {
 pub const RENDERERS: &[RendererSpec] = &[
     RendererSpec {
         id: "ltw",
+        name: "LTW",
         gl_library: "libglxshim.so",
         egl_library: "libltw.so",
+        graphics_apis: &["default", "opengl", "default_opengl", "auto"],
     },
     RendererSpec {
         id: "mobileglues",
+        name: "MobileGlues",
         gl_library: "libmobileglues.so",
         egl_library: "libmobileglues.so",
+        graphics_apis: &["default", "opengl", "default_opengl", "auto"],
     },
 ];
 

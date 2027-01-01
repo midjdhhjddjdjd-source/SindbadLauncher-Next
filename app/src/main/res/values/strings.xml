@@ -141,7 +141,26 @@
     <string name="done">تم</string>
     <string name="instance_pick_version">نسخة اللعبة</string>
     <string name="instance_version_filter">دوّر على نسخة</string>
-    <string name="instance_version_taken">هذي النسخة عندها تثبيت اسمه «%1$s». التثبيت الواحد يكفي للنسخة الوحدة.</string>
+    <string name="instance_version_taken">    <string name="instance_settings_title">إعدادات النسخة</string>
+    <string name="instance_settings_button">الإعدادات</string>
+    <string name="instance_settings_error_title">تعذّر حفظ الإعدادات</string>
+    <string name="settings_ram_title">الرام</string>
+    <string name="settings_renderer_title">الرندرر</string>
+    <string name="settings_graphics_title">طريقة الرسوميات</string>
+    <string name="settings_graphics_body">هذا الخيار ينكتب في options.txt قبل التشغيل، وبس إذا كانت النسخة تدعمه.</string>
+    <string name="settings_player_title">اسم اللاعب (بدون حساب)</string>
+    <string name="settings_player_label">الاسم</string>
+    <string name="graphics_api_auto">تلقائي</string>
+    <string name="graphics_api_default">اللعبة تقرر</string>
+    <string name="graphics_api_opengl">أجبر OpenGL</string>
+    <string name="graphics_api_default_opengl">OpenGL إذا ما في قيمة</string>
+    <string name="graphics_api_vulkan">أجبر Vulkan</string>
+    <string name="graphics_written">انحفظ، وانكتب في options.txt.</string>
+    <string name="graphics_kept_existing">انحفظ. options.txt عنده قيمة من قبل، وهاي الخيار ما يغيّرها.</string>
+    <string name="graphics_jar_cannot">انحفظ، بس ما انكتب في options.txt: هذي النسخة ما تقرا هذا الخيار.</string>
+    <string name="graphics_nothing">انحفظ. هذا الخيار ما يكتب شي في options.txt.</string>
+    <string name="save">حفظ</string>
+هذي النسخة عندها تثبيت اسمه «%1$s». التثبيت الواحد يكفي للنسخة الوحدة.</string>
     <string name="instance_pick_ram">مقدار الرام</string>
     <string name="instance_ram_auto">تلقائي</string>
     <string name="install_error_title">التثبيت ما كمل</string>
