@@ -90,6 +90,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The runtime packs are binaries, so they are not in git: CI fetches them from
+      # the pinned release and checks each against the digest in RuntimePacks.kt,
+      # which is the same digest the engine compiles against.
+      - name: Fetch the pinned runtime packs
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :engine:packIndex -Pabi=${{ matrix.abi }}
+          scripts/fetch-runtime-packs.sh
+
       - name: Assemble the debug APK
         run: |
           chmod +x gradlew

@@ -32,6 +32,18 @@ dependencies {
     implementation("org.tukaani:xz:1.10")
 }
 
+// Prints the pinned pack index for one ABI, so CI can fetch the .tar.xz files and
+// check them against the digests in RuntimePacks.kt before the APK is assembled.
+val packIndex by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Writes the pinned runtime pack index for one ABI."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.sindbad.engine.runtime.PackIndexKt")
+    val abi = (project.findProperty("abi") as String?) ?: "arm64-v8a"
+    val out = layout.buildDirectory.file("pack-index.txt").get().asFile
+    args = listOf(abi, out.absolutePath)
+}
+
 val contractCheck by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Runs the launch engine's contract checks on a plain JVM."
