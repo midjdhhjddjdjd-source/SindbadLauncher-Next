@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the share sheet is allowed to hand out: the app's own files, which is
+     where instance directories and their logs live. Nothing else is exposed. -->
+<paths>
+    <files-path name="files" path="." />
+    <cache-path name="cache" path="." />
+</paths>

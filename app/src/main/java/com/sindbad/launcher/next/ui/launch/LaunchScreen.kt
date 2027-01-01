@@ -1,5 +1,6 @@
 package com.sindbad.launcher.next.ui.launch
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.sindbad.engine.LaunchOutcome
 import com.sindbad.engine.exec.LaunchRun
 import com.sindbad.launcher.next.R
@@ -258,26 +260,40 @@ private fun describe(finished: LaunchRun.Result.Finished): Pair<String, String?>
     }
 
 /**
- * Share the log itself, not a path to it.
+ * Share the log as a file, not as a path.
  *
- * A path is useless to the person on the other end of a message, and the log is
- * the only thing that explains a failed launch, so the text goes into the share
- * sheet. It is the tail rather than the whole file: a launch log runs to
- * megabytes and the interesting part is the end.
+ * A path is a string the receiver cannot open, and the share sheet even labels it
+ * as text. The file goes out as a content URI the receiver can read, which is what
+ * "send me the log" means. When no log was written, which is exactly the case for
+ * a launch that never reached the JVM, there is nothing to send and the screen
+ * says so instead of offering a button that hands over a dead path.
  */
 @Composable
 private fun ShareLogButton(context: Context, logPath: String) {
     if (logPath.isBlank()) return
+    val file = remember(logPath) { File(logPath) }
+    if (!file.isFile) {
+        Text(
+            text = stringResource(R.string.launch_log_missing),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        return
+    }
     Button(
         onClick = {
-            val tail = runCatching {
-                val file = File(logPath)
-                if (file.isFile) file.readText().takeLast(TAIL_CHARS) else ""
-            }.getOrDefault("")
+            val authority = context.packageName + ".fileprovider"
+            val uri = runCatching {
+                FileProvider.getUriForFile(context, authority, file)
+            }.getOrNull()
+            if (uri == null) return@Button
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_SUBJECT, "Sindbad launch log")
-                putExtra(Intent.EXTRA_TEXT, if (tail.isBlank()) logPath else tail)
+                clipData = ClipData.newRawUri(null, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(intent, null))
         },
@@ -293,4 +309,3 @@ private fun ShareLogButton(context: Context, logPath: String) {
     }
 }
 
-private const val TAIL_CHARS = 20_000

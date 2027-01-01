@@ -6,9 +6,9 @@
 
 ## ما تم اختباره فعليًا
 
-آخر تحديث: 1 يناير 2027، بعد الرحلة الرابعة على المحاكي.
+آخر تحديث: 1 يناير 2027، بعد الرحلة السادسة على المحاكي.
 
-**ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، أربع مرات في 1 يناير 2027. وقبله على المضيف: `cargo test` (117 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
+**ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، ست مرات في 1 يناير 2027. وقبله على المضيف: `cargo test` (117 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
 
 **ما يشتغل كما لوحظ على المحاكي:** التطبيق اتثبت وفتح من أول مرة، وما في طلب صلاحيات ولا كراش. الشاشات الأربع ترسم، وقائمة النسخ توصل من داخل التطبيق في 2.2 ثانية (105 نسخ، الأحدث 26.4.1). التثبيت كمل بالكامل: 584.80 ميجا من 584.80، و5473 من 5473 ملف، في حوالي دقيقتين، والحجم على شاشة التثبيتات 584.80 ميجا. شريط التنقل فوق أزرار النظام، والحجم في العربي يقرأ "584.80 MB" بالترتيب، والنوع "إصدار"، والأرقام لاتينية، وتحكم اللغة شغال والتطبيق ظهر في قائمة اللغة لكل تطبيق، وأزرار الشريط عندها أوصاف لقارئ الشاشة.
 
@@ -19,6 +19,10 @@
 **الرحلة الثالثة، شاشة خطة التشغيل:** الشاشة ترسم صح، وترفض صح. على 26.4.1 تقول «no Java 25 runtime is installed (installed: none)»، وعلى 1.21.11 نفس الرسالة مع جافا 21. ده يثبت مسار الرفض وإن كل نسخة بتطلب نسخة جافا معينة. ويثبت كمان إن التطبيق ما عندهوش طريقة يثبّت جافا، فما في خطة تقدر تنجح على أي جهاز لحد ما التثبيت ده يوصل.
 
 **الرحلة الرابعة، تثبيت الجافا وخطة سليمة:** زر التثبيت على شاشة الجافا نزّل حزمة jre25، وتأكد من الـsha256، وفك الضغط، وختمها Rust بكتابة `runtime.json` آخر شي. الخطة على 26.4.1 طلعت سليمة: جافا 25، ومسار الجافا `runtimes/jre25`، و10 مكتبات جافا، و35 وسيطة، و"فحص الخطة: سليمة". وزر صفحة الرفض وصّل مباشرة للتثبيت. ده يثبت نصف مسار التشغيل الخاص بالجافا على جهاز حقيقي، وما يثبتش أي تشغيل للعبة.
+
+**الرحلة الخامسة، أول محاولة تشغيل:** الخطة طلعت أغنى وأسلم (57 مدخل كلاس باث، الرندرة ltw، وحجم الرسم 576 × 1292 بعد إصلاح الارتفاع)، ومحاولة التشغيل انتهت بتقرير حقيقي بدل ما تعلّق: `dlopen of .../runtimes/jre25/lib/libjli.so failed`. ده يثبت مسار التنفيذ ومراحله وتقرير الخروج، وما يثبتش أي بداية للجافا.
+
+**الرحلة السادسة، سبب محدد:** نفس المسار، بس الرسالة بقت تقول السبب: `libc++_shared.so` مش موجود وهو مطلوب لـ`libjli.so`، والملف نفسه موجود (56,832 بايت). كمان بطاقة النتيجة بقت مقروءة بعد ما اتصلح `Panel` (كان `Box`، وكل بطاقة فيها أكتر من عنصر كانت بترسمهم فوق بعض). وعيب ظهر في نفس الرحلة: زر "شارك السجل" كان يبعت مسار الملف كنص، والملف أصلاً ما كانش موجود؛ صار يبعت الملف نفسه كـcontent URI، ولما ما يكون في سجل يقول كده بدل ما يبعت مسار ميت.
 
 **عيوب ظهرت في الرحلة الرابعة ومصلحة في كوميت لاحق وغير متحققة:** شاشة الجافا كانت مكسورة التخطيط (زر التثبيت فوق الصف، والحجم فوق نص تاني، ومسار الجافا يلتف فوق النص) وأعيد بناؤها بصف اسم وحالة على الشمال وحجم على اليمين والزر في سطر لوحده والمسار في سطر تحته؛ ولافتة "مع التطبيق" كانت غلط في بناء التنزيل وصارت تتبع وضع الحزمة في البناء؛ وحجم الرسم طلع 576 × 1157 على شاشة 720 × 1616 لأن الارتفاع اتاخد من نافذة التطبيق (1446) مش من الشاشة، والصح 576 × 1292؛ وعلى شاشة الخطة مسار الجافا كان يلتف تحت عمود اللافتة وصار اللافتة فوق القيمة.
 
@@ -88,9 +92,9 @@ The old repository (`SindbadLauncher`) is frozen at 10.8.11; this is its success
 
 ## What has actually been tested
 
-Last updated: 1 January 2027, after the fourth emulator run.
+Last updated: 1 January 2027, after the sixth emulator run.
 
-**What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, four times on 1 January 2027. Before that, on the host: `cargo test` (117 tests) and `cargo check` for `aarch64-linux-android`.
+**What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, six times on 1 January 2027. Before that, on the host: `cargo test` (117 tests) and `cargo check` for `aarch64-linux-android`.
 
 **What works as observed on the emulator:** the app installed and opened on the first try, with no permission prompt and no crash. All four screens render, and the version list arrives from inside the app in 2.2 s (105 versions, latest 26.4.1). An install now completes: 584.80 MB of 584.80 and 5473 of 5473 files in about two minutes, with the size on the Installs screen reading 584.80 MB afterwards. The bottom bar sits above the system buttons, the Arabic size reads "584.80 MB" in order, the kind is "إصدار", digits are Western, the language control works and the app appears in the per-app language list, and the bar cells carry accessibility labels.
 
@@ -101,6 +105,10 @@ Last updated: 1 January 2027, after the fourth emulator run.
 **Third run, the launch plan screen:** the screen renders cleanly and refuses correctly. On 26.4.1 it says "no Java 25 runtime is installed (installed: none)", and on 1.21.11 the same with Java 21. That proves the refusal path and the per-version requirement: each version needs the Java it declares. It also proves the app has no way to install a Java runtime yet, so no plan can succeed on any device until that lands.
 
 **Fourth run, a Java install and a valid plan:** the install button on the Java screen fetched the jre25 pack, checked its sha256, unpacked it, and Rust sealed it by writing `runtime.json` last. The plan for 26.4.1 came back valid: Java 25, java home at `runtimes/jre25`, 10 Java libraries, 35 arguments, "Plan check: valid". The refusal screen's button led straight to the install. That proves the runtime half of the launch path on a real device; it proves nothing about running the game.
+
+**Fifth run, the first launch attempt:** the plan came back richer and sound (57 classpath entries, renderer ltw, render size 576 x 1292 after the height fix), and the attempt ended with a real report instead of a hang: `dlopen of .../runtimes/jre25/lib/libjli.so failed`. That proves the executor path, its stages and the exit report; it proves nothing about a JVM starting.
+
+**Sixth run, a specific reason:** same path, but the message now says why: `libc++_shared.so` is missing and `libjli.so` needs it, and the file itself is there at 56,832 bytes. The outcome card is readable too, after `Panel` was fixed (it was a `Box`, so every card with more than one child drew them on top of each other). One defect from the same run: Share log sent the log's path as text, and on that failure the file did not exist at all. It now sends the file itself as a content URI, and says there is no log when there is none, instead of handing over a dead path.
 
 **Defects found on the fourth run, fixed in a later commit and not yet re-tested:** the Java screen's layout was broken (the install pill sat over the row, the size text printed over another string, and the java home wrapped over its label) and is rebuilt with the name and state on the left, the size on the right, the pill on its own line and the java home on its own line below; the "Ships with the app" label was wrong in a download build and now follows the build's pack mode; the render size read 576 x 1157 on a 720 x 1616 screen because the height came from the app window (1446) rather than the screen, and should be 576 x 1292; and on the plan screen the java home wrapped under the label column, so long values now sit under their label instead of beside it.
 

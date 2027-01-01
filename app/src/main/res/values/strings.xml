@@ -106,6 +106,7 @@
     <string name="launch_title">التشغيل</string>
     <string name="launch_running">بنشغّل…</string>
     <string name="launch_share_log">شارك السجل</string>
+    <string name="launch_log_missing">ما في سجل مكتوب لهذه المحاولة، فما في حاجة تتبعت.</string>
     <string name="launch_log">السجل</string>
     <string name="launch_refused_title">البناء ده لسه ما يقدرش يبدأ التشغيل</string>
     <string name="launch_refused_body">الخطة سليمة، وما في حاجة غلط في إعداداتك. اللي ناقص في البناء نفسه:</string>
