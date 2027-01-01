@@ -20,7 +20,10 @@ import com.sindbad.engine.plan.LaunchPlan
  * is set before the working directory changes, and every library is loaded before
  * the JVM starts.
  */
-class LaunchPlanExecutor(private val platform: PlatformExec) {
+class LaunchPlanExecutor(
+    private val platform: PlatformExec,
+    private val onStage: (LaunchRun.Stage) -> Unit = {},
+) {
 
     sealed interface Result {
         /** The JVM ran and exited with [exitCode]. What that means is the pre-frame rule's job. */
@@ -31,6 +34,7 @@ class LaunchPlanExecutor(private val platform: PlatformExec) {
     }
 
     fun execute(plan: LaunchPlan): Result {
+        onStage(LaunchRun.Stage.BINDING_HANDLES)
         val bound = LinkedHashMap<String, String>()
         for (key in plan.exec.runtimeBoundEnv) {
             val value = platform.bindRuntimeHandle(key)
@@ -48,6 +52,7 @@ class LaunchPlanExecutor(private val platform: PlatformExec) {
         // The order is the old engine's: the runtime's libraries first, then everything
         // under the runtime root, then the engine's own libraries, then the working
         // directory changes, and only then does the JVM start.
+        onStage(LaunchRun.Stage.LIBRARIES)
         for (library in plan.java.dlopenLibraries) {
             platform.dlopen(library)
         }
@@ -60,8 +65,10 @@ class LaunchPlanExecutor(private val platform: PlatformExec) {
             platform.dlopen(library)
         }
 
+        onStage(LaunchRun.Stage.WORKING_DIRECTORY)
         platform.chdir(plan.exec.cwd)
 
+        onStage(LaunchRun.Stage.STARTING)
         return Result.Ran(platform.launchJvm(plan.exec.args.toTypedArray()))
     }
 }

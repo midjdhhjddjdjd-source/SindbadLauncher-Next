@@ -11,7 +11,9 @@
 package com.sindbad.engine
 
 import com.sindbad.engine.exec.LaunchPlanExecutor
+import com.sindbad.engine.exec.LaunchRun
 import com.sindbad.engine.exec.PlatformExec
+import java.io.File
 import com.sindbad.engine.args.ArgumentCheck
 import com.sindbad.engine.lwjgl.LwjglRule
 import com.sindbad.engine.lwjgl.NativeSet
@@ -571,6 +573,44 @@ fun main() {
         sealMessage("""{"ok":false}""").isNotEmpty()
     )
 
+    // The entry point: one call, five outcomes, and the paths back from the plan.
+    val validPlan = (LaunchPlan.parse(Fixtures.plan("valid.json")) as PlanParseResult.Ok).plan
+    val runRoot = java.nio.file.Files.createTempDirectory("sindbad-run").toFile()
+    val runPlan = validPlan.copy(
+        exec = validPlan.exec.copy(
+            logPath = File(runRoot, "launch.log").path,
+            markerDir = File(runRoot, "markers").path,
+        )
+    )
+    val clean = LaunchRun.run(runPlan, FakePlatform(0)) as LaunchRun.Result.Finished
+    check("a clean exit is a launch that drew a frame", clean.outcome == LaunchOutcome.DrewAFrameExitedCleanly)
+    check("the log path comes back from the plan", clean.logPath == runPlan.exec.logPath)
+
+    val noFrame = LaunchRun.run(runPlan, FakePlatform(1)) as LaunchRun.Result.Finished
+    check("an exit with no frame is not a crash", noFrame.outcome is LaunchOutcome.DiedBeforeAFrame)
+    check("the marker directory comes back from the plan", noFrame.markerDir == runPlan.exec.markerDir)
+
+    val markerDir = File(runRoot, "markers").apply { mkdirs() }
+    File(markerDir, PreFrameRule.MARKER_FRAMES).writeText("1")
+    val crashed = LaunchRun.run(runPlan, FakePlatform(1)) as LaunchRun.Result.Finished
+    check("a frame and then a non-zero exit is a crash", crashed.outcome is LaunchOutcome.Crashed)
+
+    val cancelled = LaunchRun.run(runPlan, FakePlatform(0), cancelled = { true }) as LaunchRun.Result.Finished
+    check(
+        "a cancelled launch says so and ran nothing",
+        cancelled.outcome == LaunchOutcome.Cancelled && cancelled.exitCode == null
+    )
+
+    val needsHandle = runPlan.copy(exec = runPlan.exec.copy(runtimeBoundEnv = listOf("DALVIK_JAVAVM")))
+    check(
+        "a handle this build cannot bind is a refusal, not a crash",
+        LaunchRun.run(needsHandle, FakePlatform(0, bindable = false)) is LaunchRun.Result.Refused
+    )
+
+    val brokenPlan = Fixtures.plan("valid.json").toMutableMap().also { it.remove("schema_version") }
+    val rejected = LaunchRun.run(brokenPlan, FakePlatform(0)) as LaunchRun.Result.Finished
+    check("a plan that does not parse is a rejected outcome", rejected.outcome is LaunchOutcome.PlanRejected)
+
     println()
     if (failures == 0) {
         println("all checks passed")
@@ -578,4 +618,17 @@ fun main() {
         println("$failures check(s) failed")
         kotlin.system.exitProcess(1)
     }
+}
+
+/** A platform that starts nothing and returns a fixed exit code. */
+private class FakePlatform(
+    private val exitCode: Int,
+    private val bindable: Boolean = true,
+) : PlatformExec {
+    override fun setEnv(key: String, value: String) = Unit
+    override fun bindRuntimeHandle(key: String): String? = if (bindable) "handle:$key" else null
+    override fun chdir(path: String) = Unit
+    override fun dlopen(path: String) = Unit
+    override fun listSharedLibraries(dir: String): List<String> = emptyList()
+    override fun launchJvm(args: Array<String>): Int = exitCode
 }
