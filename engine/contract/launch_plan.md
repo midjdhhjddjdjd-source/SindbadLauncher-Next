@@ -192,8 +192,11 @@ nothing below it changes at all.
 One function decides what a finished launch means, given the exit code, whether it
 was a signal, and whether the `frames-presented` marker exists:
 
-- drew a frame, exited zero: normal end
+- drew a frame, exited zero: normal end. The marker is required here: the JVM can
+  exit zero while the game never presented a frame, and that is not a success
 - drew a frame, exited non-zero: a crash, crash report path
+- exited zero with no frame: **not a launch**, the same case as below. An exit code
+  of zero on its own says nothing about whether the game started
 - never drew a frame: **not a crash.** The launch did not start. The user's next
   step is a different renderer or a different setting, and the screen they get
   says so in plain words, with Share log and Open log, and a way back to the
@@ -201,3 +204,10 @@ was a signal, and whether the `frames-presented` marker exists:
 
 No other code may read the marker. The screen ships with the engine, not after it,
 and neither it nor its strings call it a crash.
+
+**Known gap: signals.** `PlatformExec.launchJvm` returns an exit code and nothing
+else, so nothing in the host can say whether a process died from a signal. The
+engine therefore passes `isSignal = false` and a non-zero exit with no frame is
+reported as "died before a frame", which is the safer of the two readings. The case
+is already in the rule; the day a device shows a signal exit, the fix is to widen
+`PlatformExec` to report it, not to change the rule.

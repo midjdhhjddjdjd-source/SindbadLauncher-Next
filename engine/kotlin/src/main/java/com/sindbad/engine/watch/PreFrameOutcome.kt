@@ -30,6 +30,9 @@ object PreFrameRule {
      *
      * @param cancelled true when the user cancelled the launch before it began
      * @param drewAFrame the result of [drewAFrame] at the moment the process exited
+     * @param isSignal whether the process died from a signal. Nothing in the host
+     *   reports this yet, so it is always false today; it stays in the signature
+     *   because the case it separates is already here to fill.
      */
     fun decide(
         exitCode: Int,
@@ -39,7 +42,10 @@ object PreFrameRule {
         cancelled: Boolean = false,
     ): LaunchOutcome = when {
         cancelled -> LaunchOutcome.Cancelled
-        exitCode == 0 -> LaunchOutcome.DrewAFrameExitedCleanly
+        // A clean exit is a launch only if the game actually drew. The JVM can exit
+        // zero while the game never presented a frame, and calling that a success is
+        // the silent failure the marker exists to catch.
+        drewAFrame && exitCode == 0 -> LaunchOutcome.DrewAFrameExitedCleanly
         !drewAFrame && !isSignal -> LaunchOutcome.DiedBeforeAFrame(exitCode, logPath)
         else -> LaunchOutcome.Crashed(exitCode, isSignal, logPath)
     }

@@ -304,6 +304,10 @@ fun main() {
         PreFrameRule.decide(1, false, drewAFrame = false, logPath = "/l") is LaunchOutcome.DiedBeforeAFrame
     )
     check(
+        "a clean exit with no frame is not a launch",
+        PreFrameRule.decide(0, false, drewAFrame = false, logPath = "/l") is LaunchOutcome.DiedBeforeAFrame
+    )
+    check(
         "a signal with no frame is a crash",
         PreFrameRule.decide(9, true, drewAFrame = false, logPath = "/l") is LaunchOutcome.Crashed
     )
@@ -585,18 +589,19 @@ fun main() {
             markerDir = File(runRoot, "markers").path,
         )
     )
+    // A clean exit counts only with the marker: that is the rule now.
+    File(File(runRoot, "markers"), PreFrameRule.MARKER_FRAMES).writeText("1")
     val clean = LaunchRun.run(runPlan, FakePlatform(exitCode = 0)) as LaunchRun.Result.Finished
-    check("a clean exit is a launch that drew a frame", clean.outcome == LaunchOutcome.DrewAFrameExitedCleanly)
+    check("a clean exit after a frame is a launch that drew a frame", clean.outcome == LaunchOutcome.DrewAFrameExitedCleanly)
     check("the log path comes back from the plan", clean.logPath == runPlan.exec.logPath)
 
-    val noFrame = LaunchRun.run(runPlan, FakePlatform(exitCode = 1)) as LaunchRun.Result.Finished
-    check("an exit with no frame is not a crash", noFrame.outcome is LaunchOutcome.DiedBeforeAFrame)
-    check("the marker directory comes back from the plan", noFrame.markerDir == runPlan.exec.markerDir)
-
-    val markerDir = File(runRoot, "markers").apply { mkdirs() }
-    File(markerDir, PreFrameRule.MARKER_FRAMES).writeText("1")
     val crashed = LaunchRun.run(runPlan, FakePlatform(exitCode = 1)) as LaunchRun.Result.Finished
     check("a frame and then a non-zero exit is a crash", crashed.outcome is LaunchOutcome.Crashed)
+    check("the marker directory comes back from the plan", crashed.markerDir == runPlan.exec.markerDir)
+
+    File(File(runRoot, "markers"), PreFrameRule.MARKER_FRAMES).delete()
+    val noFrame = LaunchRun.run(runPlan, FakePlatform(exitCode = 0)) as LaunchRun.Result.Finished
+    check("a clean exit with no frame is not a launch", noFrame.outcome is LaunchOutcome.DiedBeforeAFrame)
 
     val cancelled = LaunchRun.run(runPlan, FakePlatform(exitCode = 0), cancelled = { true }) as LaunchRun.Result.Finished
     check(
