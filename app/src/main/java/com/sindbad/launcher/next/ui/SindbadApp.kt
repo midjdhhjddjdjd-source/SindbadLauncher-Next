@@ -75,7 +75,7 @@ fun SindbadApp() {
     val installEngine = remember { InstallEngine(store) }
     val planner = remember { LaunchPlanner(context, store) }
     val runtimeController = remember { RuntimeController(context) }
-    val launchRunner = remember { LaunchRunner() }
+    val launchRunner = remember { LaunchRunner(context) }
     var planInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }

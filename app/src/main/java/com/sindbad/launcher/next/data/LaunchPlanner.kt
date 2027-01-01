@@ -76,7 +76,11 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("accountTokenSubstituted", true)
             .put("args", JSONArray())
             .put("env", JSONObject())
-            .put("runtimeBoundEnv", JSONArray())
+            // The engine binds exactly these keys at exec time. DALVIK_JAVAVM is
+            // the live JavaVM pointer the runtime's own code reads. The other
+            // handle the engine knows, DALVIK_APPLICATION, has no producer in
+            // this build, so asking for it would only buy a refusal.
+            .put("runtimeBoundEnv", JSONArray().put("DALVIK_JAVAVM"))
             .put("engineLibraries", JSONArray().put(File(context.applicationInfo.nativeLibraryDir, "libopenal.so").path))
             .put("cwd", gameDir.path)
             .put("logPath", File(gameDir, "logs/latest_jvm.log").path)

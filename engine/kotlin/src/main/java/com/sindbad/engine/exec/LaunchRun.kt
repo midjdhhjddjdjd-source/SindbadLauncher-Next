@@ -133,7 +133,7 @@ object LaunchRun {
                 // different renderer, not a crash report.
                 val outcome = PreFrameRule.decide(
                     exitCode = ran.exitCode,
-                    isSignal = false,
+                    isSignal = platform.lastExitWasSignal(),
                     drewAFrame = PreFrameRule.drewAFrame(File(plan.exec.markerDir)),
                     logPath = plan.exec.logPath,
                     cancelled = cancelled(),

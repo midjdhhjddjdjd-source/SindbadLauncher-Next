@@ -33,4 +33,11 @@ interface PlatformExec {
 
     /** Starts the JVM and returns its exit code. */
     fun launchJvm(args: Array<String>): Int
+
+    /**
+     * Whether the process that just ended was killed by a signal rather than
+     * exiting. Only the host knows, because only the host holds the exit trap.
+     * The default keeps the JVM-only hosts and the tests honest: no signal.
+     */
+    fun lastExitWasSignal(): Boolean = false
 }

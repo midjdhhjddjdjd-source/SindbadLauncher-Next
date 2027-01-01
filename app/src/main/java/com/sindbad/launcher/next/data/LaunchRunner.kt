@@ -1,6 +1,8 @@
 package com.sindbad.launcher.next.data
 
+import android.content.Context
 import com.sindbad.engine.exec.LaunchRun
+import com.sindbad.engine.exec.NativeBridge
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -11,17 +13,24 @@ import org.json.JSONObject
  * once here and never seen as text again. The stages come from the engine as it
  * goes, so the caller shows the engine's order rather than a copy of it.
  */
-class LaunchRunner {
+class LaunchRunner(private val context: Context) {
 
     fun run(
         planJson: String,
         onStage: (LaunchRun.Stage) -> Unit,
         cancelled: () -> Boolean = { false },
     ): LaunchRun.Result {
+        // The bridge has to be in the process and the exit trap registered before
+        // anything starts: the trap is how the native side reports what the launch
+        // came to, and a JVM that starts without it ends silently.
+        NativeBridge.load()
+        AndroidExitTrap.ensureRegistered(context)
+        AndroidExitTrap.reset()
+
         val planMap = toMap(JSONObject(planJson))
         return LaunchRun.run(
             planMap = planMap,
-            platform = AndroidPlatformExec(),
+            platform = AndroidPlatformExec(context),
             cancelled = cancelled,
             onStage = onStage,
         )
