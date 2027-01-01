@@ -29,6 +29,8 @@ import com.sindbad.engine.runtime.LaunchDecision
 import com.sindbad.engine.runtime.RuntimeProbe
 import com.sindbad.engine.runtime.RuntimeProbeResult
 import com.sindbad.engine.runtime.RuntimeRefresh
+import com.sindbad.engine.runtime.sealMessage
+import com.sindbad.engine.runtime.sealSaidOk
 import com.sindbad.engine.plan.PlanParseResult
 import com.sindbad.engine.watch.PreFrameRule
 
@@ -544,6 +546,29 @@ fun main() {
             object : FileProbe { override fun exists(path: String) = path == "/data/natives/libltw.so" },
             "ltw", "/data/natives/libltw.so", null, emptyList()
         ) == RendererCheck.Result.Ready
+    )
+
+    // The seal's reply is the last word on whether a runtime is installed, so the
+    // engine reads it itself rather than leaving that to every caller.
+    check("a sealed runtime reads as ok", sealSaidOk("""{"ok":true,"manifest":{"id":"jre25"}}"""))
+    check(
+        "a refusing seal does not read as ok",
+        !sealSaidOk("""{"ok":false,"error":"runtime jre25 is missing bin/java"}""")
+    )
+    check("a reply without ok does not read as ok", !sealSaidOk("""{"error":"boom"}"""))
+    check("an empty reply does not read as ok", !sealSaidOk(""))
+    check(
+        "a nested ok is not the reply's own",
+        !sealSaidOk("""{"manifest":{"ok":true}}""")
+    )
+    check(
+        "the refusal carries Rust's own words",
+        sealMessage("""{"ok":false,"error":"runtime jre25 is missing bin/java"}""") ==
+            "runtime jre25 is missing bin/java"
+    )
+    check(
+        "a refusal with no message still says something",
+        sealMessage("""{"ok":false}""").isNotEmpty()
     )
 
     println()

@@ -241,7 +241,12 @@ object RuntimeInstaller {
                 throw RuntimeInstallException("cannot move $staging to $target")
             }
             try {
-                seal.seal(root.absolutePath, pack.id, pack.specJson())
+                val reply = seal.seal(root.absolutePath, pack.id, pack.specJson())
+                if (!sealSaidOk(reply)) {
+                    throw RuntimeInstallException(
+                        "${pack.id}: the seal refused it: ${sealMessage(reply)}"
+                    )
+                }
             } catch (error: Throwable) {
                 target.deleteRecursively()
                 throw error
@@ -329,3 +334,89 @@ object RuntimeInstaller {
         fun sha256(): String = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 }
+
+/**
+ * Whether a seal reply says the runtime was sealed. Rust answers `{"ok":true,...}`
+ * or `{"ok":false,"error":"..."}`, and the engine reads that itself so no caller
+ * can forget to: a refusal that looked like a successful install would be the worst
+ * failure in this path, because the next launch would trust the directory.
+ */
+internal fun sealSaidOk(reply: String): Boolean = jsonField(reply, "ok") == "true"
+
+/** Rust's own words from a refusing seal. */
+internal fun sealMessage(reply: String): String =
+    jsonField(reply, "error")?.let(::unquote) ?: reply.take(300)
+
+/**
+ * The value of a top-level field in a flat JSON object, as its literal text. Only
+ * used for the seal's reply, which is why it handles no nesting beyond skipping it.
+ */
+internal fun jsonField(json: String, field: String): String? {
+    var depth = 0
+    var index = 0
+    var inString = false
+    var escaped = false
+    var stringStart = -1
+    var stringDepth = -1
+    while (index < json.length) {
+        val char = json[index]
+        if (inString) {
+            when {
+                escaped -> escaped = false
+                char == '\\' -> escaped = true
+                char == '"' -> {
+                    inString = false
+                    stringDepth = depth
+                }
+            }
+            index++
+            continue
+        }
+        when (char) {
+            '"' -> {
+                inString = true
+                stringStart = index
+            }
+            '{', '[' -> depth++
+            '}', ']' -> depth--
+            ':' -> {
+                if (depth == 1 && stringDepth == 1 && stringStart >= 0) {
+                    val name = json.substring(stringStart + 1, index - 1)
+                    if (name == field) return readLiteral(json, index + 1)
+                }
+            }
+        }
+        index++
+    }
+    return null
+}
+
+private fun readLiteral(json: String, from: Int): String {
+    var index = from
+    while (index < json.length && json[index] == ' ') index++
+    if (index < json.length && json[index] == '"') {
+        val start = index
+        index++
+        var escaped = false
+        while (index < json.length) {
+            val char = json[index]
+            when {
+                escaped -> escaped = false
+                char == '\\' -> escaped = true
+                char == '"' -> return json.substring(start, index + 1)
+            }
+            index++
+        }
+        return json.substring(start)
+    }
+    val start = index
+    while (index < json.length && json[index] != ',' && json[index] != '}') index++
+    return json.substring(start, index).trim()
+}
+
+private fun unquote(value: String): String =
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+        value.substring(1, value.length - 1).replace("\\\"", "\"").replace("\\\\", "\\")
+    } else {
+        value
+    }
