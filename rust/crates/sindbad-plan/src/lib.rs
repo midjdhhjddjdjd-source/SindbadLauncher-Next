@@ -629,6 +629,10 @@ pub struct PlanInputs {
     pub screen_height: u32,
     /// The launcher-wide resolution default, used to resolve an unset instance value.
     pub global_resolution_ratio: u32,
+    /// Where the app's own libraries live. The renderer's EGL and GL libraries are
+    /// opened by absolute path from here: the game process has no linker search path
+    /// that would find them by bare name.
+    pub native_library_dir: String,
     /// The instance's own render size, already resolved by the app: `Some` means
     /// this instance has a value and it wins over the global default. `None` keeps
     /// the target's own setting, which is what a caller that has no instance gets.
@@ -741,6 +745,41 @@ pub struct LaunchPlan {
 /// Assemble the plan. The merged manifest is serialised here with
 /// `inheritsFrom` removed, because the engine would otherwise look for a parent
 /// folder that this instance does not have.
+/// The environment the renderer needs in the game process, which is the difference
+/// between a renderer that gets its EGL handle and one that does not.
+///
+/// This is 10.8.11's renderer environment, in one place: the plan knows which renderer
+/// was chosen, so it is the plan that says what that renderer is called and which
+/// libraries it wraps. Anything the caller already set wins, because the caller may be
+/// testing a library at a path of its own.
+fn renderer_environment(
+    renderer: &PlanRenderer,
+    supplied: &BTreeMap<String, String>,
+    native_dir: &str,
+) -> BTreeMap<String, String> {
+    let mut env = supplied.clone();
+    let mut put = |key: &str, value: String| {
+        env.entry(key.to_string()).or_insert(value);
+    };
+    put("POJAV_RENDERER", renderer.id.clone());
+    if let Some(spec) = renderer_spec(&renderer.id) {
+        put("POJAVEXEC_EGL", spec.egl_library.to_string());
+        put("LIBGL_EGL", spec.wrapped_egl.to_string());
+        put("SDL_OPENGL_LIBRARY", spec.gl_library.to_string());
+        put("LIBGL_ES", spec.gles_major.to_string());
+        if !native_dir.is_empty() {
+            // Absolute paths for the two that are opened by name: the game process
+            // resolves them from the app's own library directory.
+            put(
+                "SDL_EGL_LIBRARY",
+                format!("{native_dir}/{}", spec.egl_library),
+            );
+            put("POJAV_NATIVEDIR", native_dir.to_string());
+        }
+    }
+    env
+}
+
 pub fn build_plan(
     target: &LaunchTarget,
     merged: &VersionJson,
@@ -822,7 +861,7 @@ pub fn build_plan(
         account: inputs.account.clone(),
         exec: PlanExec {
             args: inputs.args.clone(),
-            env: inputs.env.clone(),
+            env: renderer_environment(&inputs.renderer, &inputs.env, &inputs.native_library_dir),
             runtime_bound_env: inputs.runtime_bound_env.clone(),
             engine_libraries: inputs.engine_libraries.clone(),
             cwd: inputs.cwd.clone(),
@@ -905,6 +944,7 @@ mod tests {
             screen_width: 2400,
             screen_height: 1080,
             global_resolution_ratio: 100,
+            native_library_dir: "/data/app/lib/x86_64".to_string(),
             resolution_ratio: None,
             custom_width: None,
             custom_height: None,
@@ -1081,6 +1121,48 @@ mod tests {
     }
 
     #[test]
+    fn the_plan_hands_the_renderer_its_egl() {
+        let root = temp_root("renderer-env");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut i = inputs(root.clone());
+        i.renderer.id = "ltw".to_string();
+        i.native_library_dir = "/data/app/lib/x86_64".to_string();
+        let plan = build_plan(&target(), &version_json(), &i).unwrap();
+
+        // Without these the renderer never gets an EGL handle: mojoexec is handed the
+        // wrapped EGL by name, and the bridge asks for the ES version the renderer
+        // declares. This is the difference between a context and a black screen.
+        assert_eq!(plan.exec.env.get("POJAV_RENDERER").map(String::as_str), Some("ltw"));
+        assert_eq!(plan.exec.env.get("POJAVEXEC_EGL").map(String::as_str), Some("libltw.so"));
+        assert_eq!(plan.exec.env.get("LIBGL_EGL").map(String::as_str), Some("libEGL.so"));
+        assert_eq!(plan.exec.env.get("LIBGL_ES").map(String::as_str), Some("3"));
+        assert_eq!(
+            plan.exec.env.get("SDL_EGL_LIBRARY").map(String::as_str),
+            Some("/data/app/lib/x86_64/libltw.so")
+        );
+        assert_eq!(
+            plan.exec.env.get("POJAV_NATIVEDIR").map(String::as_str),
+            Some("/data/app/lib/x86_64")
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_renderer_value_the_caller_supplied_is_not_replaced() {
+        let root = temp_root("renderer-env-supplied");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut i = inputs(root.clone());
+        i.renderer.id = "ltw".to_string();
+        i.env.insert("LIBGL_EGL".to_string(), "/tmp/libEGL_under_test.so".to_string());
+        let plan = build_plan(&target(), &version_json(), &i).unwrap();
+        assert_eq!(
+            plan.exec.env.get("LIBGL_EGL").map(String::as_str),
+            Some("/tmp/libEGL_under_test.so")
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_version_without_a_declared_java_version_asks_for_8() {
         let version = VersionJson::parse(r#"{"id":"1.12.2","mainClass":"x"}"#).unwrap();
         assert_eq!(required_java_major(&version), DEFAULT_JAVA_MAJOR);
@@ -1123,6 +1205,7 @@ mod dlopen_tests {
             screen_width: 2400,
             screen_height: 1080,
             global_resolution_ratio: 100,
+            native_library_dir: "/data/app/lib/x86_64".to_string(),
             resolution_ratio: None,
             custom_width: None,
             custom_height: None,
@@ -1580,6 +1663,13 @@ pub struct RendererSpec {
     /// renderer that cannot present it is a black screen, so the screen offers
     /// only these.
     pub graphics_apis: &'static [&'static str],
+    /// The EGL this renderer wraps, which is what `mojoexec` is handed. LTW wraps
+    /// the platform's EGL; MobileGlues wraps its own library.
+    pub wrapped_egl: &'static str,
+    /// The GLES major version the bridge must ask the context for. Declared by the
+    /// renderer, never guessed: a renderer that needs ES3 built an ES2 context is a
+    /// black screen with a confident log line.
+    pub gles_major: u8,
 }
 
 /// The renderers whose library names are known. The rest arrive with their names
@@ -1591,6 +1681,8 @@ pub const RENDERERS: &[RendererSpec] = &[
         gl_library: "libglxshim.so",
         egl_library: "libltw.so",
         graphics_apis: &["default", "opengl", "default_opengl", "auto"],
+        wrapped_egl: "libEGL.so",
+        gles_major: 3,
     },
     RendererSpec {
         id: "mobileglues",
@@ -1598,6 +1690,8 @@ pub const RENDERERS: &[RendererSpec] = &[
         gl_library: "libmobileglues.so",
         egl_library: "libmobileglues.so",
         graphics_apis: &["default", "opengl", "default_opengl", "auto"],
+        wrapped_egl: "libmobileglues.so",
+        gles_major: 3,
     },
 ];
 

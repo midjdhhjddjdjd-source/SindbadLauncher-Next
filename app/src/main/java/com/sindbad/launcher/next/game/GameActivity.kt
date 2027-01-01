@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.LaunchProtocol
 
 /**
@@ -49,6 +50,21 @@ class GameActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // The window's libraries load on first touch of the bridge class. When they
+        // cannot, the launch is over before it began, and the person is told which
+        // library rather than watching the app disappear.
+        val loadError = com.movtery.zalithlauncher.bridge.ZLBridge.loadError
+        if (loadError != null) {
+            setContentView(
+                android.widget.TextView(this).apply {
+                    text = getString(R.string.bridge_load_body, loadError)
+                    setPadding(48, 96, 48, 48)
+                    textSize = 16f
+                },
+            )
+            SurfaceGate.clear(this)
+            return
+        }
         surface = GameSurfaceView(this) { onSurfaceReady() }
         setContentView(
             surface,

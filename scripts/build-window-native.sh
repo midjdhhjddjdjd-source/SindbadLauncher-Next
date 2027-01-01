@@ -48,9 +48,15 @@ for abi in "${ABIS[@]}"; do
     cmake --build "$build" --parallel
     dest="$ROOT/app/src/main/jniLibs/$abi"
     mkdir -p "$dest"
-    for lib in libsindbad_window.so libsindbad_exithook.so libsindbad_awt.so; do
-        cp "$build/$lib" "$dest/$lib"
-    done
+    # Every library the build produced, not a list that can fall behind it: a vendored
+    # subproject (mojoexec) adds one, and a fixed list silently leaves it out until a
+    # device says "library not found".
+    # Every library the build produced, wherever CMake put it: a vendored subproject
+    # (mojoexec) builds into its own directory, and a fixed list or a single-directory
+    # glob silently leaves it out until a device says "library not found".
+    while IFS= read -r lib; do
+        cp "$lib" "$dest/$(basename "$lib")"
+    done < <(find "$build" -name '*.so' -type f)
     cp "$ROOT/engine/native/window/third_party/bytehook/$abi/libbytehook.so" "$dest/libbytehook.so"
     echo "libsindbad_window.so, libsindbad_exithook.so, libsindbad_awt.so, libbytehook.so -> app/src/main/jniLibs/$abi"
 done

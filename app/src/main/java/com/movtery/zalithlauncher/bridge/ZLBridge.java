@@ -101,12 +101,26 @@ public final class ZLBridge {
     @Keep
     public static native String jObjectToString(Object object);
 
+    /**
+     * What went wrong loading the window libraries, or null when they loaded.
+     *
+     * A missing or unlinkable library is a launch that cannot happen, not a crash of the
+     * app: the process used to die inside this class initialiser and the person got the
+     * system's "keeps stopping" dialog, which is the worst surface an app with its own
+     * honest failure cards can show. The activity reads this and says what is wrong.
+     */
+    public static String loadError;
+
     static {
         // The window first, then the SDL and exit hooks, which link against it. The old
         // tree loaded these through its own NativeLibraryLoader, which had to cope with
         // downloaded libraries; here they are in the APK's lib/<abi> like the rest.
-        System.loadLibrary("sindbad_window");
-        System.loadLibrary("sindbad_exithook");
-        System.loadLibrary("sindbad_awt");
+        try {
+            System.loadLibrary("sindbad_window");
+            System.loadLibrary("sindbad_exithook");
+            System.loadLibrary("sindbad_awt");
+        } catch (Throwable failure) {
+            loadError = failure.getMessage() == null ? failure.toString() : failure.getMessage();
+        }
     }
 }

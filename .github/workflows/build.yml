@@ -35,6 +35,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # A shipped library that needs a library the APK does not carry crashes on the
+      # first surface, and the build stays green. This resolves every NEEDED first.
+      - name: Check the native library dependencies
+        run: |
+          chmod +x scripts/check-native-deps.sh
+          scripts/check-native-deps.sh
+
       # A strings.xml can parse and still ship markup: an insert anchored on an
       # opening tag nests one <string> inside another. This fails the build on that.
       - name: Check the strings files
@@ -103,6 +110,13 @@ jobs:
         run: |
           chmod +x scripts/build-window-native.sh
           scripts/build-window-native.sh x86_64
+
+      # A shipped library that needs a library the APK does not carry crashes on the
+      # first surface, and the build stays green. This resolves every NEEDED first.
+      - name: Check the native library dependencies
+        run: |
+          chmod +x scripts/check-native-deps.sh
+          scripts/check-native-deps.sh
 
       # A strings.xml can parse and still ship markup: an insert anchored on an
       # opening tag nests one <string> inside another. This fails the build on that.
@@ -173,6 +187,13 @@ jobs:
         run: |
           chmod +x scripts/build-window-native.sh
           scripts/build-window-native.sh ${{ matrix.abi }}
+
+      # A shipped library that needs a library the APK does not carry crashes on the
+      # first surface, and the build stays green. This resolves every NEEDED first.
+      - name: Check the native library dependencies
+        run: |
+          chmod +x scripts/check-native-deps.sh
+          scripts/check-native-deps.sh
 
       # A strings.xml can parse and still ship markup: an insert anchored on an
       # opening tag nests one <string> inside another. This fails the build on that.

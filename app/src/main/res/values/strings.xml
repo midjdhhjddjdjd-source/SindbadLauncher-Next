@@ -216,4 +216,6 @@
     <string name="silent_launch_title">اللعبة شغالة وما رسمتش</string>
     <string name="silent_launch_body">العملية شغالة، بس ما وصلنا منها إطار خلال %1$s ثانية. ممكن الرندرر معلّق، أو اللعبة بتنتظر شي ما وصلها.</string>
     <string name="silent_launch_stop">وقّف التشغيل</string>
+    <string name="bridge_load_title">مكتبات النافذة ما تحمّلت</string>
+    <string name="bridge_load_body">التشغيل ما يقدر يبدأ لأن مكتبة من مكتبات النافذة ما انحمّلت. هذا نقص في البناء نفسه، مو في جهازك. التفاصيل: %1$s</string>
 </resources>

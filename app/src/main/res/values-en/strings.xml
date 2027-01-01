@@ -210,4 +210,6 @@
     <string name="silent_launch_title">The game is running and has not drawn</string>
     <string name="silent_launch_body">The process is alive, but no frame arrived from it in %1$s seconds. The renderer may be stuck, or the game may be waiting for something it never got.</string>
     <string name="silent_launch_stop">Stop the launch</string>
+    <string name="bridge_load_title">The window libraries did not load</string>
+    <string name="bridge_load_body">The launch cannot start because one of the window\'s libraries did not load. That is a gap in this build, not in your device. Details: %1$s</string>
 </resources>

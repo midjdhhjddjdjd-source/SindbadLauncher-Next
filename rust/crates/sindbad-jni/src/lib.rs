@@ -895,6 +895,9 @@ struct PlanInputsJson {
     global_resolution_ratio: u32,
     /// The instance's resolved render ratio, custom box included. Absent means the
     /// caller has no instance value and the target's own setting is used.
+    /// Where the app's libraries live, for the renderer's EGL and GL paths.
+    #[serde(default)]
+    native_library_dir: String,
     #[serde(default)]
     resolution_ratio: Option<u32>,
     #[serde(default)]
@@ -979,6 +982,7 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         screen_width: inputs.screen_width,
         screen_height: inputs.screen_height,
         global_resolution_ratio: inputs.global_resolution_ratio,
+        native_library_dir: inputs.native_library_dir,
         resolution_ratio: inputs.resolution_ratio,
         custom_width: inputs.custom_width,
         custom_height: inputs.custom_height,

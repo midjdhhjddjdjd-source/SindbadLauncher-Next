@@ -152,6 +152,7 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("lwjglNativesDir", File(gameDir, "lwjgl").path)
             .put("lwjglVersion", "3.4.3")
             .put("resolvConf", File(gameDir, "resolv.conf").path)
+            .put("nativeLibraryDir", context.applicationInfo.nativeLibraryDir)
             .put("classpath", JSONArray())
             .put("archHint", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64")
             .put("rendererId", rendererId)
