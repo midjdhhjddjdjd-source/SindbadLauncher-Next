@@ -74,6 +74,10 @@ impl InstalledRuntime {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlanError {
     NoRuntime { required: u32, available: Vec<u32> },
+    /// The instance names a runtime that is not installed. Refused by name rather than
+    /// silently replaced with another one: a person who chose Java 17 and got Java 21
+    /// has a bug they cannot see.
+    UnknownRuntime { named: String, available: Vec<String> },
     NoMainClass,
     Json(String),
     Io(String),
@@ -82,6 +86,11 @@ pub enum PlanError {
 impl std::fmt::Display for PlanError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            PlanError::UnknownRuntime { named, available } => write!(
+                f,
+                "this instance asks for the runtime '{named}', which is not installed (installed: {})",
+                if available.is_empty() { "none".to_string() } else { available.join(", ") }
+            ),
             PlanError::NoRuntime { required, available } => write!(
                 f,
                 "no Java {required} runtime is installed (installed: {})",
@@ -629,6 +638,9 @@ pub struct PlanInputs {
     pub screen_height: u32,
     /// The launcher-wide resolution default, used to resolve an unset instance value.
     pub global_resolution_ratio: u32,
+    /// The runtime this instance names, when it names one. `None` means "whatever the
+    /// version asks for", which is the default and stays the default.
+    pub java_runtime_override: Option<String>,
     /// Where the app's own libraries live. The renderer's EGL and GL libraries are
     /// opened by absolute path from here: the game process has no linker search path
     /// that would find them by bare name.
@@ -791,7 +803,19 @@ pub fn build_plan(
 
     let runtimes = discover_runtimes(&inputs.runtimes_root);
     let required = required_java_major(merged);
-    let runtime = select_runtime(&runtimes, required)?;
+    let runtime = match &inputs.java_runtime_override {
+        Some(named) if !named.trim().is_empty() => runtimes
+            .iter()
+            .find(|runtime| &runtime.manifest.id == named)
+            .ok_or_else(|| PlanError::UnknownRuntime {
+                named: named.clone(),
+                available: runtimes
+                    .iter()
+                    .map(|runtime| runtime.manifest.id.clone())
+                    .collect(),
+            })?,
+        _ => select_runtime(&runtimes, required)?,
+    };
 
     let mut stripped = merged.clone();
     stripped.inherits_from = None;
@@ -944,6 +968,7 @@ mod tests {
             screen_width: 2400,
             screen_height: 1080,
             global_resolution_ratio: 100,
+            java_runtime_override: None,
             native_library_dir: "/data/app/lib/x86_64".to_string(),
             resolution_ratio: None,
             custom_width: None,
@@ -1163,6 +1188,35 @@ mod tests {
     }
 
     #[test]
+    fn an_instance_that_names_its_runtime_gets_that_runtime() {
+        let root = temp_root("java-override");
+        install_runtime(&root, "jre17", 17, false, true);
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut i = inputs(root.clone());
+        // The version asks for 21; the instance names 17.
+        i.java_runtime_override = Some("jre17".to_string());
+        let plan = build_plan(&target(), &version_json(), &i).unwrap();
+        assert_eq!(plan.java.runtime_name, "jre17");
+        assert!(plan.java.home.ends_with("jre17"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_named_runtime_that_is_not_installed_is_refused_by_name() {
+        let root = temp_root("java-override-missing");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut i = inputs(root.clone());
+        i.java_runtime_override = Some("jre8".to_string());
+        let error = build_plan(&target(), &version_json(), &i).unwrap_err();
+        let text = error.to_string();
+        // Silently starting a different Java than the one the person chose is the bug
+        // this refusal exists for, so the message has to name both sides.
+        assert!(text.contains("jre8"), "{text}");
+        assert!(text.contains("jre21"), "{text}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_version_without_a_declared_java_version_asks_for_8() {
         let version = VersionJson::parse(r#"{"id":"1.12.2","mainClass":"x"}"#).unwrap();
         assert_eq!(required_java_major(&version), DEFAULT_JAVA_MAJOR);
@@ -1205,6 +1259,7 @@ mod dlopen_tests {
             screen_width: 2400,
             screen_height: 1080,
             global_resolution_ratio: 100,
+            java_runtime_override: None,
             native_library_dir: "/data/app/lib/x86_64".to_string(),
             resolution_ratio: None,
             custom_width: None,

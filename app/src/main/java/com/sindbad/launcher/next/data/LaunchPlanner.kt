@@ -137,6 +137,9 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
         val (instanceRatio, customWidth, customHeight) = instanceRenderSize(targetJson)
+        // A runtime the instance names wins over the version's own requirement; blank
+        // means "whatever the version asks for", which is the default.
+        val runtimeOverride = settings?.optString("java_runtime")?.takeIf { it.isNotBlank() }
         val body = JSONObject()
             .put("launchId", "preview-${System.currentTimeMillis()}")
             .put("runtimesRoot", runtimesRoot.path)
@@ -170,6 +173,7 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("cwd", gameDir.path)
             .put("logPath", LaunchProtocol.logPath(context, instanceId).path)
             .put("markerDir", File(context.cacheDir, "launch-markers").path)
+        if (runtimeOverride != null) body.put("javaRuntimeOverride", runtimeOverride)
         if (instanceRatio != null) body.put("resolutionRatio", instanceRatio)
         if (customWidth != null) body.put("customWidth", customWidth)
         if (customHeight != null) body.put("customHeight", customHeight)
