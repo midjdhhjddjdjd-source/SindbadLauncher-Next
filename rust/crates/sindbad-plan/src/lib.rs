@@ -124,6 +124,175 @@ pub fn discover_runtimes(root: &Path) -> Vec<InstalledRuntime> {
     found
 }
 
+/// What the installer has to be told about a runtime before it unpacks anything.
+///
+/// The id is the folder under the runtimes root and nothing else: no prefix, no
+/// display text. `jdk8` is true only for the Java 8 layout, where `java.home` is
+/// the `jre/` child rather than the runtime root.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuntimeSpec {
+    pub id: String,
+    pub java_major: u32,
+    #[serde(default)]
+    pub arch: String,
+    #[serde(default)]
+    pub jdk8: bool,
+    #[serde(default)]
+    pub pack_sha256: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
+}
+
+impl RuntimeSpec {
+    fn manifest(&self) -> RuntimeManifest {
+        RuntimeManifest {
+            id: self.id.clone(),
+            java_major: self.java_major,
+            arch: self.arch.clone(),
+            jdk8: self.jdk8,
+            pack_sha256: self.pack_sha256.clone(),
+            installed_at: None,
+            source: self.source.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuntimeInstallError {
+    /// The id is not a single plain folder name.
+    BadId(String),
+    /// A runtime is already installed under that id and no force was given.
+    AlreadyInstalled(String),
+    /// The unpacked tree is not what a runtime has to look like.
+    Incomplete(String),
+    Io(String),
+}
+
+impl std::fmt::Display for RuntimeInstallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RuntimeInstallError::BadId(id) => {
+                write!(f, "'{id}' is not a valid runtime id: it has to be one plain folder name")
+            }
+            RuntimeInstallError::AlreadyInstalled(id) => {
+                write!(f, "runtime {id} is already installed")
+            }
+            RuntimeInstallError::Incomplete(what) => write!(f, "{what}"),
+            RuntimeInstallError::Io(message) => write!(f, "io error: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for RuntimeInstallError {}
+
+/// Whether an id can be a folder under the runtimes root: letters, digits,
+/// dashes, underscores and dots, never a path and never a dot-only name.
+pub fn is_valid_runtime_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && !id.starts_with('.')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+}
+
+/// The runtime's directory, with the id checked first so a bad id can never
+/// point outside the runtimes root.
+pub fn runtime_dir(root: &Path, id: &str) -> Result<PathBuf, RuntimeInstallError> {
+    if !is_valid_runtime_id(id) {
+        return Err(RuntimeInstallError::BadId(id.to_string()));
+    }
+    Ok(root.join(id))
+}
+
+/// Where the java binary sits inside a runtime, which is the one thing the seal
+/// checks before the runtime counts as installed.
+pub fn java_binary_relative(jdk8: bool) -> PathBuf {
+    if jdk8 {
+        PathBuf::from("jre").join("bin").join("java")
+    } else {
+        PathBuf::from("bin").join("java")
+    }
+}
+
+/// Prepare an empty runtime directory for an unpack.
+///
+/// A directory that carries a `runtime.json` is an installed runtime and is left
+/// alone unless `force` is set. A directory without one is a half-finished
+/// unpack and is cleared, because nothing may count it as installed and its
+/// leftovers would mix with the new ones.
+pub fn begin_runtime(
+    root: &Path,
+    spec: &RuntimeSpec,
+    force: bool,
+) -> Result<PathBuf, RuntimeInstallError> {
+    let dir = runtime_dir(root, &spec.id)?;
+    if dir.join(RUNTIME_MANIFEST).is_file() {
+        if !force {
+            return Err(RuntimeInstallError::AlreadyInstalled(spec.id.clone()));
+        }
+        fs::remove_dir_all(&dir)
+            .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
+    } else if dir.exists() {
+        fs::remove_dir_all(&dir)
+            .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
+    }
+    fs::create_dir_all(&dir)
+        .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
+    Ok(dir)
+}
+
+/// Seal an unpacked runtime: check it has a java binary, then write
+/// `runtime.json` last and atomically.
+///
+/// Until this returns, nothing in the tree counts the directory as installed,
+/// which is why a killed unpack leaves an invisible half-directory rather than a
+/// broken runtime. The manifest goes through a temporary file and a rename so a
+/// torn write cannot produce a manifest that parses halfway.
+pub fn seal_runtime(
+    root: &Path,
+    spec: &RuntimeSpec,
+) -> Result<InstalledRuntime, RuntimeInstallError> {
+    let dir = runtime_dir(root, &spec.id)?;
+    if !dir.is_dir() {
+        return Err(RuntimeInstallError::Incomplete(format!(
+            "runtime {} has no directory to seal",
+            spec.id
+        )));
+    }
+    let binary = dir.join(java_binary_relative(spec.jdk8));
+    if !binary.is_file() {
+        return Err(RuntimeInstallError::Incomplete(format!(
+            "runtime {} is missing {}",
+            spec.id,
+            java_binary_relative(spec.jdk8).display()
+        )));
+    }
+    let manifest = spec.manifest();
+    let json = serde_json::to_string_pretty(&manifest)
+        .map_err(|error| RuntimeInstallError::Io(error.to_string()))?;
+    let temporary = dir.join("runtime.json.tmp");
+    fs::write(&temporary, json)
+        .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", temporary.display())))?;
+    fs::rename(&temporary, dir.join(RUNTIME_MANIFEST))
+        .map_err(|error| RuntimeInstallError::Io(format!("{}: {error}", dir.display())))?;
+    Ok(InstalledRuntime {
+        manifest,
+        root: dir,
+    })
+}
+
+/// One installed runtime by id, if it is installed.
+pub fn installed_runtime(root: &Path, id: &str) -> Option<InstalledRuntime> {
+    let dir = runtime_dir(root, id).ok()?;
+    let text = fs::read_to_string(dir.join(RUNTIME_MANIFEST)).ok()?;
+    let manifest = serde_json::from_str::<RuntimeManifest>(&text).ok()?;
+    Some(InstalledRuntime {
+        manifest,
+        root: dir,
+    })
+}
+
 /// Exact major first, then the highest installed. A runtime that is too old is
 /// still better than no runtime only if the caller asked for a minimum, which it
 /// does not: the plan needs the major the game declares.
@@ -1193,5 +1362,126 @@ mod renderer_tests {
         assert!(validate_renderer("ltw", "opengl").is_ok());
         assert!(validate_renderer("ltw", "auto").is_ok());
         assert!(validate_renderer("nope", "default").is_err());
+    }
+}
+
+mod runtime_install_tests {
+    use super::*;
+
+    fn temp_root(name: &str) -> PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("sindbad-plan-runtime-{}-{}", std::process::id(), name));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+    #[test]
+    fn a_runtime_id_has_to_be_one_plain_folder_name() {
+        assert!(is_valid_runtime_id("jre25"));
+        assert!(is_valid_runtime_id("jre-17_ea"));
+        assert!(!is_valid_runtime_id(""));
+        assert!(!is_valid_runtime_id(".."));
+        assert!(!is_valid_runtime_id(".hidden"));
+        assert!(!is_valid_runtime_id("a/b"));
+        assert!(!is_valid_runtime_id("a\\b"));
+        assert!(matches!(
+            runtime_dir(Path::new("/r"), "../etc"),
+            Err(RuntimeInstallError::BadId(_))
+        ));
+    }
+
+    fn spec(id: &str, major: u32, jdk8: bool) -> RuntimeSpec {
+        RuntimeSpec {
+            id: id.to_string(),
+            java_major: major,
+            arch: "aarch64".to_string(),
+            jdk8,
+            pack_sha256: None,
+            source: Some("test".to_string()),
+        }
+    }
+
+    fn touch_java(dir: &Path, jdk8: bool) {
+        let binary = dir.join(java_binary_relative(jdk8));
+        fs::create_dir_all(binary.parent().unwrap()).unwrap();
+        fs::write(&binary, b"#!/bin/sh\n").unwrap();
+    }
+
+    #[test]
+    fn an_unsealed_runtime_is_invisible_and_a_sealed_one_is_found() {
+        let temp = temp_root("seal");
+        let root = temp.join("runtimes");
+        let spec = spec("jre25", 25, false);
+        let dir = begin_runtime(&root, &spec, false).unwrap();
+        touch_java(&dir, false);
+        assert!(
+            discover_runtimes(&root).is_empty(),
+            "an unpack without runtime.json is not installed"
+        );
+        let sealed = seal_runtime(&root, &spec).unwrap();
+        assert_eq!(sealed.java_home(), dir);
+        assert_eq!(sealed.java_binary(), dir.join("bin").join("java"));
+        let found = discover_runtimes(&root);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].manifest.id, "jre25");
+        assert_eq!(found[0].manifest.java_major, 25);
+        assert!(!dir.join("runtime.json.tmp").exists(), "the temp file is renamed away");
+    }
+
+    #[test]
+    fn a_jdk8_runtime_resolves_java_home_into_jre() {
+        let temp = temp_root("jdk8");
+        let root = temp.join("runtimes");
+        let spec = spec("jre8", 8, true);
+        let dir = begin_runtime(&root, &spec, false).unwrap();
+        touch_java(&dir, true);
+        let sealed = seal_runtime(&root, &spec).unwrap();
+        assert_eq!(sealed.java_home(), dir.join("jre"));
+        assert_eq!(sealed.java_binary(), dir.join("jre").join("bin").join("java"));
+    }
+
+    #[test]
+    fn a_runtime_without_a_java_binary_is_not_sealed() {
+        let temp = temp_root("nojava");
+        let root = temp.join("runtimes");
+        let spec = spec("jre21", 21, false);
+        let dir = begin_runtime(&root, &spec, false).unwrap();
+        fs::create_dir_all(dir.join("lib")).unwrap();
+        let error = seal_runtime(&root, &spec).unwrap_err();
+        assert!(
+            matches!(error, RuntimeInstallError::Incomplete(_)),
+            "{error}"
+        );
+        assert!(!dir.join(RUNTIME_MANIFEST).exists());
+        assert!(discover_runtimes(&root).is_empty());
+    }
+
+    #[test]
+    fn an_installed_runtime_is_not_clobbered_without_force() {
+        let temp = temp_root("clobber");
+        let root = temp.join("runtimes");
+        let spec = spec("jre17", 17, false);
+        let dir = begin_runtime(&root, &spec, false).unwrap();
+        touch_java(&dir, false);
+        seal_runtime(&root, &spec).unwrap();
+        assert!(matches!(
+            begin_runtime(&root, &spec, false),
+            Err(RuntimeInstallError::AlreadyInstalled(_))
+        ));
+        let forced = begin_runtime(&root, &spec, true).unwrap();
+        assert!(forced.is_dir());
+        assert!(!forced.join(RUNTIME_MANIFEST).exists(), "force starts the unpack over");
+    }
+
+    #[test]
+    fn a_half_unpacked_directory_is_cleared_before_a_new_attempt() {
+        let temp = temp_root("stale");
+        let root = temp.join("runtimes");
+        let spec = spec("jre25", 25, false);
+        let stale = root.join("jre25");
+        fs::create_dir_all(stale.join("bin")).unwrap();
+        fs::write(stale.join("bin").join("leftover"), b"x").unwrap();
+        let dir = begin_runtime(&root, &spec, false).unwrap();
+        assert!(!dir.join("bin").join("leftover").exists());
     }
 }
