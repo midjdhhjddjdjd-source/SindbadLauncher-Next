@@ -66,5 +66,14 @@ for abi in "${ABIS[@]}"; do
         exit 1
     fi
     cp "$stl" "$ROOT/app/src/main/jniLibs/$abi/libc++_shared.so"
+    # The sysroot copy carries debug symbols, and a prebuilt jniLib is not stripped on
+    # the way into the APK: unstripped it is 9 MB instead of 1 MB. ndk-build stripped it
+    # for the old launcher, so do the same rather than shipping the difference.
+    STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+    if [[ -x "$STRIP" ]]; then
+        "$STRIP" --strip-unneeded "$ROOT/app/src/main/jniLibs/$abi/libc++_shared.so"
+    else
+        echo "no llvm-strip at $STRIP; libc++_shared.so stays unstripped" >&2
+    fi
     echo "libsindbad_jvm.so and libc++_shared.so -> app/src/main/jniLibs/$abi"
 done
