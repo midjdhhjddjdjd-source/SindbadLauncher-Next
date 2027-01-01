@@ -90,6 +90,13 @@
             "type": "string"
           },
           "description": "Directories to sweep recursively for further shared libraries after the list above."
+        },
+        "foreign_natives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natives in the runtime built for another architecture, each with both machines named. The launch never loads them; they are recorded so a report says why the pack is not what it claims."
         }
       }
     },

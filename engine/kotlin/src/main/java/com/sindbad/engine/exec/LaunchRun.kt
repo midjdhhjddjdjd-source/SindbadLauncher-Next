@@ -59,6 +59,14 @@ object LaunchRun {
             val javaHome: String,
             val runtimeName: String,
             val exitCode: Int?,
+            /**
+             * Libraries under the runtime that the sweep could not load, each with the
+             * loader's own words. The run continued without them, so they are evidence
+             * for the report rather than a reason the launch ended.
+             */
+            val skippedLibraries: List<String> = emptyList(),
+            /** The runtime's foreign natives, as the plan recorded them at the seal. */
+            val foreignNatives: List<String> = emptyList(),
         ) : Result
 
         /**
@@ -138,12 +146,17 @@ object LaunchRun {
                     logPath = plan.exec.logPath,
                     cancelled = cancelled(),
                 )
-                finished(plan, outcome, ran.exitCode)
+                finished(plan, outcome, ran.exitCode, ran.skipped)
             }
         }
     }
 
-    private fun finished(plan: LaunchPlan, outcome: LaunchOutcome, exitCode: Int?): Result.Finished =
+    private fun finished(
+        plan: LaunchPlan,
+        outcome: LaunchOutcome,
+        exitCode: Int?,
+        skipped: List<String> = emptyList(),
+    ): Result.Finished =
         Result.Finished(
             outcome = outcome,
             logPath = plan.exec.logPath,
@@ -152,5 +165,7 @@ object LaunchRun {
             javaHome = plan.java.home,
             runtimeName = plan.java.runtimeName,
             exitCode = exitCode,
+            skippedLibraries = skipped,
+            foreignNatives = plan.java.foreignNatives,
         )
 }

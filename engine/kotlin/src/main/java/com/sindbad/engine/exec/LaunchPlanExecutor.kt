@@ -28,8 +28,16 @@ class LaunchPlanExecutor(
 ) {
 
     sealed interface Result {
-        /** The JVM ran and exited with [exitCode]. What that means is the pre-frame rule's job. */
-        data class Ran(val exitCode: Int) : Result
+        /**
+         * The JVM ran and exited with [exitCode]. What that means is the pre-frame
+         * rule's job.
+         *
+         * [skipped] holds the libraries the sweep could not load, each with the
+         * loader's own words. They are not a failure: the sweep's job is to try every
+         * library under the runtime, and a pack can carry one that no launch path
+         * needs. The old launcher logged them and carried on, and so does this.
+         */
+        data class Ran(val exitCode: Int, val skipped: List<String> = emptyList()) : Result
 
         /** Nothing was started. [reason] is safe to show and to log. */
         data class Refused(val reason: String) : Result
@@ -67,11 +75,15 @@ class LaunchPlanExecutor(
                 return Result.Refused("dlopen of $library failed: $error")
             }
         }
+        val skipped = ArrayList<String>()
         for (dir in plan.java.dlopenAllUnder) {
             for (library in platform.listSharedLibraries(dir)) {
                 val error = platform.dlopen(library)
                 if (error != null) {
-                    return Result.Refused("dlopen of $library failed: $error")
+                    // Recorded, not fatal: the libraries the launch requires were named
+                    // above and are the only ones a failure here can stop. A wrong-arch
+                    // library that no launch path opens lands here and the run goes on.
+                    skipped.add("$library: $error")
                 }
             }
         }
@@ -86,7 +98,7 @@ class LaunchPlanExecutor(
         platform.chdir(plan.exec.cwd)
 
         onStage(LaunchRun.Stage.STARTING)
-        return Result.Ran(platform.launchJvm(plan.exec.args.toTypedArray()))
+        return Result.Ran(platform.launchJvm(plan.exec.args.toTypedArray()), skipped)
     }
 
     /**
