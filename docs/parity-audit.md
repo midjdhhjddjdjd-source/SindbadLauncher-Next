@@ -75,56 +75,22 @@ changed inside the merge.
 
 ## Next run, in order
 
-1. The runtime ABI defect from the device run: an x86_64 emulator downloaded, installed and sealed
-   the arm64 jre25 pack while the loader printed "lib/libawt_xawt.so is AArch64 where this device
-   is x86-64" as a warning. Two questions in the code: does `RuntimePacks.forDevice(id, abi)` use
-   the abi it is given, and if there is no pack for the device ABI, does the plan refuse? Fix the
-   selection or refuse; test the pair (x86_64 device + arm64-only pack refuses; arm64 + arm64
-   installs).
-2. Continue the parity audit at the 28 rows still to do.
-3. Then the core feature order: 40, 45, 43, 44, 15.
+1. Confirm which pack file carries the AArch64 `libawt_xawt.so`: list `lib/*.so` in
+   `universal.tar.xz` and in `bin-x86_64.tar.xz` and read their ELF `e_machine`. This decides
+   whether the packs can be fixed or whether the refusal `RuntimeAbi` now throws is the permanent
+   answer. The ABI check itself is in (01c6f532) and green, so an emulator run now asks the single
+   question "does a frame appear now that the runtime can load".
+2. Merge **bundle 75** (`/downloads/sindbad-next-75-13f95644.bundle`, two commits): the frame rule
+   narrowed to `DiedBeforeAFrame` only, and the 3 GB first-run profile rebuilt from 10.8.11's own
+   table. It touches the same rule as the marker fix in 0cae4185, so read the interaction.
+3. Two red engine contract checks that predate the last two commits: "the engine libraries load
+   after the runtime's", and every plan fixture refusing with "missing field
+   'account.access_token'" because the fixtures predate the account block. Fixture drift, not
+   behaviour.
+4. Continue the parity audit at the 28 rows still to do.
+5. Then the core feature order: 40, 45, 43, 44, 15.
 
-## Checked, right as written
+## Already landed this run, for the record
 
-- **absent, nothing implements it**: 11 Yggdrasil (no hit for yggdrasil/authlib/auth_server),
-  15 modpack (no mrpack/modpack/curseforge), 16 addon info (no AddonInfo/projectId), 25 coop
-  (no coop/roomCode), 26 multiplayer screen (no MultiplayerScreen/CoopCompatibility),
-  29 touch controller (no touch_controller/TouchController), 42 Discord (no hit),
-  44 Vulkan driver management (no turnip/adreno), 45 lwjgl3ify (no hit), 48 splash (no Splash).
-- **present, code there**: 38 settings (`ui/settings/SettingsScreen.kt`); 51 Arabic and English -
-  `app/src/main/res/values/strings.xml` is Arabic and is the source language, 364 strings,
-  `values-en` is the translation. RTL itself is unverified without a screen; the string file's
-  header says units are wrapped in LTR isolates.
-- **absent, and the lookalike is narrower**: 22 file manager (`ui/files/FilesScreen.kt` is the
-  pack import screen for resource packs and shaders, not a browser with copy, move, archive and
-  trash); 30 screen recording (nothing captures the surface; the `record` hits are the launch
-  record and the log).
-
-## Still to audit (28 rows)
-
-Present: 1, 2, 3, 4, 5, 7, 8, 13, 14, 17, 18, 19, 20, 21, 31, 33, 37, 47, 50.
-Partial: 6, 7, 9, 10, 19, 20, 27, 32, 35, 36, 39, 46, 47, 49.
-(7, 19, 20, 47 appear in both lists because the row is partial and its present half is what has
-to be shown.)
-
-For each: entry point in `ui/`, the action, the code in `data/` or the engine that performs it,
-and the test that pins it. Rows 2, 14, 31 and 33 are the ones where a workflow can look finished
-and still lose a person's work, so they get read rather than grepped.
-
-## Who owns which row
-
-The app side (screens and their data layer) belongs to the other agent: rows 39, 35, 32, 22, 16,
-41, 42, 30 and 26-with-25 are its work, in that order, and Main has told it so. This agent owns
-the core and the game process, and runs the merged tests - that is the only verification the app
-bundles get, and it has already caught two of them.
-
-Out of scope for this agent until Main says otherwise: rows 11, 12 and 34, plus 27, which stays
-partial until a screen exists.
-
-## This agent's feature order after the audit
-
-40 (download mirror and source selection) -> 45 (lwjgl3ify) -> 43 (the plugin host as
-architecture with one working plugin type) -> 44 (Vulkan driver management on top of that host)
--> 15 (the pack parser, once the host exists).
-
-The audit comes first and is unchanged by any of this.
+- 04f910c0 merge 74 (rows 39 and 35 moved), 36dbeffe the record, 01c6f532 the runtime ABI check,
+  0cae4185 the frame marker cleared at launch start and judged against it.
