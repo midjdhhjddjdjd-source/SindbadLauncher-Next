@@ -1,0 +1,32 @@
+[
+  {
+    "loader": {
+      "version": "0.20.0-beta.9",
+      "build": 9,
+      "maven": "org.quiltmc:quilt-loader:0.20.0-beta.9"
+    },
+    "intermediary": {
+      "version": "1.21.11"
+    }
+  },
+  {
+    "loader": {
+      "version": "0.20.0-beta.7",
+      "build": 7,
+      "maven": "org.quiltmc:quilt-loader:0.20.0-beta.7"
+    },
+    "intermediary": {
+      "version": "1.21.11"
+    }
+  },
+  {
+    "loader": {
+      "version": "0.20.0-beta.8",
+      "build": 8,
+      "maven": "org.quiltmc:quilt-loader:0.20.0-beta.8"
+    },
+    "intermediary": {
+      "version": "1.21.11"
+    }
+  }
+]
