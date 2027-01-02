@@ -108,9 +108,16 @@ public final class ZLBridge {
         } catch (Throwable missing) {
             loadError = "org.lwjgl.glfw.CallbackBridge";
         }
-        if (loadError != null) return;
-        NativeLibraryLoader.loadExitHookLib();
-        NativeLibraryLoader.loadPojavLib();
-        NativeLibraryLoader.loadPojavAWTLib();
+        if (loadError == null) {
+            try {
+                NativeLibraryLoader.loadExitHookLib();
+                NativeLibraryLoader.loadPojavLib();
+                NativeLibraryLoader.loadPojavAWTLib();
+            } catch (Throwable failed) {
+                // A failed load here is an ExceptionInInitializerError everywhere else,
+                // which names nothing. Record it so the card can.
+                loadError = "native load: " + failed;
+            }
+        }
     }
 }

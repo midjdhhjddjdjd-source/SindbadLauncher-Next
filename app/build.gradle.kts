@@ -92,6 +92,11 @@ dependencies {
     implementation("commons-io:commons-io:2.16.1")
     // The engine module owns the runtime packs and the unpack; the app only
     // drives it. Rust still decides what counts as an installed runtime.
+    // Their SDL glue (org/libsdl/app, copied unchanged) is an AppCompat activity and
+    // shows its message box through MaterialAlertDialogBuilder. These are the two
+    // libraries their own source names, nothing else.
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("com.google.android.material:material:1.14.0")
     implementation(project(":engine"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

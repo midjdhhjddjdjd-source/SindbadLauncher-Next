@@ -12,7 +12,8 @@ package com.movtery.zalithlauncher
  * our core and this file forwards it.
  */
 object BuildKeys {
-    const val LAUNCHER_SHORT_NAME: String = "Sindbad"
-    const val LAUNCHER_IDENTIFIER: String = "com.sindbad.launcher.next"
-    const val INSTANCE: String = "sindbad"
+    // Not `const`: their Java calls BuildKeys.INSTANCE.getLAUNCHER_IDENTIFIER(), which a
+    // const value does not produce. A plain `val` in an object does.
+    val LAUNCHER_SHORT_NAME: String = "Sindbad"
+    val LAUNCHER_IDENTIFIER: String = "com.sindbad.launcher.next"
 }
