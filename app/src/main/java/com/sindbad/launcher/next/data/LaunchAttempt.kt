@@ -35,7 +35,71 @@ data class LaunchAttempt(
         private const val FILE_NAME = "last-attempt.json"
         private const val TAG = "SindbadLaunch"
 
+        /** How many finished attempts are kept. Enough to see a pattern, not a diary. */
+        const val KEPT = 5
+
         fun path(context: Context): File = File(File(context.filesDir, "launch"), FILE_NAME)
+
+        private fun attemptsDir(context: Context): File =
+            File(File(context.filesDir, "launch"), "attempts")
+
+        /**
+         * Starts a new attempt: the one still on disk belongs to the last launch,
+         * and it is kept rather than overwritten. A second launch used to erase
+         * the first one's evidence, which meant a person could not show what
+         * happened last time without reproducing it.
+         */
+        fun begin(context: Context, instance: String, step: String) {
+            archive(context)
+            record(context, instance, stage = null, step = step)
+        }
+
+        /** Moves the live record, if there is one, into the kept history. */
+        fun archive(context: Context) {
+            val live = path(context)
+            if (!live.isFile) return
+            val text = runCatching { live.readText() }.getOrNull() ?: return
+            val at = runCatching { JSONObject(text).optLong("at", 0L) }.getOrDefault(0L)
+            val name = if (at > 0L) "attempt-$at.json" else "attempt-${System.currentTimeMillis()}.json"
+            runCatching {
+                val dir = attemptsDir(context)
+                dir.mkdirs()
+                File(dir, name).writeText(text)
+                prune(context)
+            }.onFailure { error ->
+                Log.w(TAG, "could not keep the attempt record: ${error.message}")
+            }
+        }
+
+        private fun prune(context: Context) {
+            val dir = attemptsDir(context)
+            val files = dir.listFiles().orEmpty().filter { it.isFile }.sortedByDescending { it.name }
+            files.drop(KEPT).forEach { runCatching { it.delete() } }
+        }
+
+        /** The attempts that came before this one, newest first. */
+        fun history(context: Context, limit: Int = KEPT): List<LaunchAttempt> {
+            val dir = attemptsDir(context)
+            return dir.listFiles().orEmpty()
+                .filter { it.isFile }
+                .sortedByDescending { it.name }
+                .take(limit)
+                .mapNotNull { parse(runCatching { it.readText() }.getOrNull()) }
+        }
+
+        private fun parse(text: String?): LaunchAttempt? {
+            if (text.isNullOrBlank()) return null
+            val json = runCatching { JSONObject(text) }.getOrNull() ?: return null
+            fun text(key: String): String =
+                if (json.isNull(key)) "" else json.optString(key, "")
+            return LaunchAttempt(
+                instance = text("instance"),
+                stage = text("stage"),
+                step = text("step"),
+                at = json.optLong("at", 0L),
+                reason = text("reason").ifBlank { null },
+            )
+        }
 
         /** Records where the attempt is. Called before the handover and at every stage. */
         fun record(
@@ -63,8 +127,12 @@ data class LaunchAttempt(
             }
         }
 
-        /** The attempt came back with a result the app can show, so nothing is owed. */
+        /**
+         * The attempt came back with a result the app can show, so nothing is
+         * owed here: it moves to the kept history and the live slot empties.
+         */
         fun clear(context: Context) {
+            archive(context)
             runCatching { path(context).delete() }
         }
 

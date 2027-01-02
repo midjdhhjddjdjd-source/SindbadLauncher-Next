@@ -28,8 +28,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.LaunchAttempt
 import com.sindbad.launcher.next.data.LaunchProtocol
 import com.sindbad.launcher.next.ui.components.ScreenHeader
+import com.sindbad.launcher.next.ui.components.stageName
 import com.sindbad.launcher.next.ui.components.ShareLogButton
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
@@ -59,6 +61,8 @@ fun LogScreen(
     var exists by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     var instanceName by remember { mutableStateOf(instanceId) }
+    var attempts by remember { mutableStateOf<List<LaunchAttempt>>(emptyList()) }
+    var crash by remember { mutableStateOf<CrashReport?>(null) }
 
     val logPath = remember(instanceId) {
         LaunchProtocol.logPath(appContext, instanceId).absolutePath
@@ -74,6 +78,9 @@ fun LogScreen(
     }
 
     LaunchedEffect(reload) {
+        attempts = withContext(Dispatchers.IO) { LaunchAttempt.history(appContext) }
+        crash = withContext(Dispatchers.IO) { newestCrashReport(store.gameDir(instanceId)) }
+
         val read = withContext(Dispatchers.IO) {
             runCatching {
                 val file = LaunchProtocol.logPath(appContext, instanceId)
@@ -119,6 +126,58 @@ fun LogScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            // Minecraft's own crash report, when it wrote one. It is the file that
+            // says what the game was doing, and it is next to the log because a
+            // person looking for "what happened" should not have to know which of
+            // the two they want.
+            crash?.let { report ->
+                Text(
+                    text = stringResource(R.string.log_crash_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = ltrNumber(report.name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = report.head,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        textDirection = TextDirection.Ltr,
+                        textAlign = TextAlign.Start,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+                ShareLogButton(appContext, report.path)
+            }
+
+            if (attempts.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.log_attempts_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                attempts.forEach { attempt ->
+                    Text(
+                        text = stringResource(
+                            R.string.log_attempt_line,
+                            ltrNumber(clock(attempt.at)),
+                            stageName(attempt.stage),
+                        ) + attempt.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+                            " · " + ltrNumber(reason)
+                        }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { reload += 1 },
@@ -156,3 +215,28 @@ fun LogScreen(
         }
     }
 }
+
+/** One crash report, reduced to what the page shows: name, head, and the file. */
+private data class CrashReport(val name: String, val head: String, val path: String)
+
+/**
+ * The newest file in the instance's crash-reports folder, or null when the game
+ * never wrote one. The head is the report's own summary lines, which is what
+ * tells a person whether it is the crash they are chasing.
+ */
+private fun newestCrashReport(gameDir: java.io.File): CrashReport? {
+    val dir = java.io.File(gameDir, "crash-reports")
+    val newest = dir.listFiles().orEmpty()
+        .filter { it.isFile && it.name.endsWith(".txt") }
+        .maxByOrNull { it.lastModified() }
+        ?: return null
+    val head = runCatching { newest.readLines().take(25).joinToString("\n") }.getOrNull().orEmpty()
+    return CrashReport(name = newest.name, head = head, path = newest.absolutePath)
+}
+
+/** The wall clock of an attempt, in the device's own format. */
+private fun clock(at: Long): String =
+    if (at <= 0L) "—" else java.text.DateFormat.getDateTimeInstance(
+        java.text.DateFormat.SHORT,
+        java.text.DateFormat.SHORT,
+    ).format(java.util.Date(at))

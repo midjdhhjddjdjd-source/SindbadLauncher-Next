@@ -96,10 +96,9 @@ fun LaunchScreen(
                 withContext(Dispatchers.IO) { planner.recordPlayed(instanceId) }
                 // Written before the handover: if the launch process dies inside
                 // the launch, this is the only thing left saying it was tried.
-                LaunchAttempt.record(
+                LaunchAttempt.begin(
                     appContext,
                     instanceId,
-                    stage = null,
                     step = "handing the plan to the launch process",
                 )
                 // The child writes the record at every stage, so the panel can say

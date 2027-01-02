@@ -184,7 +184,10 @@
     <string name="graphics_nothing">انحفظ. هذا الخيار ما يكتب شي في options.txt.</string>
     <string name="save">حفظ</string>
     <string name="log_button">السجل</string>
-    <string name="log_title">سجل التشغيل</string>
+    <string name="log_title">    <string name="log_crash_title">تقرير كراش من اللعبة</string>
+    <string name="log_attempts_title">آخر المحاولات</string>
+    <string name="log_attempt_line">%1$s · %2$s</string>
+سجل التشغيل</string>
     <string name="log_lines_shown">%1$s سطر، وآخر السجل معروض هنا.</string>
     <string name="log_empty">ما في سجل بعد. أول تشغيل يكتب واحد.</string>
     <string name="log_refresh">    <string name="log_share_caption">اللي بينرسل: ملف السجل كامل، وفيه مخرجات اللعبة والمسارات اللي شغلت بها.</string>
