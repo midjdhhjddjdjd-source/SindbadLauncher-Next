@@ -117,6 +117,15 @@ class AccountStore(private val context: Context) {
                 // notification or a widget, and a key that needs the lock screen
                 // would make those paths fail with a prompt instead of a game.
                 .setUserAuthenticationRequired(false)
+                // No lock-screen prompt, but on Android 9 and newer the key is only
+                // usable once the device has been unlocked after a restart: a phone
+                // that has not been unlocked yet cannot have its token read by
+                // anything, including us.
+                .apply {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                        setUnlockedDeviceRequired(true)
+                    }
+                }
                 .build(),
         )
         return generator.generateKey()
