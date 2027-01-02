@@ -103,4 +103,9 @@ dependencies {
     // vendored them: the same file, the same sha256 in binaries.sha256, unpacked by
     // Gradle into jni/<abi> so `libopenal.so` lands in the APK's native library dir.
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+
+    // Host tests for the pure logic: redaction, and whatever else can be proven
+    // without a device. A gate that is only written down is a gate nobody has
+    // tried to walk through.
+    testImplementation(libs.junit)
 }
