@@ -277,6 +277,16 @@
     <string name="loaders_installed_now">انثبّت المود لودر، وهذا الإنستانس صار يبدأ نسخة المود لودر المدمجة.</string>
     <string name="mods_title">المودات</string>
     <string name="servers_title">السيرفرات</string>
+    <string name="backup_title">النسخ الاحتياطي</string>
+    <string name="backup_row_body">نسخة احتياطية للعوالم والإعدادات، والاسترجاع يفتح إنستانس جديد.</string>
+    <string name="backup_explain">النسخة الاحتياطية تحفظ اللي ما ينزل مرة ثانية: إعدادات الإنستانس، والعوالم، والمودات، والإعدادات، وقائمة السيرفرات. ملفات اللعبة نفسها ما تنحفظ لأنها تنزل من جديد على أي جهاز. والاسترجاع يفتح إنستانس جديد جنب اللي عندك، وما يكتب فوقه.</string>
+    <string name="backup_action">انشئ نسخة احتياطية</string>
+    <string name="backup_restore_action">استرجع نسخة احتياطية</string>
+    <string name="backup_done">انحفظت نسخة من %1$s فيها %2$s ملف.</string>
+    <string name="backup_restore_done">انفتح إنستانس جديد اسمه %1$s. لو نسخته مو مثبتة، ثبّتها بعدين من قائمة النسخ.</string>
+    <string name="backup_invalid">هذا الملف مو نسخة احتياطية من سندباد، أو النسخة تالفة.</string>
+    <string name="backup_failed">ما قدرنا نكمل. جرّب مرة ثانية.</string>
+    <string name="backup_no_instances">ما في إنستانس بعد، فما في شي ينحفظ.</string>
     <string name="servers_add">أضف سيرفر</string>
     <string name="servers_edit_title">عدّل السيرفر</string>
     <string name="servers_name">الاسم</string>

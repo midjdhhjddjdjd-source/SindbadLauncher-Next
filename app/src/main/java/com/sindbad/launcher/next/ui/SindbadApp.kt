@@ -54,6 +54,7 @@ import com.sindbad.launcher.next.ui.files.FilesScreen
 import com.sindbad.launcher.next.ui.logs.LogScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.launch.LaunchScreen
+import com.sindbad.launcher.next.ui.backup.BackupScreen
 import com.sindbad.launcher.next.ui.mods.LoaderScreen
 import com.sindbad.launcher.next.ui.mods.ModsScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
@@ -73,7 +74,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, Servers, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Loaders, Mods, Account, Settings }
+private enum class Destination { Play, Versions, Instances, Servers, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Loaders, Mods, Account, Backup, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -264,9 +265,15 @@ fun SindbadApp() {
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
+                Destination.Backup -> BackupScreen(
+                    store = store,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+                )
+
                 Destination.Settings -> SettingsScreen(
                     store = store,
                     onOpenAccount = { push(Destination.Account) },
+                    onOpenBackup = { push(Destination.Backup) },
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
             }
