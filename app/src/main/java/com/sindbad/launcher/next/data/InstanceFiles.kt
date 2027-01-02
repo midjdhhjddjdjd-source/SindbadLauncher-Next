@@ -20,21 +20,24 @@ data class FileEntry(
  * the one Android already has, and the game folder button covers the rest. What a
  * launcher has to offer is the short list of things people manage from inside it.
  */
-class InstanceFiles(private val store: InstanceStore) {
+class InstanceFiles(private val gameDir: (String) -> File) {
+
+    /** The usual case: the folders under an instance's game directory. */
+    constructor(store: InstanceStore) : this({ instanceId -> store.gameDir(instanceId) })
 
     fun worlds(instanceId: String): List<FileEntry> =
-        list(File(store.gameDir(instanceId), "saves")) { it.isDirectory }
+        list(File(gameDir(instanceId), "saves")) { it.isDirectory }
 
     fun screenshots(instanceId: String): List<FileEntry> =
-        list(File(store.gameDir(instanceId), "screenshots")) {
+        list(File(gameDir(instanceId), "screenshots")) {
             it.isFile && it.name.endsWith(".png", ignoreCase = true)
         }
 
     fun resourcePacks(instanceId: String): List<FileEntry> =
-        list(File(store.gameDir(instanceId), "resourcepacks")) { true }
+        list(File(gameDir(instanceId), "resourcepacks")) { true }
 
     fun shaderPacks(instanceId: String): List<FileEntry> =
-        list(File(store.gameDir(instanceId), "shaderpacks")) { true }
+        list(File(gameDir(instanceId), "shaderpacks")) { true }
 
     /**
      * Copies a pack the person picked into the instance's folder for it.
@@ -46,7 +49,7 @@ class InstanceFiles(private val store: InstanceStore) {
     fun importPack(instanceId: String, folder: String, name: String, bytes: InputStream): Boolean {
         val safe = name.substringAfterLast('/').substringAfterLast('\\').trim()
         if (safe.isEmpty() || safe == "." || safe == "..") return false
-        val target = File(File(store.gameDir(instanceId), folder), safe)
+        val target = File(File(gameDir(instanceId), folder), safe)
         return runCatching {
             target.parentFile?.mkdirs()
             bytes.use { input -> target.outputStream().use { output -> input.copyTo(output) } }

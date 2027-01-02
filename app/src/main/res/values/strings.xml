@@ -243,6 +243,14 @@
     <string name="launch_refused_title">هذا البناء ما يقدر يبدأ التشغيل بعد</string>
     <string name="launch_refused_body">الخطة سليمة، وما في حاجة غلط في إعداداتك. اللي ناقص في البناء نفسه:</string>
     <string name="launch_refused_note">هذا نقص في التطبيق، مو في جهازك ولا في اللعبة.</string>
+    <string name="launch_account_expired_title">انتهى تسجيل الدخول</string>
+    <string name="launch_account_expired_body">تسجيل الدخول في مايكروسوفت يتجدد كل فترة، وهالمرة التجديد انرفض. حسابك سليم، وما تغيّر شي على هذا الجوال. اللعبة ما بدأت، لأن بدايتها بدونك كانت بتحط اسم غلط على السيرفر.</string>
+    <string name="launch_account_expired_action">سجّل دخول مرة ثانية</string>
+    <string name="launch_account_expired_note">بعد ما تسجّل دخول، ابدأ التشغيل مرة ثانية. ما في شي ثاني يحتاج إعداد.</string>
+    <string name="launch_account_unreachable_title">ما وصلنا لمايكروسوفت</string>
+    <string name="launch_account_unreachable_body">حسابك سليم وما في داعي تسجّل دخول من جديد. الاتصال وقف وهو يجدد تسجيل الدخول، فاللعبة ما بدأت.</string>
+    <string name="launch_account_unreachable_action">جرّب مرة ثانية</string>
+    <string name="launch_account_unreachable_note">إذا صار هذا أكثر من مرة على اتصال زين، أرسل التقرير ونشوفه.</string>
     <string name="outcome_ok">اللعبة رسمت إطار وخرجت بشكل سليم</string>
     <string name="outcome_crashed">اللعبة كراشت بعد ما بدأت</string>
     <string name="outcome_died">التشغيل وقف قبل ما ترسم أي إطار</string>
