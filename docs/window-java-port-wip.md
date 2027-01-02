@@ -90,3 +90,20 @@ Two ways to close it, and the choice is a scope decision:
 The preflight lives in their `ZLBridge.java` on this branch, because the load is there:
 `loadError` is set by a `Class.forName` check before `NativeLibraryLoader` runs. It is the
 one place our code sits inside their file, and it is marked as ours.
+
+## The SDL glue, and what the class check can and cannot promise
+
+Their `org/libsdl/app` (13 files) and `game/sdl` (4 files) are in, unchanged. The two
+libraries their source names are in: androidx.appcompat and com.google.android.material.
+Four adapters stand in for features that have no port here: `setting/ControlSettings`
+(one flag), `ui/control/gamepad/GamepadDevice.isGamepadDevice` (their body verbatim),
+`ui/theme/NativeThemeUtils.createThemed` (the plain dialog, no dynamic colour engine), and
+`ui/control/input/TouchCharInput.disableActiveInput` (a stub that says it is a stub).
+
+`scripts/check-native-classes.sh` splits the names the native libraries look up into the
+two processes that look them up. The APK list must be empty; the game-JVM list carries a
+file and a phrase per name, the script fails if that file stops naming the class, and it
+prints the evidence. `--apk PATH` checks the same list against the dex, because a class
+can be in the source tree and not in the build. CI runs both, in the job that builds the
+APK, and that wiring belongs with the merge of this branch: on main before the merge the
+check lists ten missing classes, which is the truth about main.
