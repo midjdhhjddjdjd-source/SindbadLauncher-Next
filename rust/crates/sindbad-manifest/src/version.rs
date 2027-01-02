@@ -564,6 +564,42 @@ mod tests {
         );
     }
 
+    /// Every camelCase key a real version file carries has to land in its field.
+    ///
+    /// This exists because `quickPlay` did not: VersionJson has no container-level
+    /// rename_all, so a snake_case field with no explicit rename is a key serde ignores and
+    /// a value that silently stays None. The fixture is shaped like a real manifest with the
+    /// keys the game writes, and each assertion is about a value visibly present in it.
+    #[test]
+    fn a_real_shaped_version_file_fills_every_camel_case_field() {
+        let json = r#"{
+          "id": "26.4.1",
+          "type": "release",
+          "mainClass": "net.minecraft.client.main.Main",
+          "assetIndex": {"id": "26", "url": "https://example.invalid/26.json", "sha1": "aa", "size": 12},
+          "downloads": {"client": {"url": "https://example.invalid/client.jar", "sha1": "bb", "size": 1000}},
+          "javaVersion": {"majorVersion": 21},
+          "quickPlay": {"isQuickPlayMultiplayer": true, "isQuickPlaySingleplayer": true},
+          "inheritsFrom": "25.4",
+          "releaseTime": "2026-12-01T10:00:00+00:00",
+          "time": "2026-12-01T10:00:00+00:00",
+          "libraries": [],
+          "arguments": {"game": ["--username", "${auth_player_name}"], "jvm": ["-cp", "${classpath}"]}
+        }"#;
+        let version = VersionJson::parse(json).unwrap();
+        assert_eq!(version.main_class.as_deref(), Some("net.minecraft.client.main.Main"));
+        assert!(version.asset_index.is_some());
+        assert!(version.downloads.is_some());
+        assert_eq!(version.java_version.as_ref().and_then(|j| j.major_version), Some(21));
+        assert_eq!(
+            version.quick_play,
+            Some(QuickPlaySupport { singleplayer: true, multiplayer: true })
+        );
+        assert_eq!(version.inherits_from.as_deref(), Some("25.4"));
+        assert!(version.release_time.is_some());
+        assert!(version.arguments.is_some());
+    }
+
     #[test]
     fn a_version_without_an_id_is_refused() {
         assert_eq!(

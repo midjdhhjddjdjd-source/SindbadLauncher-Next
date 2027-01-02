@@ -25,8 +25,12 @@ impl std::fmt::Display for LaunchError {
 
 impl std::error::Error for LaunchError {}
 
+// deny_unknown_fields: this struct is filled from JSON the app writes in the same build, so
+// a key nobody declared is a mismatch between the two sides rather than a newer app talking to
+// an older core. Failing on it is how the next `quickPlay` gets caught at the wire instead of
+// becoming a default nobody notices.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LaunchContext {
     pub player_name: String,
     pub uuid: String,
