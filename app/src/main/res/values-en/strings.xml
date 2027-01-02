@@ -271,6 +271,16 @@
     <string name="loaders_installed_now">Installed. This instance now starts the merged loader version.</string>
     <string name="mods_title">Mods</string>
     <string name="servers_title">Servers</string>
+    <string name="backup_title">Backup and restore</string>
+    <string name="backup_row_body">Back up worlds and settings; a restore opens a new instance.</string>
+    <string name="backup_explain">A backup keeps what cannot be downloaded again: the instance\'s settings, its worlds, its mods, its options and its server list. The game files themselves are left out because they download again on any device. A restore opens a new instance beside the one you have and never writes over it.</string>
+    <string name="backup_action">Back up this instance</string>
+    <string name="backup_restore_action">Restore a backup</string>
+    <string name="backup_done">Backed up %1$s: %2$s files.</string>
+    <string name="backup_restore_done">A new instance was created: %1$s. If its version is not installed, install it from the versions list afterwards.</string>
+    <string name="backup_invalid">This file is not a Sindbad backup, or it is damaged.</string>
+    <string name="backup_failed">That could not be finished. Try again.</string>
+    <string name="backup_no_instances">No instances yet, so there is nothing to back up.</string>
     <string name="servers_add">Add a server</string>
     <string name="servers_edit_title">Edit server</string>
     <string name="servers_name">Name</string>

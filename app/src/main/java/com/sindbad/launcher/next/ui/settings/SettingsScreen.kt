@@ -61,7 +61,12 @@ private fun currentLanguageTag(context: Context): String {
 }
 
 @Composable
-fun SettingsScreen(store: InstanceStore, onOpenAccount: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    store: InstanceStore,
+    onOpenAccount: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val versionName = remember {
         runCatching {
@@ -110,6 +115,19 @@ fun SettingsScreen(store: InstanceStore, onOpenAccount: () -> Unit, onBack: () -
             // the build cannot keep, so the row only exists when it can.
             if (AuthConfig.isConfigured) {
                 SectionLabel(stringResource(R.string.account_title))
+                Panel(modifier = Modifier.clickable { onOpenBackup() }) {
+                    Text(
+                        text = stringResource(R.string.backup_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.backup_row_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 Panel(modifier = Modifier.clickable { onOpenAccount() }) {
                     Text(
                         text = stringResource(R.string.account_row),
