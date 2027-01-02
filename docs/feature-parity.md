@@ -65,7 +65,7 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 43 | Plugin system (APK plugins, driver plugins, ffmpeg, renderer plugins) | `game/plugin` (17 files) | absent |
 | 44 | Vulkan driver management (Turnip, Adreno) | `game/plugin/driver` | absent |
 | 45 | lwjgl3ify support | `game/support/lwjgl3ify` | absent |
-| 46 | Quick play (join a server or world straight from the launcher) | `game/version/multiplayer` | partial: a screen sets it and it lasts one launch, and the engine does not read it yet, so the game starts without the flag |
+| 46 | Quick play (join a server or world straight from the launcher) | `game/version/multiplayer` | partial: the screen sets it for one launch, the plan carries it as `quickPlay`, and the engine turns it into the flag the version itself declares - with the bare-IPv6 and unparseable-address cases tested. No join-a-world mode, and nothing has run it on a device |
 | 47 | Home screen with cards, drag, grid persistence | `ui/screens/content/home` | partial: one card, Play starts the chosen instance |
 | 48 | Splash screen | `SplashActivity` | absent |
 | 49 | Fatal error screen | `FatalErrorActivity`, `ErrorActivity` | partial: failure cards inside screens, no separate surface for a dead process |
