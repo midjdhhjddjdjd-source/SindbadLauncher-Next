@@ -651,6 +651,13 @@ pub struct PlanInputs {
     /// opened by absolute path from here: the game process has no linker search path
     /// that would find them by bare name.
     pub native_library_dir: String,
+    /// The app's cache directory, which becomes TMPDIR. Android has no /tmp, and
+    /// java.io.tmpdir defaults to it: anything that extracts to a temp file fails
+    /// with a message about the file rather than about the missing directory.
+    pub tmp_dir: Option<String>,
+    /// The app's files directory, which becomes HOME. Java resolves user.home from
+    /// it, and 10.8.11 sets it for the same reason.
+    pub home_dir: Option<String>,
     /// The instance's own render size, already resolved by the app: `Some` means
     /// this instance has a value and it wins over the global default. `None` keeps
     /// the target's own setting, which is what a caller that has no instance gets.
@@ -760,16 +767,130 @@ pub struct LaunchPlan {
     pub exec: PlanExec,
 }
 
-/// Assemble the plan. The merged manifest is serialised here with
-/// `inheritsFrom` removed, because the engine would otherwise look for a parent
-/// folder that this instance does not have.
-/// The environment the renderer needs in the game process, which is the difference
-/// between a renderer that gets its EGL handle and one that does not.
+/// The finished argument array: what the caller sent, plus the properties the launcher
+/// itself must supply, plus a `java.library.path` that reaches the APK's library directory.
+fn launcher_args(inputs: &PlanInputs) -> Vec<String> {
+    let mut args = inputs.args.clone();
+    for (key, value) in launcher_jvm_properties(inputs) {
+        with_property(&mut args, &key, &value);
+    }
+    widen_java_library_path(&mut args, &inputs.native_library_dir);
+    args
+}
+
+/// The APK's library directory has to be on `java.library.path` as well as in the
+/// properties: LWJGL reads the properties, and everything else (JNA, the game's own
+/// `System.loadLibrary`, the freetype and spvc loads) reads the path.
+fn widen_java_library_path(args: &mut Vec<String>, native_library_dir: &str) {
+    let lib_dir = native_library_dir.trim_end_matches('/');
+    if lib_dir.is_empty() {
+        return;
+    }
+    let flag = "-Djava.library.path=";
+    match args.iter().position(|arg| arg.starts_with(flag)) {
+        Some(index) => {
+            let existing = args[index][flag.len()..].to_string();
+            if !existing.split(':').any(|entry| entry == lib_dir) {
+                args[index] = format!("{flag}{existing}:{lib_dir}");
+            }
+        }
+        None => {
+            let at = if args.is_empty() { 0 } else { 1 };
+            args.insert(at, format!("{flag}{lib_dir}"));
+        }
+    }
+}
+
+/// The environment: ours first, the caller's next so it still wins, the renderer's last.
+fn launcher_env(inputs: &PlanInputs, java_home: &str) -> BTreeMap<String, String> {
+    let java_home = if java_home.is_empty() { None } else { Some(java_home) };
+    let mut env = launcher_environment(inputs, java_home);
+    for (key, value) in &inputs.env {
+        env.insert(key.clone(), value.clone());
+    }
+    renderer_environment(&inputs.renderer, &env, &inputs.native_library_dir)
+}
+
+/// The JVM properties the launcher itself must supply, and the one it must fix up.
 ///
-/// This is 10.8.11's renderer environment, in one place: the plan knows which renderer
-/// was chosen, so it is the plan that says what that renderer is called and which
-/// libraries it wraps. Anything the caller already set wins, because the caller may be
-/// testing a library at a path of its own.
+/// 10.8.11 sets six `-Dorg.lwjgl.*.libname` properties because LWJGL 3.4 resolves its
+/// natives through them; without them it looks for `liblwjgl.so`, `libglfw.so` and
+/// `libSDL3.so` by default name in `java.library.path`, which in this plan is the
+/// instance's vanilla natives folder and holds none of them. The five AWT stub properties
+/// are the same story for the cacio classes the runtime carries.
+///
+/// `java.library.path` is widened rather than replaced: the APK's own library directory is
+/// where the vendored natives unpack, and everything that is not LWJGL resolves through the
+/// path rather than through a property.
+fn launcher_jvm_properties(inputs: &PlanInputs) -> Vec<(String, String)> {
+    let lib_dir = inputs.native_library_dir.trim_end_matches('/');
+    let mut properties: Vec<(String, String)> = Vec::with_capacity(13);
+    // The device's own Vulkan loader, by name: it is in /system/lib64, not in the APK.
+    properties.push(("org.lwjgl.vulkan.libname".into(), "libvulkan.so".into()));
+    if !lib_dir.is_empty() {
+        properties.push(("org.lwjgl.opengl.libname".into(), format!("{lib_dir}/liblwjgl.so")));
+        properties.push(("org.lwjgl.openal.libname".into(), format!("{lib_dir}/libopenal.so")));
+        properties.push(("org.lwjgl.sdl.libname".into(), format!("{lib_dir}/libSDL3.so")));
+        properties.push(("org.lwjgl.freetype.libname".into(), format!("{lib_dir}/libfreetype.so")));
+        // LWJGL 3.4 resolves the libraries it has no explicit property for through this,
+        // and `spvc` below is one of them: a soname, not a path.
+        properties.push(("org.lwjgl.librarypath".into(), lib_dir.to_string()));
+    }
+    properties.push(("org.lwjgl.spvc.libname".into(), "spirv-cross-c-shared".into()));
+    // We have no jemalloc for our LWJGL, so keep it from logging about the attempt.
+    properties.push(("org.lwjgl.system.allocator".into(), "system".into()));
+    properties.push(("java.awt.headless".into(), "false".into()));
+    properties.push(("awt.toolkit".into(), "net.java.openjdk.cacio.ctc.CTCToolkit".into()));
+    properties.push(("java.awt.graphicsenv".into(), "net.java.openjdk.cacio.ctc.CTCGraphicsEnvironment".into()));
+    properties.push(("cacio.managed.screensize".into(), format!("{}x{}", inputs.screen_width, inputs.screen_height)));
+    properties.push(("cacio.font.fontmanager".into(), "sun.awt.X11FontManager".into()));
+    properties.push(("cacio.font.fontscaler".into(), "sun.font.FreetypeFontScaler".into()));
+    properties.push(("swing.defaultlaf".into(), "javax.swing.plaf.nimbus.NimbusLookAndFeel".into()));
+    properties
+}
+
+/// Put a property on the command line, replacing whatever the caller put there, right after
+/// the java binary so the game's own arguments keep their order.
+///
+/// Replacing rather than skipping is what 10.8.11 does: the version JSON carries a
+/// `-Dorg.lwjgl.opengl.libname` pointing at a desktop Linux build of LWJGL that cannot load
+/// on Android, and a `-Dorg.lwjgl.freetype.libname` pointing at a freetype older than the one
+/// the game needs. Letting either through is a launch that dies inside the first native call.
+fn with_property(args: &mut Vec<String>, key: &str, value: &str) {
+    let flag = format!("-D{key}=");
+    args.retain(|arg| !arg.starts_with(&flag));
+    let property = format!("-D{key}={value}");
+    let at = if args.is_empty() { 0 } else { 1 };
+    args.insert(at, property);
+}
+
+/// The environment 10.8.11 sets for the game process and this plan did not.
+///
+/// `ALSOFT_DRIVERS=opensl` first: without it OpenAL-soft does not choose the OpenSL
+/// backend and the game ends up with no audio device, which reads like anything but an
+/// environment problem. `TMPDIR` next, for the reason on [PlanInputs::tmp_dir].
+///
+/// `LD_LIBRARY_PATH` is deliberately absent: the engine's own `RuntimeLoader` sets it from
+/// the runtime's directories and the platform prepends the APK's library directory to it, so
+/// a value here would be a second source for one variable, which the engine refuses by name.
+fn launcher_environment(inputs: &PlanInputs, java_home: Option<&str>) -> BTreeMap<String, String> {
+    let mut env: BTreeMap<String, String> = BTreeMap::new();
+    env.insert("ALSOFT_DRIVERS".into(), "opensl".into());
+    env.insert("AWTSTUB_WIDTH".into(), inputs.screen_width.to_string());
+    env.insert("AWTSTUB_HEIGHT".into(), inputs.screen_height.to_string());
+    if let Some(tmp) = inputs.tmp_dir.as_deref().filter(|value| !value.is_empty()) {
+        env.insert("TMPDIR".into(), tmp.to_string());
+    }
+    if let Some(home) = inputs.home_dir.as_deref().filter(|value| !value.is_empty()) {
+        env.insert("HOME".into(), home.to_string());
+    }
+    if let Some(home) = java_home.filter(|value| !value.is_empty()) {
+        env.insert("JAVA_HOME".into(), home.to_string());
+        env.insert("PATH".into(), format!("{home}/bin:/system/bin:/system/xbin"));
+    }
+    env
+}
+
 fn renderer_environment(
     renderer: &PlanRenderer,
     supplied: &BTreeMap<String, String>,
@@ -798,6 +919,9 @@ fn renderer_environment(
     env
 }
 
+/// Assemble the plan. The merged manifest is serialised here with
+/// `inheritsFrom` removed, because the engine would otherwise look for a parent
+/// folder that this instance does not have.
 pub fn build_plan(
     target: &LaunchTarget,
     merged: &VersionJson,
@@ -890,8 +1014,8 @@ pub fn build_plan(
         },
         account: inputs.account.clone(),
         exec: PlanExec {
-            args: inputs.args.clone(),
-            env: renderer_environment(&inputs.renderer, &inputs.env, &inputs.native_library_dir),
+            args: launcher_args(&inputs),
+            env: launcher_env(&inputs, runtime.java_home().to_string_lossy().as_ref()),
             runtime_bound_env: inputs.runtime_bound_env.clone(),
             engine_libraries: inputs.engine_libraries.clone(),
             cwd: inputs.cwd.clone(),
@@ -976,6 +1100,8 @@ mod tests {
             global_resolution_ratio: 100,
             java_runtime_override: None,
             native_library_dir: "/data/app/lib/x86_64".to_string(),
+            tmp_dir: Some("/data/app/cache".to_string()),
+            home_dir: Some("/data/app/files".to_string()),
             resolution_ratio: None,
             custom_width: None,
             custom_height: None,
@@ -1014,6 +1140,73 @@ mod tests {
             use_local_language: true,
             has_vulkan_backend: false,
         }
+    }
+
+    /// The launcher's own properties are not suggestions. The version JSON carries a
+    /// `-Dorg.lwjgl.opengl.libname` pointing at the desktop Linux build of LWJGL that the
+    /// instance downloaded, which cannot load on Android: 10.8.11 purges it, and this plan
+    /// replaces it. A property that is only added when absent is the same bug with a
+    /// quieter symptom.
+    #[test]
+    fn the_launcher_properties_replace_the_ones_the_version_carries() {
+        let root = temp_root("launcher-properties");
+        install_runtime(&root, "jre21", 21, false, true);
+        let mut i = inputs(root.clone());
+        i.args = vec![
+            "-Dorg.lwjgl.opengl.libname=/i/natives/liblwjgl.so".to_string(),
+            "-Djava.library.path=/i/natives".to_string(),
+            "net.minecraft.client.main.Main".to_string(),
+        ];
+        let plan = build_plan(&target(), &version_json(), &i).unwrap();
+        let args = &plan.exec.args;
+        let has = |arg: &str| args.iter().any(|a| a == arg);
+
+        assert!(
+            has("-Dorg.lwjgl.opengl.libname=/data/app/lib/x86_64/liblwjgl.so"),
+            "{args:?}"
+        );
+        assert!(!has("-Dorg.lwjgl.opengl.libname=/i/natives/liblwjgl.so"), "{args:?}");
+        assert!(has("-Dorg.lwjgl.openal.libname=/data/app/lib/x86_64/libopenal.so"), "{args:?}");
+        assert!(has("-Dorg.lwjgl.sdl.libname=/data/app/lib/x86_64/libSDL3.so"), "{args:?}");
+        assert!(has("-Dorg.lwjgl.freetype.libname=/data/app/lib/x86_64/libfreetype.so"), "{args:?}");
+        assert!(has("-Dorg.lwjgl.vulkan.libname=libvulkan.so"), "{args:?}");
+        assert!(has("-Dorg.lwjgl.spvc.libname=spirv-cross-c-shared"), "{args:?}");
+        assert!(has("-Dorg.lwjgl.librarypath=/data/app/lib/x86_64"), "{args:?}");
+        // Both: LWJGL reads the property, everything else (JNA, the game's own loads)
+        // reads the path, and the game's own value is widened rather than dropped.
+        assert!(has("-Djava.library.path=/i/natives:/data/app/lib/x86_64"), "{args:?}");
+        // The five the AWT stub reads.
+        assert!(has("-Djava.awt.headless=false"), "{args:?}");
+        assert!(has("-Dcacio.managed.screensize=2400x1080"), "{args:?}");
+        assert!(has("-Dcacio.font.fontmanager=sun.awt.X11FontManager"), "{args:?}");
+        assert!(has("-Dcacio.font.fontscaler=sun.font.FreetypeFontScaler"), "{args:?}");
+        assert!(has("-Dswing.defaultlaf=javax.swing.plaf.nimbus.NimbusLookAndFeel"), "{args:?}");
+        // The game's own arguments keep their order and their number.
+        assert_eq!(args.last().map(String::as_str), Some("net.minecraft.client.main.Main"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The environment the game process needs, and the one value it must not be given
+    /// twice: the engine sets `LD_LIBRARY_PATH` from the runtime and the platform adds the
+    /// APK's library directory to it, so a plan that also carries it is refused by name.
+    #[test]
+    fn the_launcher_environment_reaches_the_game_process() {
+        let root = temp_root("launcher-env");
+        install_runtime(&root, "jre21", 21, false, true);
+        let plan = build_plan(&target(), &version_json(), &inputs(root.clone())).unwrap();
+        let env = &plan.exec.env;
+
+        assert_eq!(env.get("ALSOFT_DRIVERS").map(String::as_str), Some("opensl"));
+        assert_eq!(env.get("TMPDIR").map(String::as_str), Some("/data/app/cache"));
+        assert_eq!(env.get("HOME").map(String::as_str), Some("/data/app/files"));
+        assert_eq!(env.get("AWTSTUB_WIDTH").map(String::as_str), Some("2400"));
+        assert_eq!(env.get("AWTSTUB_HEIGHT").map(String::as_str), Some("1080"));
+        let path = env.get("PATH").expect("PATH");
+        assert!(path.ends_with("/bin:/system/bin:/system/xbin"), "{path}");
+        assert_eq!(env.get("LD_LIBRARY_PATH"), None);
+        // The caller's own environment still wins over the launcher's.
+        assert_eq!(env.get("SINDBAD_LAUNCH_MARKERS").map(String::as_str), Some("/m"));
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -1159,6 +1352,8 @@ mod tests {
         let mut i = inputs(root.clone());
         i.renderer.id = "ltw".to_string();
         i.native_library_dir = "/data/app/lib/x86_64".to_string();
+        i.tmp_dir = Some("/data/app/cache".to_string());
+        i.home_dir = Some("/data/app/files".to_string());
         let plan = build_plan(&target(), &version_json(), &i).unwrap();
 
         // Without these the renderer never gets an EGL handle: mojoexec is handed the
@@ -1268,6 +1463,8 @@ mod dlopen_tests {
             global_resolution_ratio: 100,
             java_runtime_override: None,
             native_library_dir: "/data/app/lib/x86_64".to_string(),
+            tmp_dir: Some("/data/app/cache".to_string()),
+            home_dir: Some("/data/app/files".to_string()),
             resolution_ratio: None,
             custom_width: None,
             custom_height: None,
@@ -1788,9 +1985,10 @@ mod renderer_tests {
         let ltw = renderer_spec("ltw").unwrap();
         assert_eq!(ltw.gl_library, "libglxshim.so");
         assert_eq!(ltw.egl_library, "libltw.so");
-        let glues = renderer_spec("mobileglues").unwrap();
-        assert_eq!(glues.gl_library, "libmobileglues.so");
-        assert_eq!(glues.egl_library, "libmobileglues.so");
+        // MobileGlues is withdrawn: the APK does not carry libmobileglues.so, so the list
+        // must not offer it, and asking for it must be refused rather than planned.
+        assert!(renderer_spec("mobileglues").is_none());
+        assert!(validate_renderer("mobileglues", "opengl").is_err());
     }
 
     #[test]

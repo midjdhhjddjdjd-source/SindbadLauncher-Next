@@ -1060,6 +1060,12 @@ struct PlanInputsJson {
     /// Where the app's libraries live, for the renderer's EGL and GL paths.
     #[serde(default)]
     native_library_dir: String,
+    /// The app's cache directory: TMPDIR. Android has no /tmp.
+    #[serde(default)]
+    tmp_dir: Option<String>,
+    /// The app's files directory: HOME.
+    #[serde(default)]
+    home_dir: Option<String>,
     #[serde(default)]
     resolution_ratio: Option<u32>,
     #[serde(default)]
@@ -1201,6 +1207,8 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         global_resolution_ratio: inputs.global_resolution_ratio,
         java_runtime_override: inputs.java_runtime_override,
         native_library_dir: inputs.native_library_dir,
+        tmp_dir: inputs.tmp_dir,
+        home_dir: inputs.home_dir,
         resolution_ratio: inputs.resolution_ratio,
         custom_width: inputs.custom_width,
         custom_height: inputs.custom_height,
