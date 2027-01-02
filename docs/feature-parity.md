@@ -14,6 +14,10 @@ Three verdicts, and only three:
   list that is the same as absent, and it is written that way.
 - **absent** - nothing in the rewrite does it.
 
+Last true: 2 January 2027, at bundle 51. Of the 51 rows: **13 present, 11 partial,
+27 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
+of rows, not of work, and it moves only in the commit that moves the row.
+
 | # | Feature | Where it lives in 10.8.11 | Rewrite |
 |---|---------|---------------------------|---------|
 | 1 | Version list with filters and search | `ui/screens/content/VersionsManageScreen` | present |
@@ -25,17 +29,17 @@ Three verdicts, and only three:
 | 7 | Graphics backend written to options.txt | `game/options/GameVideoOptions` | partial: writes only when the jar declares the key, reports which of four outcomes |
 | 8 | Per-instance render size | `VersionConfigScreen` | present |
 | 9 | Offline player name | `game/account/offline` | partial: one name per instance, no account manager |
-| 10 | Microsoft account login | `game/account/microsoft` | absent |
+| 10 | Microsoft account login | `game/account/microsoft` | absent: the encrypted account blob and the redaction gate exist, no sign-in yet |
 | 11 | Custom auth server / Yggdrasil | `game/account/auth_server`, `game/account/yggdrasil` | absent |
 | 12 | Skins and capes (download, local file, model type) | `game/account/wardrobe` | absent |
 | 13 | Mods manager (list, enable, disable, delete) | `ModsManagerScreen`, `game/addons` | absent |
 | 14 | Mod loaders (Fabric, Forge, NeoForge, Quilt, OptiFine) | `game/addons/modloader` | absent |
 | 15 | Modpack import | `ImportScreen`, `game/imports` | absent |
 | 16 | Addon info screen (project metadata) | `AddonInfoScreen` | absent |
-| 17 | Resource packs manager | `ResourcePackManageScreen` | absent |
-| 18 | Shader packs manager | `ShadersManagerScreen` | absent |
-| 19 | Worlds / saves manager | `SavesManagerScreen` | absent |
-| 20 | Screenshots manager | `ScreenshotsManagerScreen` | absent |
+| 17 | Resource packs manager | `ResourcePackManageScreen` | present |
+| 18 | Shader packs manager | `ShadersManagerScreen` | present |
+| 19 | Worlds / saves manager | `SavesManagerScreen` | partial: listed and deletable, no way to bring one in |
+| 20 | Screenshots manager | `ScreenshotsManagerScreen` | partial: listed, deletable, one shareable, no capture of its own |
 | 21 | Server list manager | `ServerListScreen` | absent |
 | 22 | File manager (browse, copy, move, delete, archive, edit, trash) | `filemanager/` (whole module) | absent |
 | 23 | Version export / transfer to another device | `VersionExportScreen`, `TransferScreen` | absent |
@@ -47,8 +51,8 @@ Three verdicts, and only three:
 | 29 | Touch controller support | `game/support/touch_controller` | absent |
 | 30 | Screen recording | `game/recorder` | absent |
 | 31 | Backup and restore | `BackupScreen` | absent |
-| 32 | Crash report parsing and the mod crash section | `crashlogs/`, `ModCrashSection` | absent |
-| 33 | Launch record history (past launches, not just this one) | `LaunchRecordScreen`, `game/diagnostics` | partial: the current attempt is recorded, no history |
+| 32 | Crash report parsing and the mod crash section | `crashlogs/`, `ModCrashSection` | partial: the crash report Minecraft wrote is surfaced beside the log, not parsed |
+| 33 | Launch record history (past launches, not just this one) | `LaunchRecordScreen`, `game/diagnostics` | present: the last five attempts, with time, stage and reason |
 | 34 | Self-tuning / graphics policy from diagnostics | `game/graphics`, `game/diagnostics/DecisionLayer` | absent: the weak-device profile now applies, the decision layer does not exist |
 | 35 | Renderer auto-fallback and recommendation | `RendererAutoFallback`, `RendererRecommendation` | partial: the card offers the switch by hand, nothing decides |
 | 36 | Renderer preflight check | `RendererPreflight` | absent |
@@ -70,9 +74,12 @@ Three verdicts, and only three:
 
 ## What this adds up to
 
-Four present at the level of a whole feature (versions, install, runtimes, instances),
-five more that a person uses daily (per-instance RAM, render size, log, settings, launch
-notifications), and roughly thirty absent.
+Thirteen rows are present: versions and install, runtimes, instances, per-instance RAM
+and render size, the log and its share, settings, launch notifications, the two pack
+managers, the launch history, and Arabic with RTL. Eleven are partial, and the ones a
+person meets first are the renderer row, the offline name, and the launcher-wide RAM and
+renderer defaults. Twenty-seven are absent, and the biggest of them are accounts, mods and
+loaders, control layouts, and the import work that pack import started.
 
 The three that would break a workflow today, and are counted absent above:
 Play always started the first instance until bundle 44 fixed it, there is no way to reach

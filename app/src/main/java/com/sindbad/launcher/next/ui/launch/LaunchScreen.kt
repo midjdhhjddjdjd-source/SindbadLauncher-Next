@@ -112,10 +112,9 @@ fun LaunchScreen(
                 withContext(Dispatchers.IO) { planner.recordPlayed(instanceId) }
                 // Written before the handover: if the launch process dies inside
                 // the launch, this is the only thing left saying it was tried.
-                LaunchAttempt.record(
+                LaunchAttempt.begin(
                     appContext,
                     instanceId,
-                    stage = null,
                     step = "opening the game window",
                 )
                 // The window first. The activity writes the gate once EGL has the
