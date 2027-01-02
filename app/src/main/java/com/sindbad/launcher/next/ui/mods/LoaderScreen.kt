@@ -33,6 +33,7 @@ import com.sindbad.launcher.next.data.LoaderInstallReply
 import com.sindbad.launcher.next.data.LoaderInstallState
 import com.sindbad.launcher.next.data.LoaderInstaller
 import com.sindbad.launcher.next.data.LoaderList
+import com.sindbad.launcher.next.data.LoaderPointing
 import com.sindbad.launcher.next.data.LoaderProfile
 import com.sindbad.launcher.next.data.MinecraftNet
 import com.sindbad.launcher.next.data.ModLoader
@@ -104,7 +105,7 @@ fun LoaderScreen(
                     gameVersion = gameVersion,
                     loaderVersion = loaderVersion,
                     fetchText = { url -> MinecraftNet.fetchText(url) },
-                    fetchBytes = { url -> MinecraftNet.openStream(url).inputStream().use { it.readBytes() } },
+                    fetchBytes = { url -> MinecraftNet.openStream(url).inputStream.use { it.readBytes() } },
                 )
             }
             val profileJson = when (profile) {
@@ -158,7 +159,18 @@ fun LoaderScreen(
                             installState = LoaderInstallState.Downloading(progress.bytesDone, progress.bytesTotal)
                         }
                     }.onSuccess {
-                        installState = LoaderInstallState.Installed(reply.merged)
+                        // The point of installing a loader is that the instance
+                        // starts it. That is one config write, and it happens only
+                        // after every file is in place: a repoint before the
+                        // download finished would leave an instance launching
+                        // something half-installed.
+                        val pointed = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val config = store.config(instanceId)
+                                store.save(instanceId, LoaderPointing.apply(config, reply.merged))
+                            }.isSuccess
+                        }
+                        installState = LoaderInstallState.Installed(reply.merged, pointed)
                     }.onFailure { error ->
                         installState = LoaderInstallState.Failed(null, error.message ?: error.toString())
                     }
@@ -416,12 +428,18 @@ private fun LoaderInstallPanel(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            // Said plainly, because it is true today: the files are installed and
-            // the instance still starts the version it started before. Pointing the
-            // instance at the loader needs the launch path to resolve the chain,
-            // which is the core's question and not this screen's to pretend about.
             Text(
-                text = stringResource(R.string.loaders_installed_not_pointed),
+                text = stringResource(
+                    if (state.pointed) {
+                        R.string.loaders_installed_now
+                    } else {
+                        // The files are in and the instance is not using them. Said
+                        // plainly rather than shown as success, because the next
+                        // launch would be the old version and that would look like
+                        // the install did nothing.
+                        R.string.loaders_installed_not_pointed
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

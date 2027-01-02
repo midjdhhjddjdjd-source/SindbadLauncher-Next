@@ -266,13 +266,14 @@
     <string name="loaders_install">ثبّت هذا الإصدار</string>
     <string name="loaders_profile_unreachable_title">ما وصلنا لبروفايل المود لودر</string>
     <string name="loaders_profile_unreachable_body">الاتصال وقف وإحنا ننزّل بروفايل المود لودر. ما انثبّت شي.</string>
-    <string name="loaders_installed_not_pointed">الملفات انثبّتت، والإنستانس لسا يشتغل على نسخة اللعبة نفسها. تحويل الإنستانس للمود لودر يحتاج مسار التشغيل يحل السلسلة، وهذا مو موصول بعد.</string>
+    <string name="loaders_installed_not_pointed">الملفات انثبّتت، بس ما قدرنا نحوّل الإنستانس على نسخة المود لودر، فبعد يبدأ نسخة اللعبة. التفاصيل في التقرير.</string>
     <string name="loaders_failure_profile_invalid">بروفايل المود لودر ما انقرأ، أو ما يسمّي كلاس رئيسي خاص فيه. ما انثبّت شي.</string>
     <string name="loaders_failure_write_failed">ما قدرنا نكتب ملف النسخة، فالإنستانس ما تغيّر. جرّب مرة ثانية.</string>
     <string name="loaders_failure_unknown">الـcore رفض التثبيت بدون ما يسمّي السبب. التفاصيل في التقرير.</string>
     <string name="loaders_install_building">نجهّز خطة التثبيت…</string>
     <string name="loaders_install_downloading">ننزّل %1$s من %2$s</string>
     <string name="loaders_install_done">انثبّت %1$s على %2$s</string>
+    <string name="loaders_installed_now">انثبّت المود لودر، وهذا الإنستانس صار يبدأ نسخة المود لودر المدمجة.</string>
     <string name="loaders_failure_title">ما قدرنا نثبّت المود لودر</string>
     <string name="loaders_failure_parent">نسخة اللعبة الأساسية مو مثبتة، فما في شي يبني عليه المود لودر. ثبّت نسخة اللعبة أول، وبعدها المود لودر.</string>
     <string name="loaders_failure_no_build">هذا المود لودر ما عنده إصدار لنسخة اللعبة هذي.</string>

@@ -133,5 +133,29 @@ sealed interface LoaderInstallState {
     /** The loader's profile could not be fetched: the connection, not the profile. */
     data class Unreachable(val detail: String) : LoaderInstallState
 
-    data class Installed(val merged: MergedProfile) : LoaderInstallState
+    /**
+     * [pointed] says whether the instance was moved onto the loader version. False
+     * means the files are installed and the instance still starts what it started
+     * before, which the screen says rather than showing a success it did not have.
+     */
+    data class Installed(val merged: MergedProfile, val pointed: Boolean) : LoaderInstallState
+}
+
+/**
+ * Moving an instance onto the version a loader install produced.
+ *
+ * Two fields, and both are needed: `versionId` is what the instance says it is and
+ * `versionDirName` is the folder under `versions/`, and a rename moves them
+ * together. Writing one and not the other is how an instance ends up naming a
+ * version whose folder does not exist.
+ *
+ * Kept out of the screen so the one interesting property can be tested without a
+ * device: every other field of the config survives.
+ */
+object LoaderPointing {
+    fun apply(config: JSONObject, merged: MergedProfile): JSONObject {
+        config.put("versionId", merged.id)
+        config.put("versionDirName", merged.versionDir)
+        return config
+    }
 }
