@@ -62,6 +62,7 @@ fun InstanceSettingsScreen(
     onBack: () -> Unit,
     onOpenLoaders: () -> Unit,
     onOpenMods: () -> Unit,
+    onOpenControls: () -> Unit,
 ) {
     val appContext = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -453,6 +454,14 @@ fun InstanceSettingsScreen(
                     .heightIn(min = SindbadDimens.TouchTarget),
             ) {
                 Text(stringResource(R.string.mods_title))
+            }
+            OutlinedButton(
+                onClick = onOpenControls,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.controls_title))
             }
         }
         }
