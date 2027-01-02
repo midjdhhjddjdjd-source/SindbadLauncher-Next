@@ -8,6 +8,9 @@ lifecycle = "2.11.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
 json = "20231013"
+appcompat = "1.8.0"
+material = "1.14.0"
+ktor = "3.6.2"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -21,6 +24,14 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons = { module = "androidx.compose.material:material-icons-core" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
+material = { module = "com.google.android.material:material", version.ref = "material" }
+# The control-layout module from 10.8.11 reaches kotlinx-serialization through ktor's json
+# artifact, exactly as it did upstream. Kept as-is on import rather than swapped for a
+# direct kotlinx dependency: the point of the import is that the module is theirs.
+ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 # The real org.json on the host-test classpath. The android.jar handed to unit
 # tests is a stub whose methods throw, so a test that reads the attempt record
 # would fail on the stub rather than on the code.
@@ -29,3 +40,5 @@ json = { module = "org.json:json", version.ref = "json" }
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

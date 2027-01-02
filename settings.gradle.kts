@@ -23,3 +23,5 @@ dependencyResolutionManagement {
 rootProject.name = "SindbadLauncherNext"
 include(":app")
 include(":engine")
+include(":inputmap")
+include(":layercontroller")
