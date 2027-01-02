@@ -91,6 +91,17 @@ impl LaunchPlan {
 /// The port a server address means when it names none.
 const DEFAULT_PORT: u16 = 25565;
 
+/// A host name or address a person could actually have typed: no spaces, and nothing that
+/// cannot appear in one. This is the last check before the argument is built; the server list
+/// refuses a bad address when it is saved, so reaching here with one means the config was
+/// edited by hand.
+fn valid_host(host: &str) -> bool {
+    !host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+}
+
 /// Split `host`, `host:port`, `[v6]` or `[v6]:port` the way the game's own connect field does.
 ///
 /// Returns None for anything the game could not split: an empty host, a bracketed address
@@ -106,6 +117,7 @@ fn parse_server_address(address: &str) -> Option<(String, Option<u16>)> {
         if host.is_empty() {
             return None;
         }
+        // A bracketed address is an IPv6 literal: colons are expected there.
         return match tail {
             "" => Some((host.to_string(), None)),
             tail => {
@@ -115,16 +127,30 @@ fn parse_server_address(address: &str) -> Option<(String, Option<u16>)> {
         };
     }
     match address.matches(':').count() {
-        0 => Some((address.to_string(), None)),
+        0 => valid_host(address).then(|| (address.to_string(), None)),
         1 => {
             let (host, port) = address.rsplit_once(':')?;
-            if host.is_empty() {
+            if !valid_host(host) {
                 return None;
             }
             Some((host.to_string(), Some(port.parse().ok()?)))
         }
-        // Several colons and no brackets: an IPv6 literal the game cannot split either.
-        _ => None,
+        // Several colons and no brackets: an IPv6 literal, which is a real address a person
+        // can paste. Bracket it and let the default port apply, rather than dropping the join
+        // silently: `[::1]:25565` is what `::1` means, and the game splits the bracketed form.
+        _ => {
+            // `::` is the compressed form, so an empty segment is normal here.
+            let parts: Vec<&str> = address.split(':').collect();
+            let is_ipv6 = parts.len() >= 3
+                && parts.iter().all(|part| {
+                    part.len() <= 4 && part.chars().all(|c| c.is_ascii_hexdigit())
+                });
+            if is_ipv6 {
+                Some((format!("[{address}]"), None))
+            } else {
+                None
+            }
+        }
     }
 }
 
@@ -386,13 +412,19 @@ mod tests {
         let joined = plan.game_args.join(" ");
         assert!(joined.contains("--server play.example.net --port 25565"), "{joined}");
 
-        // An address with several colons and no brackets is one the game cannot split
-        // either, so the launch goes ahead without the join.
+        // A bare IPv6 is a real address a person can paste: it is bracketed and given the
+        // default port rather than dropped, because a join that silently does not happen is
+        // the same failure as a card that invents a cause.
         ctx.quick_play = Some("2606:4700::1111".to_string());
         let plan = build(&version, &ctx, &RuleContext::android("aarch64")).unwrap();
         let joined = plan.game_args.join(" ");
+        assert!(joined.contains("--server [2606:4700::1111] --port 25565"), "{joined}");
+
+        // What is still dropped, and only this: something that is not an address at all.
+        ctx.quick_play = Some("not an address".to_string());
+        let plan = build(&version, &ctx, &RuleContext::android("aarch64")).unwrap();
+        let joined = plan.game_args.join(" ");
         assert!(!joined.contains("--server"), "{joined}");
-        assert!(!joined.contains("--quickPlayMultiplayer"), "{joined}");
     }
 
     #[test]

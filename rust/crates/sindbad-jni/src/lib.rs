@@ -1403,6 +1403,83 @@ mod plan_bridge_tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// Quick play has to reach the plan's argument array, not only the launch builder.
+    ///
+    /// The server list's Play button writes the address into the instance; the plan is what
+    /// the engine executes. A value that stops at the launch context is a flag nobody sees.
+    #[test]
+    fn quick_play_reaches_the_plans_arguments() {
+        let root = temp_dir("quickplay");
+        let config = sindbad_instance::InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
+        let layout = sindbad_instance::InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+        let target = launch_target(&layout.root().to_string_lossy(), "release", 100);
+        let target_json = serde_json::from_str::<serde_json::Value>(&target).unwrap()["target"].to_string();
+
+        let runtime_dir = root.join("runtimes/jre21");
+        fs::create_dir_all(runtime_dir.join("lib/aarch64")).unwrap();
+        fs::write(
+            runtime_dir.join("runtime.json"),
+            r#"{"id":"jre21","java_major":21,"arch":"aarch64","jdk8":false}"#,
+        )
+        .unwrap();
+
+        let inputs = serde_json::json!({
+            "launchId": "l1",
+            "runtimesRoot": root.join("runtimes").to_string_lossy(),
+            "deviceTotalRamMb": 3000,
+            "screenWidth": 2400,
+            "screenHeight": 1080,
+            "globalResolutionRatio": 100,
+            "assetsDir": "/a",
+            "nativesDir": "/n",
+            "lwjglNativesDir": "/l",
+            "lwjglVersion": "3.4.3",
+            "resolvConf": "/r",
+            "classpath": ["/a.jar"],
+            "rendererId": "egl",
+            "accountUsername": "Moza",
+            "accountUuid": "uuid",
+            "accountTokenSubstituted": true,
+            "args": [],
+            "env": {},
+            "runtimeBoundEnv": [],
+            "engineLibraries": ["/libopenal.so"],
+            "cwd": "/c",
+            "logPath": "/l.log",
+            "markerDir": "/m",
+            "launchRecordPath": "/rec.json",
+            "quickPlay": "play.example.net:25566",
+            "offlineAccountLogin": false,
+            "enableTouchProxy": true,
+            "fpeEmulatorModDetected": false,
+            "useLocalLanguage": true,
+            "hasVulkanBackend": false
+        })
+        .to_string();
+
+        // The version declares quick play multiplayer, so the modern flag is the one expected.
+        let version = r#"{"id":"26.4.1","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21},"quickPlay":{"isQuickPlayMultiplayer":true,"isQuickPlaySingleplayer":false},"arguments":{"jvm":["-cp","${classpath}"],"game":["--username","${auth_player_name}","--gameDir","${game_directory}"]}}"#;
+        let reply = plan_for_device(&target_json, &inputs, version);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true, "{reply}");
+        let args: Vec<String> = value["plan"]["exec"]["args"]
+            .as_array()
+            .expect("exec.args")
+            .iter()
+            .map(|arg| arg.as_str().unwrap_or_default().to_string())
+            .collect();
+        assert!(
+            args.contains(&"--quickPlayMultiplayer".to_string()),
+            "the flag is not in the plan: {args:?}"
+        );
+        assert!(
+            args.contains(&"play.example.net:25566".to_string()),
+            "the address is not in the plan: {args:?}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn a_plan_for_an_installed_runtime_is_valid_and_carries_the_runtime_name() {
         let root = temp_dir("withruntime");

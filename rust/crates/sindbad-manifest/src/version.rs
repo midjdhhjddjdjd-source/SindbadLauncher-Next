@@ -174,7 +174,7 @@ pub struct VersionJson {
     pub java_version: Option<JavaVersion>,
     /// What this version's own quick play can do. A loader profile carries none, and a
     /// version without it is one the game cannot be told to join a server directly.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "quickPlay", default, skip_serializing_if = "Option::is_none")]
     pub quick_play: Option<QuickPlaySupport>,
     #[serde(rename = "inheritsFrom", default, skip_serializing_if = "Option::is_none")]
     pub inherits_from: Option<String>,

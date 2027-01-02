@@ -257,6 +257,14 @@ class LaunchPlanner(
             .put("cwd", gameDir.path)
             .put("logPath", LaunchProtocol.logPath(context, instanceId).path)
             .put("markerDir", File(context.cacheDir, "launch-markers").path)
+        // Quick play, from the instance, as the address the game joins. The mode is checked
+        // here rather than trusted: a config written by an older build, or by hand, may name
+        // a mode this build does not send, and sending its target anyway would join something
+        // the person did not ask for.
+        val quickPlay = config?.optJSONObject("quickPlay")
+        if (quickPlay?.optString("mode") == "server") {
+            quickPlay.optString("target").takeIf { it.isNotBlank() }?.let { body.put("quickPlay", it) }
+        }
         if (runtimeOverride != null) body.put("javaRuntimeOverride", runtimeOverride)
         if (instanceRatio != null) body.put("resolutionRatio", instanceRatio)
         if (customWidth != null) body.put("customWidth", customWidth)
