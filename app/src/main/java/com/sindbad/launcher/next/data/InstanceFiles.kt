@@ -1,6 +1,7 @@
 package com.sindbad.launcher.next.data
 
 import java.io.File
+import java.io.InputStream
 
 /** One thing in an instance's game folder that a launcher has to let you touch. */
 data class FileEntry(
@@ -34,6 +35,24 @@ class InstanceFiles(private val store: InstanceStore) {
 
     fun shaderPacks(instanceId: String): List<FileEntry> =
         list(File(store.gameDir(instanceId), "shaderpacks")) { true }
+
+    /**
+     * Copies a pack the person picked into the instance's folder for it.
+     *
+     * The name is reduced to a file name before anything is written: a picker can
+     * hand back a display name with a slash in it, and a "pack" that writes itself
+     * outside the folder is the one thing an import must never do.
+     */
+    fun importPack(instanceId: String, folder: String, name: String, bytes: InputStream): Boolean {
+        val safe = name.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (safe.isEmpty() || safe == "." || safe == "..") return false
+        val target = File(File(store.gameDir(instanceId), folder), safe)
+        return runCatching {
+            target.parentFile?.mkdirs()
+            bytes.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            true
+        }.getOrDefault(false)
+    }
 
     /** Deletes one entry. Only ever called for a path this class listed. */
     fun delete(entry: FileEntry): Boolean = runCatching {

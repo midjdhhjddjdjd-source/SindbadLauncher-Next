@@ -14,6 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +70,27 @@ fun FilesScreen(
     var pendingDelete by remember { mutableStateOf<FileEntry?>(null) }
     var reload by remember { mutableStateOf(0) }
     var failed by remember { mutableStateOf<String?>(null) }
+
+    fun importPack(folder: String, uri: Uri) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = displayName(appContext, uri) ?: "pack.zip"
+                    val input = appContext.contentResolver.openInputStream(uri) ?: return@runCatching false
+                    files.importPack(instanceId, folder, name, input)
+                }.getOrDefault(false)
+            }
+            if (!ok) failed = appContext.getString(R.string.files_import_failed)
+            reload += 1
+        }
+    }
+
+    val pickResourcePack = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { importPack("resourcepacks", it) } }
+    val pickShaderPack = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { importPack("shaderpacks", it) } }
 
     LaunchedEffect(reload) {
         val loaded = withContext(Dispatchers.IO) {
@@ -121,12 +146,14 @@ fun FilesScreen(
                 empty = stringResource(R.string.files_packs_empty),
                 entries = resourcePacks,
                 onDelete = { pendingDelete = it },
+                onAdd = { pickResourcePack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
             )
             FileSection(
                 title = stringResource(R.string.files_shader_packs),
                 empty = stringResource(R.string.files_packs_empty),
                 entries = shaderPacks,
                 onDelete = { pendingDelete = it },
+                onAdd = { pickShaderPack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
             )
 
             OpenFolderButton(context = appContext, path = store.gameDir(instanceId).path)
@@ -178,6 +205,7 @@ private fun FileSection(
     entries: List<FileEntry>,
     onDelete: (FileEntry) -> Unit,
     onShare: ((FileEntry) -> Unit)? = null,
+    onAdd: (() -> Unit)? = null,
 ) {
     Text(
         text = title,
@@ -190,6 +218,13 @@ private fun FileSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (onAdd == null) return
+        OutlinedButton(
+            onClick = onAdd,
+            modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+        ) {
+            Text(stringResource(R.string.files_add))
+        }
         return
     }
     entries.forEach { entry ->
@@ -227,7 +262,26 @@ private fun FileSection(
             }
         }
     }
+    if (onAdd != null) {
+        OutlinedButton(
+            onClick = onAdd,
+            modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+        ) {
+            Text(stringResource(R.string.files_add))
+        }
+    }
 }
+
+/** The name the picker shows for a document, or null when it will not say. */
+private fun displayName(context: android.content.Context, uri: Uri): String? =
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index < 0) null else cursor.getString(index)
+            }
+    }.getOrNull()
 
 /** Sizes come from the core so a list and a card never disagree about a byte. */
 private fun formatBytes(bytes: Long): String =

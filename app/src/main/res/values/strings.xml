@@ -193,7 +193,9 @@
     <string name="files_resource_packs">حزم الموارد</string>
     <string name="files_shader_packs">حزم الشيدر</string>
     <string name="files_packs_empty">ما في شي مثبّت هنا.</string>
-    <string name="files_share">شارك</string>
+    <string name="files_share">    <string name="files_add">أضف حزمة</string>
+    <string name="files_import_failed">ما قدرنا نضيف الملف. جرّب ملف ثاني.</string>
+شارك</string>
     <string name="files_delete_title">حذف هذا؟</string>
     <string name="files_delete_body">ينحذف «%1$s» (%2$s) نهائيًا، وما ينرجع.</string>
     <string name="files_delete_failed">ما قدرنا نحذف هذا الملف.</string>
