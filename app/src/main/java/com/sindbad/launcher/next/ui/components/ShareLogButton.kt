@@ -17,6 +17,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.data.KnownSecrets
+import com.sindbad.launcher.next.data.Redaction
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import java.io.File
 
@@ -38,9 +40,20 @@ fun ShareLogButton(appContext: Context, logPath: String) {
     Column(modifier = Modifier.fillMaxWidth()) {
     Button(
         onClick = {
+            // A log can echo the JVM's argument array, which carries the access
+            // token, so what leaves is a copy with the secrets replaced when the
+            // file holds one. The original stays on the device untouched.
+            val outgoing = Redaction.redact(file.readText(), KnownSecrets.all()).let { text ->
+                if (text == file.readText()) {
+                    file
+                } else {
+                    val copy = java.io.File(appContext.cacheDir, "log-redacted.txt")
+                    runCatching { copy.writeText(text) }.getOrNull() ?: file
+                }
+            }
             val authority = appContext.packageName + ".fileprovider"
             val uri = runCatching {
-                FileProvider.getUriForFile(appContext, authority, file)
+                FileProvider.getUriForFile(appContext, authority, outgoing)
             }.getOrNull() ?: return@Button
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"

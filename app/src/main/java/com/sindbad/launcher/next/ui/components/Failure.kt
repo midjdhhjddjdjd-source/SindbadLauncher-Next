@@ -18,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.BuildConfig
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.data.KnownSecrets
+import com.sindbad.launcher.next.data.Redaction
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 
 /**
@@ -158,6 +160,15 @@ fun diagnosticReport(
     message: String,
     extra: String? = null,
     warnings: List<String> = emptyList(),
+): String = Redaction.redact(secrets = KnownSecrets.all()) { rawReport(context, area, headline, message, extra, warnings) }
+
+private fun rawReport(
+    context: Context,
+    area: String,
+    headline: String,
+    message: String,
+    extra: String?,
+    warnings: List<String>,
 ): String = buildString {
     appendLine("Sindbad Launcher " + BuildConfig.VERSION_NAME + " (pack: " + BuildConfig.PACK_MODE + ")")
     appendLine("Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")")

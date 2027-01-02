@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. The account blob is excluded for the same reason as in
+     backup_rules.xml: the key stays on the device, so the blob would be dead
+     weight that also looks like a signed-in account. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="account/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="account/" />
+    </device-transfer>
+</data-extraction-rules>

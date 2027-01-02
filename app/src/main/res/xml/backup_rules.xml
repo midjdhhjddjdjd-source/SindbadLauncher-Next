@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The account blob is encrypted with a key that lives in the Keystore and does
+     not travel, so a backed-up blob is useless; keeping it out of the backup
+     means a restore asks for a sign-in instead of restoring a broken state. -->
+<full-backup-content>
+    <exclude domain="file" path="account/" />
+</full-backup-content>
