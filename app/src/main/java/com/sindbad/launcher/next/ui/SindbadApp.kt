@@ -48,6 +48,7 @@ import com.sindbad.launcher.next.data.Preferences
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstanceSettingsScreen
+import com.sindbad.launcher.next.ui.account.AccountScreen
 import com.sindbad.launcher.next.ui.files.FilesScreen
 import com.sindbad.launcher.next.ui.logs.LogScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
@@ -68,7 +69,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Settings }
+private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Account, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -221,8 +222,13 @@ fun SindbadApp() {
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
+                Destination.Account -> AccountScreen(
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+                )
+
                 Destination.Settings -> SettingsScreen(
                     store = store,
+                    onOpenAccount = { push(Destination.Account) },
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
             }

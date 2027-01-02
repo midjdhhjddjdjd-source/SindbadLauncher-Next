@@ -60,7 +60,7 @@ private fun currentLanguageTag(context: Context): String {
 }
 
 @Composable
-fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
+fun SettingsScreen(store: InstanceStore, onOpenAccount: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember {
         runCatching {
@@ -103,6 +103,20 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+
+            SectionLabel(stringResource(R.string.account_title))
+            Panel(modifier = Modifier.clickable { onOpenAccount() }) {
+                Text(
+                    text = stringResource(R.string.account_row),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.account_row_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             SectionLabel(stringResource(R.string.settings_about))
