@@ -75,12 +75,21 @@ changed inside the merge.
 
 ## Next run, in order
 
-1. Confirm which pack file carries the AArch64 `libawt_xawt.so`: list `lib/*.so` in
-   `universal.tar.xz` and in `bin-x86_64.tar.xz` and read their ELF `e_machine`. This decides
-   whether the packs can be fixed or whether the refusal `RuntimeAbi` now throws is the permanent
-   answer. The ABI check itself is in (01c6f532) and green, so an emulator run now asks the single
-   question "does a frame appear now that the runtime can load".
-2. Merge **bundle 75** (`/downloads/sindbad-next-75-13f95644.bundle`, two commits): the frame rule
+1. **Answered**: `bin-x86_64.tar.xz` (jre25) has 33 libraries in `lib/`, 32 x86-64 and one
+   AArch64 - `lib/libawt_xawt.so`. `universal.tar.xz` carries no `lib/*.so` at all. So the
+   mismatch is a mislabelled file inside the per-ABI pack, not an overlay problem.
+   Open question, next: does the cacio AWT path ever `dlopen` `libawt_xawt.so`? The plan sets
+   `java.awt.headless=false` with `awt.toolkit=net.java.openjdk.cacio.ctc.CTCToolkit`. If cacio
+   never loads it, narrow `RuntimeAbi.CHECKED_DIRECTORIES` to the libraries the launch actually
+   loads and the emulator run is authorised; if it does, the refusal stands until that one file is
+   replaced, which is a pack release action (pinned sha256) and Main's call.
+2. Merge **bundle 75**, then **bundle 76** (`/downloads/sindbad-next-76-97fac517.bundle`: row 35's
+   low-memory renderer slot and row 32's crash report parsing). For 76, check which renderers the
+   built APK can actually offer before accepting a default that names ltw - ltw cannot draw yet,
+   and defaulting a 3 GB phone to it is worse than no recommendation. Row 32 moves to present in
+   code with "never seen on a screen"; row 35 stays partial with the GPU-family slot unfilled.
+
+   Then **bundle 75** (`/downloads/sindbad-next-75-13f95644.bundle`, two commits): the frame rule
    narrowed to `DiedBeforeAFrame` only, and the 3 GB first-run profile rebuilt from 10.8.11's own
    table. It touches the same rule as the marker fix in 0cae4185, so read the interaction.
 3. Two red engine contract checks that predate the last two commits: "the engine libraries load
