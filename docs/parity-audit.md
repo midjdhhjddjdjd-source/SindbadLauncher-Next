@@ -89,13 +89,25 @@ changed inside the merge.
    and defaulting a 3 GB phone to it is worse than no recommendation. Row 32 moves to present in
    code with "never seen on a screen"; row 35 stays partial with the GPU-family slot unfilled.
 
+   **Bundle 77** (`/downloads/sindbad-next-77-0b660b3e.bundle`, one commit 126864b) queues behind
+   76: the GPU probe and a recommendation that only names renderers that can draw. When it lands,
+   row 35 is present with the note that it deliberately recommends nothing today. Same APK check
+   as 76, and this time it is the bundle's own claim.
+
    Then **bundle 75** (`/downloads/sindbad-next-75-13f95644.bundle`, two commits): the frame rule
    narrowed to `DiedBeforeAFrame` only, and the 3 GB first-run profile rebuilt from 10.8.11's own
    table. It touches the same rule as the marker fix in 0cae4185, so read the interaction.
-3. Two red engine contract checks that predate the last two commits: "the engine libraries load
-   after the runtime's", and every plan fixture refusing with "missing field
-   'account.access_token'" because the fixtures predate the account block. Fixture drift, not
-   behaviour.
+3. **Load order: settled - the code was right, the check was stale.** The executor loads the
+   runtime's named libraries, then everything under the runtime root, then the engine's own
+   libraries, trying them by name first with the path as fallback. The check looked only for the
+   path call, which stopped happening when the by-name load was added; it now accepts either call
+   and passes.
+   **account.access_token: settled - the plan is wrong for offline.** `PlanInputs.account.access_token`
+   is a required `String`, and `AccountFields.putInto` only writes `accountAccessToken` when there
+   is a token, so an offline instance sends no token and the plan refuses to parse. That is a
+   regression on the default path. Fix: make the field optional with a serde default on the Rust
+   side, keep the app's offline shape as it is (no token), and give the fixtures a real offline
+   shape plus one online shape rather than a fake token in every fixture. Not yet done.
 4. Continue the parity audit at the 28 rows still to do.
 5. Then the core feature order: 40, 45, 43, 44, 15.
 

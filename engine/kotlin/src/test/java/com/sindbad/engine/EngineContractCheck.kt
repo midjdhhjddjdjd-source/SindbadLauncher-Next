@@ -358,9 +358,18 @@ fun main() {
         "the working directory changes after every library loads",
         fake.calls.indexOf("dlopen:/data/natives/libopenal.so") < fake.calls.indexOf("chdir:/data/mc")
     )
+    // The engine's own libraries are shipped in the APK, so the executor loads them by name
+    // first and only falls back to the path. This check used to look for the path call alone,
+    // which stopped happening when the by-name load was added - the check was stale, not the
+    // order. Whichever call the platform made is the one whose position matters.
+    val engineLibraryLoad = fake.calls.indexOfFirst {
+        it == "dlopen:openal" || it == "dlopen:/data/natives/libopenal.so"
+    }
     check(
         "the engine libraries load after the runtime's",
-        fake.calls.indexOf("dlopen:/data/jre21/lib/libjava.so") < fake.calls.indexOf("dlopen:/data/natives/libopenal.so")
+        engineLibraryLoad >= 0 &&
+            fake.calls.indexOf("dlopen:/data/jre21/lib/libjava.so") < engineLibraryLoad,
+        "calls: ${fake.calls}",
     )
     check("libraries load in the plan's order", fake.dlopened.take(3) == plan.java.dlopenLibraries)
     check("the sweep runs after the named libraries", fake.dlopened.contains("/data/jre21/lib/libawt.so"))
