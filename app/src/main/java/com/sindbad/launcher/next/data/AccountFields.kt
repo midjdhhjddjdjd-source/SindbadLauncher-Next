@@ -1,5 +1,7 @@
 package com.sindbad.launcher.next.data
 
+import org.json.JSONObject
+
 /**
  * The plan fields that say who is playing.
  *
@@ -21,6 +23,26 @@ data class AccountFields(
     val tokenSubstituted: Boolean,
     val offlineLogin: Boolean,
 ) {
+    /**
+     * Writes the five fields into a plan input body.
+     *
+     * The key names live here, in one place, because they are a wire contract
+     * with serde on the other side and serde ignores a key it does not know: a
+     * misspelled `accountAccessToken` would not fail, it would launch without the
+     * token. The test pins the spelling for that reason.
+     *
+     * The token is written only when there is one. An offline launch sends no
+     * token at all rather than a placeholder, and a signed-in launch that somehow
+     * arrived without one is refused by the plan instead of being given a zero.
+     */
+    fun putInto(body: JSONObject) {
+        body.put("accountUsername", username)
+        body.put("accountUuid", uuid)
+        body.put("accountTokenSubstituted", tokenSubstituted)
+        body.put("offlineAccountLogin", offlineLogin)
+        accessToken?.let { body.put("accountAccessToken", it) }
+    }
+
     companion object {
 
         /** The uuid the launcher has always sent when nobody is signed in. */
