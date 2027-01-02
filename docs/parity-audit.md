@@ -59,13 +59,20 @@ For each: entry point in `ui/`, the action, the code in `data/` or the engine th
 and the test that pins it. Rows 2, 14, 31 and 33 are the ones where a workflow can look finished
 and still lose a person's work, so they get read rather than grepped.
 
-## Out of scope until Main says otherwise
+## Who owns which row
 
-Rows 11, 12, 44, 45, 43, 40, 34 - the core's half, or needing a device or an Azure id.
+The app side (screens and their data layer) belongs to the other agent: rows 39, 35, 32, 22, 16,
+41, 42, 30 and 26-with-25 are its work, in that order, and Main has told it so. This agent owns
+the core and the game process, and runs the merged tests - that is the only verification the app
+bundles get, and it has already caught two of them.
 
-## The order Main gave for feature work after the audit
+Out of scope for this agent until Main says otherwise: rows 11, 12 and 34, plus 27, which stays
+partial until a screen exists.
 
-39 (launcher-wide defaults) -> 35 (a decision instead of a hand-offered switch) -> 32 (parse the
-crash report) -> 22 (file manager) -> 16, 41, 42, 30 (addon info, web view, presence, recording)
--> 15 (modpack import, only after the core parses the pack format) -> 26 with 25 (multiplayer
-screen and the mod-compat check).
+## This agent's feature order after the audit
+
+40 (download mirror and source selection) -> 45 (lwjgl3ify) -> 43 (the plugin host as
+architecture with one working plugin type) -> 44 (Vulkan driver management on top of that host)
+-> 15 (the pack parser, once the host exists).
+
+The audit comes first and is unchanged by any of this.
