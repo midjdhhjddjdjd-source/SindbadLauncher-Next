@@ -21,6 +21,13 @@ object RustCore {
 
     external fun nativeInstallPlan(versionJson: String, requestJson: String, assetIndexJson: String): String
 
+    /**
+     * The loader install plan: the same DownloadPlan the vanilla install returns, plus the
+     * merged version's id, directory, main class and library count. One string in, one out;
+     * the app has already fetched the profile and the parent version.
+     */
+    external fun nativeLoaderInstallPlan(requestJson: String): String
+
     external fun nativeLaunchPlan(versionJson: String, contextJson: String): String
 
     external fun nativeSessionBegin(planJson: String): String

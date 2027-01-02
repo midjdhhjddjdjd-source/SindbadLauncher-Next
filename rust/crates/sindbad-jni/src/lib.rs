@@ -257,6 +257,160 @@ pub fn install_plan(version_json: &str, request_json: &str, asset_index_json: &s
     serde_json::to_string(&reply).unwrap_or_else(|error| error_reply(&error.to_string()))
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoaderInstallRequest {
+    #[serde(default = "default_arch")]
+    arch: String,
+    instance_root: String,
+    loader_id: String,
+    loader_version: String,
+    base_version_id: String,
+    profile_json: String,
+    parent_version_json: String,
+    #[serde(default)]
+    asset_index_json: String,
+}
+
+#[derive(Debug, Serialize)]
+struct LoaderMergedReply {
+    id: String,
+    #[serde(rename = "versionDir")]
+    version_dir: String,
+    #[serde(rename = "mainClass")]
+    main_class: String,
+    libraries: usize,
+}
+
+#[derive(Debug, Serialize)]
+struct LoaderInstallReply {
+    ok: bool,
+    #[serde(rename = "totalBytes")]
+    total_bytes: u64,
+    tasks: usize,
+    plan: sindbad_download::DownloadPlan,
+    merged: LoaderMergedReply,
+}
+
+/// A refusal with a kind the screen switches on and a sentence only a log reads. The
+/// words a person sees are the app's strings, chosen by `kind`: two places owning copy in
+/// two languages is one place too many.
+fn error_reply_kind(kind: &str, message: &str) -> String {
+    serde_json::json!({ "ok": false, "kind": kind, "error": message }).to_string()
+}
+
+/// Build the download plan for a mod loader's version.
+///
+/// The chain is resolved here, at install time, not when the plan is built: a loader
+/// profile inherits from the game version it was made for, and the launch plan strips
+/// `inheritsFrom` because the engine would otherwise look for a parent it cannot see. The
+/// version json that lands on disk keeps `inheritsFrom`, because that is what the loader
+/// published and what a later re-merge would need.
+pub fn loader_install_plan(request_json: &str) -> String {
+    let request: LoaderInstallRequest = match serde_json::from_str(request_json) {
+        Ok(request) => request,
+        Err(error) => return error_reply_kind("profile_invalid", &format!("invalid request: {error}")),
+    };
+    let parent = match VersionJson::parse(&request.parent_version_json) {
+        Ok(parent) => parent,
+        Err(error) => {
+            return error_reply_kind(
+                "parent_missing",
+                &format!("the base version {} did not parse: {error}", request.base_version_id),
+            )
+        }
+    };
+    let profile = match VersionJson::parse(&request.profile_json) {
+        Ok(profile) => profile,
+        Err(error) => {
+            return error_reply_kind(
+                "profile_invalid",
+                &format!(
+                    "the {} {} profile did not parse: {error}",
+                    request.loader_id, request.loader_version
+                ),
+            )
+        }
+    };
+    let ctx = RuleContext::android(&request.arch);
+    let merged = sindbad_manifest::merge(&parent, &profile);
+    let main_class = match merged.main_class.clone().filter(|class| !class.trim().is_empty()) {
+        Some(class) => class,
+        None => {
+            return error_reply_kind(
+                "main_class_missing",
+                &format!(
+                    "the merged {} {} manifest names no main class",
+                    request.loader_id, request.loader_version
+                ),
+            )
+        }
+    };
+    // A library with neither an artifact nor a repository root cannot be downloaded. That
+    // is the shape a Forge installer leaves behind, and it is refused here rather than
+    // half-downloaded.
+    if let Some(missing) = merged.libraries.iter().find(|library| {
+        sindbad_manifest::allowed(&library.rules, &ctx)
+            && library.downloads.as_ref().and_then(|d| d.artifact.as_ref()).is_none()
+            && library.url.is_none()
+    }) {
+        return error_reply_kind(
+            "library_without_artifact",
+            &format!("library {} has no artifact and no repository url", missing.name),
+        );
+    }
+
+    let id = format!(
+        "{}-loader-{}-{}",
+        request.loader_id, request.loader_version, request.base_version_id
+    );
+    let version_dir = id.clone();
+    let mut stored = profile.clone();
+    stored.id = id.clone();
+    stored.inherits_from = Some(request.base_version_id.clone());
+    let version_path = std::path::Path::new(&request.instance_root)
+        .join("versions")
+        .join(&version_dir);
+    let written = std::fs::create_dir_all(&version_path).and_then(|_| {
+        let json = serde_json::to_string(&stored).unwrap_or_default();
+        std::fs::write(version_path.join(format!("{version_dir}.json")), json)
+    });
+    if let Err(error) = written {
+        return error_reply_kind(
+            "write_failed",
+            &format!("could not write {}: {error}", version_path.display()),
+        );
+    }
+
+    let index = if request.asset_index_json.trim().is_empty() {
+        None
+    } else {
+        match sindbad_manifest::AssetIndexFile::parse(&request.asset_index_json) {
+            Ok(index) => Some(index),
+            Err(error) => {
+                return error_reply_kind(
+                    "profile_invalid",
+                    &format!("the asset index did not parse: {error}"),
+                )
+            }
+        }
+    };
+    let plan = sindbad_download::plan_for_version_in(&merged, &ctx, index.as_ref(), Some(&version_dir));
+    let reply = LoaderInstallReply {
+        ok: true,
+        total_bytes: plan.total_bytes,
+        tasks: plan.len(),
+        plan,
+        merged: LoaderMergedReply {
+            id,
+            version_dir,
+            main_class,
+            libraries: merged.libraries.len(),
+        },
+    };
+    serde_json::to_string(&reply).unwrap_or_else(|error| error_reply_kind("write_failed", &error.to_string()))
+}
+
 /// Build the launch plan. Milestone 2 starts the JVM with this; the same call
 /// already backs the log line that shows what would be launched.
 pub fn launch_plan(version_json: &str, context_json: &str) -> String {
@@ -1240,6 +1394,77 @@ mod plan_bridge_tests {
 mod runtime_bridge_tests {
     use super::*;
     use std::fs;
+
+    const PARENT_VERSION: &str = r#"{"id":"26.4.1","type":"release","mainClass":"net.minecraft.client.main.Main","assetIndex":{"id":"26","url":"https://example.invalid/26.json","sha1":"aa","size":12},"downloads":{"client":{"url":"https://example.invalid/client.jar","sha1":"bb","size":1000}},"libraries":[{"name":"org.lwjgl:lwjgl:3.3.3","downloads":{"artifact":{"path":"org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar","url":"https://example.invalid/lwjgl.jar","sha1":"cc","size":500}}}]}"#;
+    const PARENT_ASSETS: &str = r#"{"objects":{"icons/icon_16x16.png":{"hash":"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678","size":512}}}"#;
+
+    const FABRIC_PROFILE: &str = r#"{
+      "id": "fabric-loader-0.16.5-26.4.1",
+      "inheritsFrom": "26.4.1",
+      "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+      "libraries": [
+        {"name": "net.fabricmc:fabric-loader:0.16.5", "downloads": {"artifact": {"path": "net/fabricmc/fabric-loader/0.16.5/fabric-loader-0.16.5.jar", "url": "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.16.5/fabric-loader-0.16.5.jar", "sha1": "dd", "size": 100}}}
+      ]
+    }"#;
+
+    #[test]
+    fn a_loader_install_resolves_the_chain_and_writes_the_version() {
+        let root = temp_dir("loaderinstall");
+        let instance = root.join("inst");
+        let request = serde_json::json!({
+            "arch": "aarch64",
+            "instanceRoot": instance.to_string_lossy(),
+            "loaderId": "fabric",
+            "loaderVersion": "0.16.5",
+            "baseVersionId": "26.4.1",
+            "profileJson": FABRIC_PROFILE,
+            "parentVersionJson": PARENT_VERSION,
+            "assetIndexJson": PARENT_ASSETS
+        })
+        .to_string();
+        let reply = loader_install_plan(&request);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true, "{reply}");
+        assert_eq!(value["merged"]["id"], "fabric-loader-0.16.5-26.4.1");
+        assert_eq!(
+            value["merged"]["mainClass"],
+            "net.fabricmc.loader.impl.launch.knot.KnotClient"
+        );
+        // the parent's client jar and the loader's library are both in the plan
+        assert!(value["tasks"].as_u64().unwrap() >= 2, "{reply}");
+        assert!(value["totalBytes"].as_u64().unwrap() > 0, "{reply}");
+
+        // The stored version keeps the chain: it is what the loader published.
+        let stored = instance.join("versions/fabric-loader-0.16.5-26.4.1/fabric-loader-0.16.5-26.4.1.json");
+        let written: serde_json::Value = serde_json::from_str(&fs::read_to_string(&stored).unwrap()).unwrap();
+        assert_eq!(written["inheritsFrom"], "26.4.1");
+        assert_eq!(written["id"], "fabric-loader-0.16.5-26.4.1");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_profile_with_no_main_class_is_refused_by_kind() {
+        let root = temp_dir("loadernomain");
+        let request = serde_json::json!({
+            "arch": "aarch64",
+            "instanceRoot": root.join("inst").to_string_lossy(),
+            "loaderId": "quilt",
+            "loaderVersion": "0.1",
+            "baseVersionId": "26.4.1",
+            "profileJson": r#"{"id":"x","inheritsFrom":"26.4.1","libraries":[]}"#,
+            // neither the profile nor the parent names a main class, which is the only
+            // way this failure happens: a child with none inherits the parent's
+            "parentVersionJson": r#"{"id":"26.4.1","libraries":[]}"#,
+            "assetIndexJson": ""
+        })
+        .to_string();
+        let reply = loader_install_plan(&request);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], false, "{reply}");
+        assert_eq!(value["kind"], "main_class_missing", "{reply}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
 
     #[test]
     fn the_instance_arguments_reach_the_command_line() {

@@ -54,6 +54,16 @@ pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeInstal
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeLoaderInstallPlan(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    request_json: JString<'_>,
+) -> jstring {
+    read_or_reply!(env, request_json);
+    write(&mut env, crate::loader_install_plan(&request_json))
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_sindbad_launcher_next_core_RustCore_nativeLaunchPlan(
     mut env: JNIEnv<'_>,
     _this: JObject<'_>,
