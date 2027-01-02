@@ -138,6 +138,15 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun `an archive whose first entry is not our manifest is refused`() {
+        // A zip from somewhere else, and a backup of nothing, both land here. The refusal
+        // has to come before the first file is written, not after.
+        val foreign = zipOf(mapOf("readme.txt" to "hello"))
+        assertTrue(BackupArchive.extract(ByteArrayInputStream(foreign), restored) {} is BackupResult.Invalid)
+        assertFalse(File(restored, "readme.txt").exists())
+    }
+
+    @Test
     fun `an empty instance still makes a valid backup with a manifest`() {
         val empty = File(root, "empty")
         empty.mkdirs()

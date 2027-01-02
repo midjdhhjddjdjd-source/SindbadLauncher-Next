@@ -137,6 +137,17 @@ object BackupArchive {
         var bytes = 0L
         return runCatching {
             ZipInputStream(input.buffered()).use archive@{ zip ->
+                // The manifest is the first entry our writer writes, and an archive without
+                // one is not a backup of ours. Checking it before the first file is written
+                // is what makes a damaged or foreign zip a refusal instead of an empty
+                // restore that reports success: a truncated stream ends with no entries at
+                // all, and without this it reads as a backup of nothing.
+                val first = zip.nextEntry
+                if (first == null || first.name != MANIFEST) {
+                    return@archive BackupResult.Invalid(
+                        "not a Sindbad backup: the first entry is ${first?.name ?: "missing"}",
+                    )
+                }
                 var entry = zip.nextEntry
                 while (entry != null) {
                     if (entry.isDirectory || entry.name == MANIFEST) {
