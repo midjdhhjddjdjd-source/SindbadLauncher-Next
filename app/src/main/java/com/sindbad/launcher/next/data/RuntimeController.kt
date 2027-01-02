@@ -77,6 +77,10 @@ class RuntimeController(private val context: Context) {
             pack = pack,
             open = open,
             seal = { runtimesRoot, runtimeId, spec ->
+                // Before the seal, not after: the seal is what makes the plan treat this
+                // runtime as usable, and a runtime whose libraries cannot load on this
+                // device must never reach that state.
+                RuntimeAbi.requireUsable(File(runtimesRoot, runtimeId), abi())
                 val reply = RustCore.nativeRuntimeSeal(runtimesRoot, runtimeId, spec)
                 val json = JSONObject(reply)
                 if (!json.optBoolean("ok", false)) {
