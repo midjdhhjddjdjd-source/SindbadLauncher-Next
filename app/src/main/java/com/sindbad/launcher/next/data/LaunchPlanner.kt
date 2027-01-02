@@ -202,9 +202,6 @@ class LaunchPlanner(
             .put("classpath", JSONArray())
             .put("archHint", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64")
             .put("rendererId", rendererId)
-            .put("accountUsername", account.username)
-            .put("accountUuid", account.uuid)
-            .put("accountTokenSubstituted", account.tokenSubstituted)
             .put("args", JSONArray())
             .put("env", JSONObject())
             // The engine binds exactly these keys at exec time. DALVIK_JAVAVM is
@@ -220,18 +217,16 @@ class LaunchPlanner(
         if (instanceRatio != null) body.put("resolutionRatio", instanceRatio)
         if (customWidth != null) body.put("customWidth", customWidth)
         if (customHeight != null) body.put("customHeight", customHeight)
-        // The token is the one field with no placeholder: absent for an offline
-        // launch, and the real token otherwise. The plan refuses a launch that
-        // says the token is substituted and carries none, so a signed-in session
-        // that reached here without a token is refused by name on the other side
-        // of the bridge rather than launched with a zero.
-        account.accessToken?.let { body.put("accountAccessToken", it) }
+        // The account fields go in as one block, from the one place that knows
+        // their key names: they are a wire contract, and serde ignores a key it
+        // does not recognise, so a misspelling here would launch without the
+        // token rather than fail.
+        account.putInto(body)
         return body
             // One record, one path: the app writes the attempt as it goes, and the
             // plan carries the same file so the engine and the app cannot disagree
             // about where the last attempt is written down.
             .put("launchRecordPath", LaunchAttempt.path(context).path)
-            .put("offlineAccountLogin", account.offlineLogin)
             .put("enableTouchProxy", true)
             .put("fpeEmulatorModDetected", false)
             .put("useLocalLanguage", true)
