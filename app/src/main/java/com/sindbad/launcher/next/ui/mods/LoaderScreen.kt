@@ -104,7 +104,7 @@ fun LoaderScreen(
                     gameVersion = gameVersion,
                     loaderVersion = loaderVersion,
                     fetchText = { url -> MinecraftNet.fetchText(url) },
-                    fetchBytes = { url -> MinecraftNet.openStream(url).inputStream().use { it.readBytes() } },
+                    fetchBytes = { url -> MinecraftNet.openStream(url).inputStream.use { it.readBytes() } },
                 )
             }
             val profileJson = when (profile) {
