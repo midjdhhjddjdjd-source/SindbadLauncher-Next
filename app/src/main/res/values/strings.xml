@@ -370,4 +370,9 @@
     <string name="loading">بنحمّل…</string>
     <string name="error_generic">صار خطأ غير متوقع.</string>
     <string name="error_no_network">ما في اتصال بالإنترنت.</string>
+    <string name="settings_defaults_title">الافتراضيات العامة</string>
+    <string name="settings_defaults_body">القيم التي يبدأ بها كل إصدار جديد. إعداد الإصدار نفسه يتقدّم عليها دائمًا.</string>
+    <string name="settings_defaults_ram">الذاكرة الافتراضية</string>
+    <string name="settings_defaults_renderer">المُصيّر الافتراضي</string>
+    <string name="settings_defaults_ratio">مقياس العرض الافتراضي</string>
 </resources>

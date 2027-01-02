@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,11 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -29,7 +35,13 @@ import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.RustCore
 import com.sindbad.launcher.next.data.AuthConfig
 import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.LauncherDefaults
+import com.sindbad.launcher.next.data.Preferences
+import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.components.InfoRow
+import com.sindbad.launcher.next.ui.components.Panel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.components.SectionLabel
@@ -60,6 +72,7 @@ private fun currentLanguageTag(context: Context): String {
     return java.util.Locale.getDefault().language
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     store: InstanceStore,
@@ -75,6 +88,17 @@ fun SettingsScreen(
         }.getOrNull() ?: "0.1.0"
     }
     val language = remember { currentLanguageTag(context) }
+    val preferences = remember { Preferences(context) }
+    var defaultRam by remember { mutableStateOf(preferences.launcherRamMb) }
+    var defaultRenderer by remember { mutableStateOf(preferences.launcherRenderer) }
+    var defaultRatio by remember { mutableStateOf(preferences.launcherResolutionRatio) }
+    var renderers by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        renderers = withContext(Dispatchers.IO) {
+            runCatching { store.renderers().map { it.id } }.getOrDefault(emptyList())
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack)
@@ -116,6 +140,107 @@ fun SettingsScreen(
             // the build cannot keep, so the row only exists when it can.
             if (AuthConfig.isConfigured) {
                 SectionLabel(stringResource(R.string.account_title))
+                // Launcher-wide defaults: the values a new instance starts with.
+                // The order is instance, then these, then the built-in value, and
+                // that order is one function in LauncherDefaults rather than a rule
+                // each screen remembers.
+                Panel {
+                    Text(
+                        text = stringResource(R.string.settings_defaults_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_defaults_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_defaults_ram),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = defaultRam == null,
+                            onClick = {
+                                defaultRam = null
+                                preferences.launcherRamMb = null
+                            },
+                            label = { Text(stringResource(R.string.instance_ram_auto)) },
+                        )
+                        listOf(1024, 2048, 4096).forEach { mb ->
+                            FilterChip(
+                                selected = defaultRam == mb,
+                                onClick = {
+                                    defaultRam = mb
+                                    preferences.launcherRamMb = mb
+                                },
+                                label = { Text(ltrNumber("$mb")) },
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_defaults_renderer),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = defaultRenderer == null,
+                            onClick = {
+                                defaultRenderer = null
+                                preferences.launcherRenderer = null
+                            },
+                            label = { Text(stringResource(R.string.instance_ram_auto)) },
+                        )
+                        renderers.forEach { id ->
+                            FilterChip(
+                                selected = defaultRenderer == id,
+                                onClick = {
+                                    defaultRenderer = id
+                                    preferences.launcherRenderer = id
+                                },
+                                label = { Text(id) },
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_defaults_ratio),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = defaultRatio == null,
+                            onClick = {
+                                defaultRatio = null
+                                preferences.launcherResolutionRatio = null
+                            },
+                            label = { Text(stringResource(R.string.instance_ram_auto)) },
+                        )
+                        listOf(75, 100, 125).forEach { percent ->
+                            FilterChip(
+                                selected = defaultRatio == percent,
+                                onClick = {
+                                    defaultRatio = percent
+                                    preferences.launcherResolutionRatio = percent
+                                },
+                                label = { Text(ltrNumber("$percent%")) },
+                            )
+                        }
+                    }
+                }
+
                 Panel(modifier = Modifier.clickable { onOpenImport() }) {
                     Text(
                         text = stringResource(R.string.import_title),

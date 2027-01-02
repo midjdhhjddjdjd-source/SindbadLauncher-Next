@@ -364,4 +364,9 @@
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong.</string>
     <string name="error_no_network">No internet connection.</string>
+    <string name="settings_defaults_title">Launcher defaults</string>
+    <string name="settings_defaults_body">What every new instance starts with. A setting on the instance itself always wins.</string>
+    <string name="settings_defaults_ram">Default memory</string>
+    <string name="settings_defaults_renderer">Default renderer</string>
+    <string name="settings_defaults_ratio">Default render scale</string>
 </resources>

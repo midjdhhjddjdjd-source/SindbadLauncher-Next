@@ -156,12 +156,18 @@ class LaunchPlanner(
         account: AccountFields,
     ): JSONObject {
         val settings = config?.optJSONObject("settings")
-        // The renderer is the instance's, chosen on its settings screen. The
-        // fallback is only for a config that predates it. The player name is not
-        // read here any more: who is playing comes from the account decision, and
-        // reading it in two places is how a signed-in launch ends up with the
-        // offline name.
-        val rendererId = settings?.optString("renderer")?.takeIf { it.isNotBlank() } ?: "ltw"
+        // The player name is not read here any more: who is playing comes from the
+        // account decision, and reading it in two places is how a signed-in launch
+        // ends up with the offline name.
+        //
+        // Renderer and render scale come in three levels: the instance's own value,
+        // then the launcher default from Settings, then the built-in one. Both go
+        // through LauncherDefaults so the order cannot be reversed in one place and
+        // not the other. The instance's render scale travels as its own key further
+        // down; globalResolutionRatio is the launcher-level fallback under it.
+        val defaults = runCatching { Preferences(context).launcherDefaults() }
+            .getOrDefault(LauncherDefaults())
+        val rendererId = LauncherDefaults.rendererFor(settings?.optString("renderer"), defaults)
         val gameDir = store.gameDir(instanceId)
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
@@ -172,7 +178,7 @@ class LaunchPlanner(
             .put("deviceTotalRamMb", store.deviceRamMb())
             .put("screenWidth", screenWidth)
             .put("screenHeight", screenHeight)
-            .put("globalResolutionRatio", 100)
+            .put("globalResolutionRatio", LauncherDefaults.ratioFor(null, defaults))
             .put("assetsDir", File(gameDir, "assets").path)
             .put("nativesDir", File(gameDir, "natives/$instanceId").path)
             .put("lwjglNativesDir", File(gameDir, "lwjgl").path)
