@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -17,17 +18,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.data.InstallEngine
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.LoaderBuild
 import com.sindbad.launcher.next.data.LoaderCatalog
 import com.sindbad.launcher.next.data.LoaderFailure
+import com.sindbad.launcher.next.data.LoaderInstallReply
 import com.sindbad.launcher.next.data.LoaderInstallState
+import com.sindbad.launcher.next.data.LoaderInstaller
 import com.sindbad.launcher.next.data.LoaderList
+import com.sindbad.launcher.next.data.LoaderProfile
 import com.sindbad.launcher.next.data.MinecraftNet
 import com.sindbad.launcher.next.data.ModLoader
 import com.sindbad.launcher.next.ui.components.Panel
@@ -35,21 +41,22 @@ import com.sindbad.launcher.next.ui.components.ScreenHeader
 import com.sindbad.launcher.next.ui.components.ltrNumber
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
 
 /**
- * Choosing a mod loader and the build of it to install.
+ * Choosing a mod loader and installing one build of it.
  *
- * This screen stops where the core begins. It picks a loader, asks that loader
- * which builds it has for this game version, and shows the answer; the install
- * itself is the core's, and the button that starts it appears when the core's
- * install step is connected rather than before. A button here that could not
- * install anything would be the one thing this launcher has been told never to
- * do.
+ * The screen fetches the profile, because the app is what has the network and the
+ * instance's files; the core decides the merge; the plan that comes back goes to
+ * the same downloader a vanilla install uses, with the same resume and hashing.
+ * Three steps, three owners, and the screen is only where they meet.
  *
- * The four ways an install stops are named in one place, [LoaderFailure], and one
- * of them is reachable from here already: a loader with no build for this game
- * version is a fact this screen establishes on its own.
+ * The five ways an install stops are named in one place, [LoaderFailure], and the
+ * sentence a person reads comes from this app's strings, chosen by the kind the
+ * core sent. The core's own error string is a diagnostic and goes to the report.
  */
 @Composable
 fun LoaderScreen(
@@ -57,6 +64,10 @@ fun LoaderScreen(
     instanceId: String,
     onBack: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    val installer = remember { LoaderInstaller() }
+    val engine = remember { InstallEngine(store) }
+
     var gameVersion by remember { mutableStateOf("") }
     var loader by remember { mutableStateOf(ModLoader.Fabric) }
     var list by remember { mutableStateOf<LoaderList?>(null) }
@@ -78,6 +89,81 @@ fun LoaderScreen(
             val answer = runCatching { MinecraftNet.getJson(LoaderCatalog.url(loader, gameVersion)) }
                 .getOrElse { return@withContext LoaderList.Unreachable(it.message.orEmpty()) }
             LoaderCatalog.parse(loader, gameVersion, answer.first, answer.second)
+        }
+    }
+
+    fun startInstall(loaderVersion: String) {
+        scope.launch {
+            installState = LoaderInstallState.Building
+            val instanceRoot = File(store.root, instanceId)
+            val gameDir = store.gameDir(instanceId)
+
+            val profile = withContext(Dispatchers.IO) {
+                LoaderProfile.fetch(
+                    loader = loader,
+                    gameVersion = gameVersion,
+                    loaderVersion = loaderVersion,
+                    fetchText = { url -> MinecraftNet.fetchText(url) },
+                    fetchBytes = { url -> MinecraftNet.openStream(url).inputStream().use { it.readBytes() } },
+                )
+            }
+            val profileJson = when (profile) {
+                is LoaderProfile.Ready -> profile.json
+                is LoaderProfile.Unreachable -> {
+                    installState = LoaderInstallState.Unreachable(profile.detail)
+                    return@launch
+                }
+                is LoaderProfile.Invalid -> {
+                    installState = LoaderInstallState.Failed(LoaderFailure.ProfileInvalid, profile.detail)
+                    return@launch
+                }
+            }
+
+            // The asset index is the base version's own, fetched the way the vanilla
+            // install fetches it. Empty means there is none yet, which the core
+            // treats as no assets rather than as an error.
+            val assetIndexJson = withContext(Dispatchers.IO) {
+                runCatching {
+                    val parent = installer.parentJson(gameDir, gameVersion) ?: return@runCatching ""
+                    val url = JSONObject(parent).optJSONObject("assetIndex")?.optString("url").orEmpty()
+                    if (url.isBlank()) "" else MinecraftNet.fetchText(url)
+                }.getOrDefault("")
+            }
+
+            val reply = withContext(Dispatchers.IO) {
+                installer.plan(
+                    instanceRoot = instanceRoot,
+                    gameDir = gameDir,
+                    baseVersionId = gameVersion,
+                    loader = loader,
+                    loaderVersion = loaderVersion,
+                    profileJson = profileJson,
+                    assetIndexJson = assetIndexJson,
+                    arch = engine.currentArch(),
+                )
+            }
+            when (reply) {
+                is LoaderInstallReply.Failed -> installState =
+                    LoaderInstallState.Failed(reply.kind, reply.diagnostic)
+
+                is LoaderInstallReply.Ready -> {
+                    installState = LoaderInstallState.Downloading(0L, reply.plan.totalBytes)
+                    runCatching {
+                        engine.downloadPlan(
+                            gameDir = gameDir,
+                            plan = reply.plan,
+                            planJson = reply.planJson,
+                            plannedBytes = reply.plan.totalBytes,
+                        ) { progress ->
+                            installState = LoaderInstallState.Downloading(progress.bytesDone, progress.bytesTotal)
+                        }
+                    }.onSuccess {
+                        installState = LoaderInstallState.Installed(reply.merged)
+                    }.onFailure { error ->
+                        installState = LoaderInstallState.Failed(null, error.message ?: error.toString())
+                    }
+                }
+            }
         }
     }
 
@@ -131,8 +217,8 @@ fun LoaderScreen(
                     )
                 }
 
-                // One of the four named failures, and the only one this screen can
-                // reach without an install step.
+                // One of the named failures, and the only one this screen reaches
+                // without the core: no build exists, so nothing is asked of it.
                 is LoaderList.NoBuildForThisVersion -> item {
                     LoaderFailureCard(LoaderFailure.NoBuildForThisVersion)
                 }
@@ -187,8 +273,12 @@ fun LoaderScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                LoaderInstallPanel(
+                                    state = installState,
+                                    onInstall = { startInstall(version) },
+                                    onRetry = { startInstall(version) },
+                                )
                             }
-                            LoaderInstallPanel(state = installState)
                         }
                     }
                 }
@@ -224,9 +314,10 @@ private fun BuildRow(build: LoaderBuild, chosen: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * One of the four ways a loader install stops, in the words that say which one it
- * is. Used here for the build that does not exist, and ready for the other three
- * when the install step is connected.
+ * One of the five ways a loader install stops, in the words that say which one.
+ *
+ * A null kind is a refusal this app does not recognise: it says so rather than
+ * guessing, and the core's own string goes to the report.
  */
 @Composable
 fun LoaderFailureCard(failure: LoaderFailure?) {
@@ -237,8 +328,6 @@ fun LoaderFailureCard(failure: LoaderFailure?) {
         LoaderFailure.LibraryWithoutUrl -> R.string.loaders_failure_library
         LoaderFailure.MissingMainClass -> R.string.loaders_failure_main_class
         LoaderFailure.WriteFailed -> R.string.loaders_failure_write_failed
-        // A kind this app does not know is not guessed at: the sentence says so,
-        // and the core's own words go to the report instead.
         null -> R.string.loaders_failure_unknown
     }
     Panel {
@@ -255,29 +344,21 @@ fun LoaderFailureCard(failure: LoaderFailure?) {
     }
 }
 
-/**
- * The install's state, as the screen reports it once the call is switched on.
- *
- * Today the only state a person can reach is [LoaderInstallState.Chosen], and it
- * says plainly that installing is not wired yet. The others are written now so
- * that connecting the call changes the state and not the screen: the download
- * states are fed by the same downloader a vanilla install uses, because the core
- * returns the same plan shape on purpose.
- */
+/** Where the install has got to, with the action that fits each state and no other. */
 @Composable
-private fun LoaderInstallPanel(state: LoaderInstallState) {
+private fun LoaderInstallPanel(
+    state: LoaderInstallState,
+    onInstall: () -> Unit,
+    onRetry: () -> Unit,
+) {
     when (state) {
-        LoaderInstallState.Chosen -> {
-            Text(
-                text = stringResource(R.string.loaders_not_wired_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.loaders_not_wired_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        LoaderInstallState.Chosen -> Button(
+            onClick = onInstall,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SindbadDimens.TouchTarget),
+        ) {
+            Text(stringResource(R.string.loaders_install))
         }
 
         LoaderInstallState.Building -> Text(
@@ -296,17 +377,55 @@ private fun LoaderInstallPanel(state: LoaderInstallState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        is LoaderInstallState.Failed -> LoaderFailureCard(state.failure)
+        is LoaderInstallState.Failed -> {
+            LoaderFailureCard(state.failure)
+            OutlinedButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.loaders_retry))
+            }
+        }
 
-        is LoaderInstallState.Installed -> Text(
-            text = stringResource(
-                R.string.loaders_install_done,
-                ltrNumber(state.merged.id),
-                ltrNumber(state.merged.versionDir),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        is LoaderInstallState.Unreachable -> Panel {
+            Text(
+                text = stringResource(R.string.loaders_profile_unreachable_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Text(
+                text = stringResource(R.string.loaders_profile_unreachable_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            OutlinedButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.loaders_retry))
+            }
+        }
+
+        is LoaderInstallState.Installed -> {
+            Text(
+                text = stringResource(
+                    R.string.loaders_install_done,
+                    ltrNumber(state.merged.id),
+                    ltrNumber(state.merged.versionDir),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            // Said plainly, because it is true today: the files are installed and
+            // the instance still starts the version it started before. Pointing the
+            // instance at the loader needs the launch path to resolve the chain,
+            // which is the core's question and not this screen's to pretend about.
+            Text(
+                text = stringResource(R.string.loaders_installed_not_pointed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
