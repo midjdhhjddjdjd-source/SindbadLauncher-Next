@@ -14,7 +14,7 @@ sealed interface AccountSession {
      * rather than running offline: falling back would silently change who the
      * player is, which on a server is worse than not launching at all.
      */
-    data class Refused(val reason: Reason) : AccountSession
+    data class Refused(val reason: RefuseReason) : AccountSession
 }
 
 enum class RefuseReason {

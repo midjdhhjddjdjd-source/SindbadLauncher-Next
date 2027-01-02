@@ -265,4 +265,13 @@
     <string name="loading">بنحمّل…</string>
     <string name="error_generic">صار خطأ غير متوقع.</string>
     <string name="error_no_network">ما في اتصال بالإنترنت.</string>
+    <string name="bridge_load_body">التشغيل ما يقدر يبدأ لأن مكتبة من مكتبات النافذة ما انحمّلت. هذا نقص في البناء نفسه، مو في جهازك. التفاصيل: %1$s</string>
+    <string name="bridge_load_title">مكتبات النافذة ما تحمّلت</string>
+    <string name="no_frame_body">التشغيل بدأ، واللعبة قفلت قبل ما ترسم أول إطار. غالباً الرندرر «%1$s» ما قدرش يفتح سياق الرسوميات على جهازك.</string>
+    <string name="no_frame_show_log">شوف اللوج</string>
+    <string name="no_frame_switch">جرّب رندرر ثاني</string>
+    <string name="no_frame_title">اللعبة ما وصلتش للشاشة</string>
+    <string name="silent_launch_body">العملية شغالة، بس ما وصلنا منها إطار خلال %1$s ثانية. ممكن الرندرر معلّق، أو اللعبة بتنتظر شي ما وصلها.</string>
+    <string name="silent_launch_stop">وقّف التشغيل</string>
+    <string name="silent_launch_title">اللعبة شغالة وما رسمتش</string>
 </resources>

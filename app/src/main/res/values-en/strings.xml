@@ -259,4 +259,13 @@
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong.</string>
     <string name="error_no_network">No internet connection.</string>
+    <string name="bridge_load_body">The launch cannot start because one of the window\'s libraries did not load. That is a gap in this build, not in your device. Details: %1$s</string>
+    <string name="bridge_load_title">The window libraries did not load</string>
+    <string name="no_frame_body">The launch started, and the game closed before it drew a first frame. The renderer "%1$s" most likely could not open a graphics context on this device.</string>
+    <string name="no_frame_show_log">Show the log</string>
+    <string name="no_frame_switch">Try another renderer</string>
+    <string name="no_frame_title">The game never reached the screen</string>
+    <string name="silent_launch_body">The process is alive, but no frame arrived from it in %1$s seconds. The renderer may be stuck, or the game may be waiting for something it never got.</string>
+    <string name="silent_launch_stop">Stop the launch</string>
+    <string name="silent_launch_title">The game is running and has not drawn</string>
 </resources>
