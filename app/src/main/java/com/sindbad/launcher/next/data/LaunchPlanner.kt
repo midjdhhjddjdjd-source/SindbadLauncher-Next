@@ -111,6 +111,28 @@ class LaunchPlanner(
                 versionJson.readText(),
             )
             val plan = CoreJson.parsePlan(reply)
+            // The renderer check runs here, before anything starts, because a renderer whose
+            // library is missing otherwise fails much later as a black screen or as a loader
+            // error from a name nobody recognises. Only the EGL library is required: the
+            // plan's gl_library is SDL_OPENGL_LIBRARY, a hint 10.8.11 also sets to a file it
+            // does not ship (docs/launch-path-audit.md), so requiring it would refuse every
+            // launch for a library that has never been needed.
+            val nativeDir = context.applicationInfo.nativeLibraryDir
+            val renderer = com.sindbad.engine.renderer.RendererRegistry.byId(plan.rendererId)
+            val rendererCheck = com.sindbad.engine.renderer.RendererCheck.check(
+                probe = object : com.sindbad.engine.runtime.FileProbe {
+                    override fun exists(path: String): Boolean = File(path).exists()
+                },
+                rendererId = plan.rendererId,
+                glLibrary = null,
+                eglLibrary = renderer?.eglLibrary,
+                searchPath = listOf(nativeDir),
+            )
+            if (rendererCheck is com.sindbad.engine.renderer.RendererCheck.Result.MissingLibraries) {
+                return Outcome.Refused(
+                    "الرندر ${plan.rendererId} ناقص مكتبة: " + rendererCheck.libraries.joinToString(", "),
+                )
+            }
             val warnings = runCatching {
                 CoreJson.parseRuntimes(RustCore.nativeRuntimeList(File(context.filesDir, "runtimes").path))
                     .firstOrNull { it.id == plan.runtimeName }
@@ -199,6 +221,11 @@ class LaunchPlanner(
             .put("lwjglVersion", "3.4.3")
             .put("resolvConf", File(gameDir, "resolv.conf").path)
             .put("nativeLibraryDir", context.applicationInfo.nativeLibraryDir)
+            // TMPDIR and HOME: Android has no /tmp, and java.io.tmpdir defaults to it.
+            // 10.8.11 sets both for the same reason; the plan turns them into the game's
+            // environment rather than the launcher's.
+            .put("tmpDir", context.cacheDir.path)
+            .put("homeDir", context.filesDir.path)
             .put("classpath", JSONArray())
             .put("archHint", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64")
             .put("rendererId", rendererId)
