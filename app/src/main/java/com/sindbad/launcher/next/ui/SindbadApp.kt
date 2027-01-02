@@ -56,6 +56,7 @@ import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.launch.LaunchScreen
 import com.sindbad.launcher.next.ui.backup.BackupScreen
 import com.sindbad.launcher.next.ui.controls.ControlsScreen
+import com.sindbad.launcher.next.ui.importer.ImportScreen
 import com.sindbad.launcher.next.ui.mods.LoaderScreen
 import com.sindbad.launcher.next.ui.mods.ModsScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
@@ -75,7 +76,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, Servers, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Loaders, Mods, Controls, Account, Backup, Settings }
+private enum class Destination { Play, Versions, Instances, Servers, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Loaders, Mods, Controls, Account, Backup, Import, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -273,6 +274,12 @@ fun SindbadApp() {
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
+                Destination.Import -> ImportScreen(
+                    store = store,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+                    onImported = { goTop(Destination.Instances) },
+                )
+
                 Destination.Backup -> BackupScreen(
                     store = store,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
@@ -282,6 +289,7 @@ fun SindbadApp() {
                     store = store,
                     onOpenAccount = { push(Destination.Account) },
                     onOpenBackup = { push(Destination.Backup) },
+                    onOpenImport = { push(Destination.Import) },
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
             }

@@ -273,6 +273,17 @@
     <string name="servers_title">Servers</string>
     <string name="backup_title">Backup and restore</string>
     <string name="controls_title">Controls</string>
+    <string name="import_title">Import from another launcher</string>
+    <string name="import_explain">Other launchers keep their data in their own private folder, where this app cannot reach by path. So you pick the folder, and it copies what cannot be downloaded again: versions, worlds, mods, settings and layouts. The big game files (libraries and assets) are not copied, because they download again.</string>
+    <string name="import_choose_folder">Choose the launcher\'s folder</string>
+    <string name="import_pick_version">Which version do you want?</string>
+    <string name="import_working">Copying…</string>
+    <string name="import_done">Copied: %1$s versions, %2$s worlds, %3$s files, %4$s layouts.</string>
+    <string name="import_skipped">Not copied %1$s: %2$s</string>
+    <string name="import_unreadable">That folder could not be read. Try another one.</string>
+    <string name="import_no_versions">No complete version was found in that folder. It needs a versions folder with a jar and a json for each version.</string>
+    <string name="import_failed">The import could not be finished. Try again.</string>
+    <string name="import_row_body">Copy a version, worlds and mods from another launcher.</string>
     <string name="controls_explain">The controls are drawn by the engine, and this app does not define their shape. What it does here is keep layout files in one place and say which one this instance uses.</string>
     <string name="controls_import">Add a layout file</string>
     <string name="controls_none">The engine\'s own controls</string>

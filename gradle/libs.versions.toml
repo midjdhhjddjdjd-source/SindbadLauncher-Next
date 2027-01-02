@@ -8,6 +8,7 @@ lifecycle = "2.11.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
 json = "20231013"
+documentfile = "1.0.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -25,6 +26,10 @@ junit = { module = "junit:junit", version.ref = "junit" }
 # tests is a stub whose methods throw, so a test that reads the attempt record
 # would fail on the stub rather than on the code.
 json = { module = "org.json:json", version.ref = "json" }
+# Reading a folder the system picker hands back: the import walks a document
+# tree, not a path, because the other launchers keep their data in app-private
+# storage where a File path does not reach.
+documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
