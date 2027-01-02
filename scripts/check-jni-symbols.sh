@@ -59,7 +59,10 @@ check_class() {
             echo "$(basename "$kt"): external fun $fn has no symbol $symbol in ${libs[*]}" >&2
             fail=1
         fi
-    done < <(sed -n 's/.*external fun \([a-zA-Z0-9_]*\).*/\1/p' "$kt")
+    # Comment lines are skipped: a doc comment that talks about "external fun" is prose, and
+    # prose must never be able to fail a build. This check found that out on itself.
+    done < <(grep -v -E '^[[:space:]]*(\*|//|/\*)' "$kt" \
+        | sed -n 's/.*external fun \([a-zA-Z0-9_]*\).*/\1/p')
 }
 
 check_class "$SRC/com/sindbad/launcher/next/core/RustCore.kt" libsindbad_core.so
