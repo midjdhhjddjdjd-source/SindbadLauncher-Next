@@ -45,11 +45,44 @@ The Rust crates have no global settings store; `global_ratio` is a parameter thr
 target and nothing reads a global RAM or renderer. The app resolves instance, then launcher
 default, then built-in, and hands the plan resolved values. Not this agent's lane.
 
-## Queued for the next run
+## Merged: bundle 74 (supersedes 73)
 
-Bundle 73 from the app side, one commit on `build/head` (55c141a), row 39 launcher-wide defaults,
-at `/downloads/sindbad-next-73-f1300c8e.bundle`. Merge it and run the merged tests, which are the
-only verdict it gets.
+`/downloads/sindbad-next-74-c934ca3e.bundle`, base 55c141a, head 109c3fdb, merged as 04f910c0.
+Bundle 73 is discarded; 74 wins any conflict between them. Two rows moved:
+
+- **Row 39, launcher-wide defaults: partial -> present.** RAM, renderer and render scale each
+  resolve instance first, then the launcher default, then the built-in, in `LauncherDefaults`;
+  the app hands the plan resolved values and the crates keep `global_ratio` as a parameter.
+  Merge conflict resolved in favour of `LauncherDefaults.ratioFor(null, defaults)` in
+  `LaunchPlanner.inputs`, which is the row-39 path.
+- **Row 35, renderer auto-fallback: partial -> present in code.** `RendererPolicy.decide` reads the
+  kept attempt records and starts on the catalog's next renderer that has no failure on this
+  device, or keeps the chosen one and says there is no alternative. The card no longer offers a
+  switch by hand. Not to Moza: this is not a release.
+
+Merged tests, the only verdict these bundles get: **155 app unit tests, 0 failures; 165 Rust
+tests, 0 failures.** One merge artifact was a compile error, not a test failure:
+`LaunchScreen.kt` called `LaunchAttempt.record(..., renderer = ...)` after the merge kept our call
+and took their argument; resolved to `LaunchAttempt.begin(..., renderer = ...)`, which is what the
+bundle's own code calls and what archives the previous record.
+
+### Flagged, not fixed (as instructed)
+
+`RendererPolicy.failed()` counts a record with no outcome as a failure when
+`attempt.stage == "STARTING"`. Main asked for that narrowed to records with no frame marker. The
+merged version still has the wider rule; it is left as delivered and flagged here rather than
+changed inside the merge.
+
+## Next run, in order
+
+1. The runtime ABI defect from the device run: an x86_64 emulator downloaded, installed and sealed
+   the arm64 jre25 pack while the loader printed "lib/libawt_xawt.so is AArch64 where this device
+   is x86-64" as a warning. Two questions in the code: does `RuntimePacks.forDevice(id, abi)` use
+   the abi it is given, and if there is no pack for the device ABI, does the plan refuse? Fix the
+   selection or refuse; test the pair (x86_64 device + arm64-only pack refuses; arm64 + arm64
+   installs).
+2. Continue the parity audit at the 28 rows still to do.
+3. Then the core feature order: 40, 45, 43, 44, 15.
 
 ## Checked, right as written
 
