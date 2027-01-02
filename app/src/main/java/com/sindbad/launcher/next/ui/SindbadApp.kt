@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -56,6 +57,7 @@ import com.sindbad.launcher.next.ui.launch.LaunchScreen
 import com.sindbad.launcher.next.ui.mods.LoaderScreen
 import com.sindbad.launcher.next.ui.mods.ModsScreen
 import com.sindbad.launcher.next.ui.plan.PlanScreen
+import com.sindbad.launcher.next.ui.servers.ServersScreen
 import com.sindbad.launcher.next.ui.runtimes.RuntimesScreen
 import com.sindbad.launcher.next.ui.settings.SettingsScreen
 import com.sindbad.launcher.next.ui.theme.SindbadDimens
@@ -71,7 +73,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Loaders, Mods, Account, Settings }
+private enum class Destination { Play, Versions, Instances, Servers, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Loaders, Mods, Account, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -134,6 +136,15 @@ fun SindbadApp() {
                     label = stringResource(R.string.nav_instances),
                     onClick = { goTop(Destination.Instances) },
                 )
+                // The server list is its own place in the bar rather than a corner
+                // of another screen: it is where a person goes to play with other
+                // people, which is a different errand from managing installs.
+                BottomItem(
+                    selected = current == Destination.Servers,
+                    icon = Icons.Filled.Star,
+                    label = stringResource(R.string.nav_servers),
+                    onClick = { goTop(Destination.Servers) },
+                )
             }
         },
     ) { padding ->
@@ -182,6 +193,15 @@ fun SindbadApp() {
                         push(Destination.Files)
                     },
                     onLaunch = { instanceId ->
+                        planInstance = instanceId
+                        push(Destination.Launch)
+                    },
+                )
+
+                Destination.Servers -> ServersScreen(
+                    store = store,
+                    onBack = { goTop(Destination.Play) },
+                    onPlay = { instanceId ->
                         planInstance = instanceId
                         push(Destination.Launch)
                     },
