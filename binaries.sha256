@@ -1,8 +1,18 @@
 # The two LWJGL/SDL AARs the launch plan's -Dorg.lwjgl.*.libname properties point at.
-# SDL 3.4.3's jni/ set provides libSDL3.so in the APK's lib/<abi>; the LWJGL AAR ships
-# its natives as assets, and app/build.gradle.kts copies them into lib/<abi> at build time.
-21ba7f3a7d252811438b828aaeee2f77b557d759a54d1cbe9c1ad373a5a5ac05  app/libs/lwjgl-3.4.3-natives-release.aar
+# SDL 3.4.3's jni/ set provides libSDL3.so in the APK's lib/<abi>.
+# The LWJGL AAR is not upstream byte for byte: scripts/repack-lwjgl-aar.py moves its
+# natives from assets/app_runtime/lwjgl/3.4.3/natives/<abi>/ to jni/<abi>/ and drops the
+# asset copy of all four ABIs, which is 40 MB of files no launch path reads. Upstream sha256
+# is 21ba7f3a7d252811438b828aaeee2f77b557d759a54d1cbe9c1ad373a5a5ac05; the repack is
+# deterministic (fixed timestamps) so re-running the script on that file reproduces this.
+8e0bcd7399d5c22ad3723b87e0549dfae9c4f9ccf18c4de805a26a3f26f88aa3  app/libs/lwjgl-3.4.3-natives-release.aar
 f1a5d1616b67fa1ddcde840be8b85c92d28eb5d6ab4824fbf27aa83b1c48edfd  app/libs/SDL-release.aar
+# libspirv-cross-c-shared.so, taken from the 10.8.11 release APKs themselves
+# (SindbadLauncher-10.8.11-x86_64-light.apk, SindbadLauncher-10.8.11-arm64-v8a-offline.apk,
+# lib/<abi>/libspirv-cross-c-shared.so). 10.8.11 ships it in lib/, which is why its
+# -Dorg.lwjgl.spvc.libname=spirv-cross-c-shared resolves and ours did not until now.
+e1607e4bf237eb9fd7090e8395c0891dd596616ab70d62a5435f7a7e3f1d5b18  app/src/main/jniLibs/x86_64/libspirv-cross-c-shared.so
+9f7a21ae51739d8cfe8b3a0ebb8d6e55cfea1cf95effbf991a13ca50436e185a  app/src/main/jniLibs/arm64-v8a/libspirv-cross-c-shared.so
 424947ee10e26b76a3aff6769e6a74fa4fb11b556183997b270f8278e7d3532c  app/libs/openal-soft-release.aar
 0a308f052b00450184cdd9a124633ae9c93925fdac0274d2cd9f3c604e8b4dba  app/src/main/jniLibs/arm64-v8a/libltw.so
 9477c1168eeb2697d5d95211148f30653a17c3dba877592c85fe149a22babee4  engine/native/window/third_party/bytehook  # com.bytedance:bytehook 1.0.10 aar; the .so files under it come from that aar

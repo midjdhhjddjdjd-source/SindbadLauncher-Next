@@ -3,25 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The LWJGL AAR ships its natives as assets (assets/app_runtime/lwjgl/3.4.3/natives/<abi>/),
-// where neither System.loadLibrary nor an absolute path can reach them: assets are not files.
-// Copy the per-ABI set into a generated jniLibs directory so they land in the APK's
-// lib/<abi>/, which is the directory every -Dorg.lwjgl.*.libname in the launch plan points at.
-val unpackLwjglNatives = tasks.register<Copy>("unpackLwjglNatives") {
-    from(zipTree(layout.projectDirectory.file("libs/lwjgl-3.4.3-natives-release.aar"))) {
-        include("assets/app_runtime/lwjgl/3.4.3/natives/*/*.so")
-        // libSDL3.so comes from the SDL AAR's jni/ and is already a jniLib. A second copy
-        // under the same name fails the merge, and it is the same 3.4.3 build either way.
-        exclude("**/libSDL3.so")
-        eachFile {
-            // <abi>/<file> at the root of the jniLibs directory, which is the only
-            // layout the native-lib merge understands.
-            path = "${file.parentFile.name}/${file.name}"
-        }
-    }
-    into(layout.buildDirectory.dir("generated/lwjglNatives"))
-}
-
 android {
     namespace = "com.sindbad.launcher.next"
     compileSdk {
@@ -89,6 +70,13 @@ android {
         // missing file and does not read like one.
         jniLibs {
             useLegacyPackaging = true
+            // libshaderc.so is 9.5 MB per ABI and nothing on the launch path opens it: it
+            // is there for a game that compiles GLSL to SPIR-V itself. 10.8.11 does not
+            // carry it in lib/ either. The flag exists so a debug APK that has to travel
+            // as a message attachment can drop it; a normal build keeps it.
+            if (project.hasProperty("pack.trimShaderc")) {
+                excludes += "**/libshaderc.so"
+            }
         }
     }
 
@@ -96,14 +84,6 @@ android {
     // libsindbad_core.so per ABI. Keeping the Gradle build free of cargo means a
     // Kotlin-only change never needs the NDK.
     sourceSets["main"].jniLibs.srcDir(layout.projectDirectory.dir("src/main/jniLibs"))
-    // Same directory, filled from the vendored AAR rather than by hand. A plain path, not a
-    // Provider: the Android SourceSet API refuses Providers, and the task above fills it
-    // before preBuild, which is before anything reads it.
-    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/lwjglNatives").get().asFile.path)
-}
-
-tasks.named("preBuild") {
-    dependsOn(unpackLwjglNatives)
 }
 
 kotlin {
