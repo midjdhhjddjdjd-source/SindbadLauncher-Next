@@ -147,3 +147,14 @@ Fine, and stricter: a missing result is a named outcome rather than silence.
   `org.libsdl.app` glue; the answer decides how loud gap 1 is, not whether it is real.
 - Their exact order of surface preparation against `JNI_CreateJavaVM` beyond what
   `GameLaunchFlow`'s phases show.
+
+## Build flags that change what ships
+
+`-Ppack.trimShaderc` removes `libshaderc.so` from the APK (9.5 MB per ABI). Nothing on the
+launch path opens it: it is LWJGL's GLSL-to-SPIR-V compiler, used by a game that compiles
+shaders itself, and 10.8.11 does not carry it in `lib/` either. The flag exists so a debug
+APK that has to travel as a message attachment fits; a normal `:app:assembleDebug` keeps the
+library. If a device run reports a missing shaderc, check this flag before anything else.
+
+`-Psindbad.abis=x86_64` builds one ABI, which is what the emulator needs. `-Ppack.mode=download`
+keeps the runtime packs out of the APK. Neither is a default.
