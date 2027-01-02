@@ -5,6 +5,7 @@
     <string name="nav_play">Play</string>
     <string name="nav_versions">Versions</string>
     <string name="nav_instances">Installs</string>
+    <string name="nav_servers">Servers</string>
     <string name="settings">Settings</string>
 
     <string name="home_title">Home</string>
@@ -269,6 +270,23 @@
     <string name="loaders_install_done">Installed %1$s over %2$s</string>
     <string name="loaders_installed_now">Installed. This instance now starts the merged loader version.</string>
     <string name="mods_title">Mods</string>
+    <string name="servers_title">Servers</string>
+    <string name="servers_add">Add a server</string>
+    <string name="servers_edit_title">Edit server</string>
+    <string name="servers_name">Name</string>
+    <string name="servers_address">Address</string>
+    <string name="servers_invalid">The game could not connect to that address. The shape is play.example.com or play.example.com:25565.</string>
+    <string name="servers_duplicate">That server is already in the list.</string>
+    <string name="servers_save_failed">The list could not be saved. Try again.</string>
+    <string name="servers_empty">No servers yet. Add one and you can play on it from here.</string>
+    <string name="servers_play">Play</string>
+    <string name="servers_edit">Edit</string>
+    <string name="servers_remove">Remove</string>
+    <string name="servers_remove_title">Remove this server from the list?</string>
+    <string name="servers_remove_body">%1$s (%2$s) will be removed from your list. No instance is affected.</string>
+    <string name="servers_choose_instance">Which instance?</string>
+    <string name="servers_no_instances">No instances yet. Install a version first.</string>
+    <string name="servers_join_failed">This server could not be set for that instance, so nothing was started.</string>
     <string name="mods_add">Add a mod</string>
     <string name="mods_empty">No mods in this instance yet. Add a jar file, or install a loader first.</string>
     <string name="mods_on">On</string>

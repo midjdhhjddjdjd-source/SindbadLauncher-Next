@@ -11,6 +11,7 @@
     <string name="nav_play">العب</string>
     <string name="nav_versions">النسخ</string>
     <string name="nav_instances">التثبيتات</string>
+    <string name="nav_servers">السيرفرات</string>
     <string name="settings">الإعدادات</string>
 
     <string name="home_title">الرئيسية</string>
@@ -275,6 +276,23 @@
     <string name="loaders_install_done">انثبّت %1$s على %2$s</string>
     <string name="loaders_installed_now">انثبّت المود لودر، وهذا الإنستانس صار يبدأ نسخة المود لودر المدمجة.</string>
     <string name="mods_title">المودات</string>
+    <string name="servers_title">السيرفرات</string>
+    <string name="servers_add">أضف سيرفر</string>
+    <string name="servers_edit_title">عدّل السيرفر</string>
+    <string name="servers_name">الاسم</string>
+    <string name="servers_address">العنوان</string>
+    <string name="servers_invalid">هذا عنوان ما يقدر اللعبة يتصل فيه. الشكل play.example.com أو play.example.com:25565.</string>
+    <string name="servers_duplicate">هذا السيرفر موجود في القائمة.</string>
+    <string name="servers_save_failed">ما قدرنا نحفظ القائمة. جرّب مرة ثانية.</string>
+    <string name="servers_empty">ما في سيرفرات بعد. أضف واحد وتقدر تلعب عليه من هنا.</string>
+    <string name="servers_play">العب</string>
+    <string name="servers_edit">عدّل</string>
+    <string name="servers_remove">احذف</string>
+    <string name="servers_remove_title">تحذف هذا السيرفر من القائمة؟</string>
+    <string name="servers_remove_body">بينحذف %1$s (%2$s) من قائمتك. ما يأثر على أي إنستانس.</string>
+    <string name="servers_choose_instance">أي إنستانس؟</string>
+    <string name="servers_no_instances">ما في إنستانس بعد. ثبّت نسخة أول.</string>
+    <string name="servers_join_failed">ما قدرنا نضبط السيرفر لهذا الإنستانس، فما بدأنا شي.</string>
     <string name="mods_add">أضف مود</string>
     <string name="mods_empty">ما في مودات في هذا الإنستانس بعد. أضف ملف jar، أو ثبّت مود لودر أول.</string>
     <string name="mods_on">مشتغل</string>
