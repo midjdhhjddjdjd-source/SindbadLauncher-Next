@@ -108,4 +108,5 @@ dependencies {
     // without a device. A gate that is only written down is a gate nobody has
     // tried to walk through.
     testImplementation(libs.junit)
+    testImplementation(libs.json)
 }
