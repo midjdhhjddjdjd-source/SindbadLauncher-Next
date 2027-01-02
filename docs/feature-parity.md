@@ -14,8 +14,8 @@ Three verdicts, and only three:
   list that is the same as absent, and it is written that way.
 - **absent** - nothing in the rewrite does it.
 
-Last true: 2 January 2027, at bundle 61. Of the 51 rows: **13 present, 12 partial,
-26 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
+Last true: 2 January 2027, at bundle 63. Of the 51 rows: **13 present, 13 partial,
+25 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
 of rows, not of work, and it moves only in the commit that moves the row.
 
 | # | Feature | Where it lives in 10.8.11 | Rewrite |
@@ -33,7 +33,7 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 11 | Custom auth server / Yggdrasil | `game/account/auth_server`, `game/account/yggdrasil` | absent |
 | 12 | Skins and capes (download, local file, model type) | `game/account/wardrobe` | absent |
 | 13 | Mods manager (list, enable, disable, delete) | `ModsManagerScreen`, `game/addons` | absent |
-| 14 | Mod loaders (Fabric, Forge, NeoForge, Quilt, OptiFine) | `game/addons/modloader` | absent |
+| 14 | Mod loaders (Fabric, Forge, NeoForge, Quilt, OptiFine) | `game/addons/modloader` | partial: picker and build lists against the live services, and the install entry point exists and is tested in Rust; nothing installs on a device yet |
 | 15 | Modpack import | `ImportScreen`, `game/imports` | absent |
 | 16 | Addon info screen (project metadata) | `AddonInfoScreen` | absent |
 | 17 | Resource packs manager | `ResourcePackManageScreen` | present |

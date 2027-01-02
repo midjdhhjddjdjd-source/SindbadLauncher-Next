@@ -25,18 +25,15 @@ object RustCore {
      * The loader install plan: the same DownloadPlan the vanilla install returns, plus the
      * merged version's id, directory, main class and library count. One string in, one out;
      * the app has already fetched the profile and the parent version.
+     *
+     * The symbol exists: libsindbad_core.so exports
+     * Java_com_sindbad_launcher_next_core_RustCore_nativeLoaderInstallPlan, and
+     * scripts/check-jni-symbols.sh fails the build if a declared external fun has no symbol
+     * in any ABI. That is what stops a declaration from being a promise nobody keeps.
      */
     external fun nativeLoaderInstallPlan(requestJson: String): String
 
     external fun nativeLaunchPlan(versionJson: String, contextJson: String): String
-
-    /**
-     * The loader install: the loader's profile and the installed base version in,
-     * the same download plan shape out. Declared here because the contract is
-     * fixed; nothing calls it until the build side's worked example lands, so a
-     * build that does not yet export the symbol is unaffected.
-     */
-    external fun nativeLoaderInstallPlan(requestJson: String): String
 
     external fun nativeSessionBegin(planJson: String): String
 
