@@ -7,6 +7,7 @@ composeBom = "2026.09.00"
 lifecycle = "2.11.1"
 coroutines = "1.11.0"
 junit = "4.13.2"
+json = "20231013"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -20,6 +21,10 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons = { module = "androidx.compose.material:material-icons-core" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version.ref = "junit" }
+# The real org.json on the host-test classpath. The android.jar handed to unit
+# tests is a stub whose methods throw, so a test that reads the attempt record
+# would fail on the stub rather than on the code.
+json = { module = "org.json:json", version.ref = "json" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
