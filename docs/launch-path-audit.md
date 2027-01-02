@@ -136,8 +136,13 @@ Fine, and stricter: a missing result is a named outcome rather than silence.
 
 ## What I did not verify
 
-- Whether `java.library.path` in our plan already includes the APK's native library directory,
-  which decides whether gap 1 can be closed by property alone or needs the AARs.
+- ~~Whether `java.library.path` in our plan already includes the APK's native library
+  directory~~: checked. It does not. `sindbad-launch` fills it from `${natives_directory}`, which
+  is the vanilla natives folder under the instance, so LWJGL looking for `liblwjgl.so` there
+  finds nothing even if the AARs land in the APK. Gap 1 needs both halves: the natives in the
+  APK, and either a `java.library.path` that includes the APK's library directory or the
+  `-Dorg.lwjgl.*.libname` properties that name each file outright. 10.8.11 does the second,
+  which is why its properties exist.
 - Whether Minecraft 26.4 opens its window through LWJGL's SDL module or through the ported
   `org.libsdl.app` glue; the answer decides how loud gap 1 is, not whether it is real.
 - Their exact order of surface preparation against `JNI_CreateJavaVM` beyond what
