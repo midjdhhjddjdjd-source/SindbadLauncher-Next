@@ -32,6 +32,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.RendererOption
+import com.sindbad.launcher.next.data.ControlLayouts
+import com.sindbad.launcher.next.data.ExportResult
+import com.sindbad.launcher.next.data.InstanceExport
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.FailureCard
@@ -68,6 +71,45 @@ fun InstanceSettingsScreen(
     val scope = rememberCoroutineScope()
 
     var config by remember { mutableStateOf<JSONObject?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    var exportError by remember { mutableStateOf<String?>(null) }
+
+    fun exportTo(uri: android.net.Uri) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = appContext.contentResolver.openOutputStream(uri)
+                        ?: return@runCatching ExportResult.Failed("the file could not be opened")
+                    val versionDir = config?.optString("versionDirName")?.takeIf { it.isNotBlank() }
+                        ?: config?.optString("versionId").orEmpty()
+                    out.use {
+                        InstanceExport.write(
+                            instanceDir = java.io.File(store.root, instanceId),
+                            gameDir = store.gameDir(instanceId),
+                            versionId = versionDir,
+                            layoutsDir = ControlLayouts.dirFor(appContext.filesDir),
+                            stagingDir = java.io.File(appContext.cacheDir, "export-staging"),
+                            out = it,
+                        )
+                    }
+                }.getOrElse { ExportResult.Failed(it.message ?: it.toString()) }
+            }
+            when (result) {
+                is ExportResult.Done -> {
+                    exportError = null
+                    exportMessage = appContext.getString(R.string.export_done, result.files.toString())
+                }
+                is ExportResult.Failed -> {
+                    exportMessage = null
+                    exportError = appContext.getString(R.string.export_failed)
+                }
+            }
+        }
+    }
+
+    val createExport = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri -> uri?.let { exportTo(it) } }
     var renderers by remember { mutableStateOf<List<RendererOption>>(emptyList()) }
     var ram by remember { mutableStateOf<Int?>(null) }
     var renderer by remember { mutableStateOf("") }
@@ -434,6 +476,20 @@ fun InstanceSettingsScreen(
             ) {
                 Text(stringResource(R.string.save))
             }
+            exportMessage?.let { text ->
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            exportError?.let { text ->
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             // Loaders are their own screen because choosing one is a different
             // decision from tuning this instance: it changes what gets installed.
             OutlinedButton(
@@ -454,6 +510,16 @@ fun InstanceSettingsScreen(
                     .heightIn(min = SindbadDimens.TouchTarget),
             ) {
                 Text(stringResource(R.string.mods_title))
+            }
+            // Export writes a file another phone's import accepts, which is the
+            // other half of the same feature.
+            OutlinedButton(
+                onClick = { createExport.launch("${config?.optString("name").orEmpty().ifBlank { "instance" }}-export.zip") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.export_title))
             }
             OutlinedButton(
                 onClick = onOpenControls,

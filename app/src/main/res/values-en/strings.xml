@@ -274,6 +274,9 @@
     <string name="backup_title">Backup and restore</string>
     <string name="controls_title">Controls</string>
     <string name="import_title">Import from another launcher</string>
+    <string name="export_title">Export this instance</string>
+    <string name="export_done">Exported, %1$s files. Another phone can bring it in through Import from another launcher.</string>
+    <string name="export_failed">That could not be exported. The instance\'s version has to be installed, and the file has to be writable.</string>
     <string name="import_explain">Other launchers keep their data in their own private folder, where this app cannot reach by path. So you pick the folder, and it copies what cannot be downloaded again: versions, worlds, mods, settings and layouts. The big game files (libraries and assets) are not copied, because they download again.</string>
     <string name="import_choose_folder">Choose the launcher\'s folder</string>
     <string name="import_pick_version">Which version do you want?</string>
