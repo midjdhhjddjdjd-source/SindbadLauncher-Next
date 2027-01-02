@@ -1046,8 +1046,11 @@ pub fn launch_target(instance_root: &str, version_type: &str, global_ratio: u32)
 }
 
 /// What the platform supplies to plan assembly, from JSON.
+// deny_unknown_fields, now that a test pins the key set the app actually sends against this
+// struct: a key the app writes and this does not declare is a mismatch between two sides of one
+// commit, and refusing it loudly is the whole point of the exercise that found `quickPlay`.
 #[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PlanInputsJson {
     launch_id: String,
     runtimes_root: String,
@@ -1407,6 +1410,60 @@ mod plan_bridge_tests {
     ///
     /// The server list's Play button writes the address into the instance; the plan is what
     /// the engine executes. A value that stops at the launch context is a flag nobody sees.
+    /// The app's own key set, parsed against the struct that receives it.
+    ///
+    /// Every key here is one `LaunchPlanner.inputs()` writes. With `deny_unknown_fields` on,
+    /// this is the test that turns "I think the two sides agree" into a fact: an undeclared
+    /// key fails here rather than being ignored at launch, which is how `quickPlay` was lost.
+    #[test]
+    fn every_key_the_app_sends_is_one_this_struct_declares() {
+        let json = r#"{
+            "launchId": "preview-1",
+            "runtimesRoot": "/files/runtimes",
+            "deviceTotalRamMb": 3000,
+            "screenWidth": 2400,
+            "screenHeight": 1080,
+            "globalResolutionRatio": 100,
+            "javaRuntimeOverride": "jre21",
+            "nativeLibraryDir": "/data/app/lib/x86_64",
+            "quickPlay": "play.example.net:25565",
+            "tmpDir": "/data/cache",
+            "homeDir": "/data/files",
+            "resolutionRatio": 80,
+            "customWidth": 1920,
+            "customHeight": 1080,
+            "assetsDir": "/i/minecraft/assets",
+            "nativesDir": "/i/minecraft/natives",
+            "lwjglNativesDir": "/i/minecraft/lwjgl",
+            "lwjglVersion": "3.4.3",
+            "resolvConf": "/i/minecraft/resolv.conf",
+            "classpath": ["/a.jar"],
+            "archHint": "aarch64",
+            "rendererId": "ltw",
+            "accountUsername": "Moza",
+            "accountUuid": "uuid",
+            "accountAccessToken": "0",
+            "accountTokenSubstituted": true,
+            "args": [],
+            "env": {},
+            "runtimeBoundEnv": ["DALVIK_JAVAVM"],
+            "engineLibraries": ["/libopenal.so"],
+            "cwd": "/i/minecraft",
+            "logPath": "/i/logs/latest.log",
+            "markerDir": "/data/cache/launch-markers",
+            "launchRecordPath": "/data/files/attempt.json",
+            "offlineAccountLogin": false,
+            "enableTouchProxy": true,
+            "fpeEmulatorModDetected": false,
+            "useLocalLanguage": true,
+            "hasVulkanBackend": false
+        }"#;
+        let parsed: PlanInputsJson = serde_json::from_str(json)
+            .unwrap_or_else(|error| panic!("the app's key set does not match this struct: {error}"));
+        assert_eq!(parsed.quick_play.as_deref(), Some("play.example.net:25565"));
+        assert!(format!("{:?}", parsed.renderer_id).contains("ltw"));
+    }
+
     #[test]
     fn quick_play_reaches_the_plans_arguments() {
         let root = temp_dir("quickplay");
