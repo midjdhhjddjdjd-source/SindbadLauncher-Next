@@ -18,16 +18,26 @@
 
 package com.movtery.zalithlauncher.bridge;
 
+/**
+ * The bridge's libraries, by the names this build ships them under.
+ *
+ * Taken from 10.8.11 with its names replaced: the files in jniLibs are libsindbad_exithook.so
+ * and libsindbad_awt.so, and loadLibrary("exithook") maps to libexithook.so, which
+ * is not in the APK. A device run paid for this once already: the window opened and the
+ * launch died on a name.
+ */
 public class NativeLibraryLoader {
     public static void loadPojavLib() {
-        System.loadLibrary("pojavexec");
+        // 10.8.11's pojavexec hosted the JVM and the EGL bridge; in this build that job is
+        // libmojoexec.so, which is the library the plan hands the wrapped EGL to.
+        System.loadLibrary("mojoexec");
     }
 
     public static void loadExitHookLib() {
-        System.loadLibrary("exithook");
+        System.loadLibrary("sindbad_exithook");
     }
 
     public static void loadPojavAWTLib() {
-        System.loadLibrary("pojavexec_awt");
+        System.loadLibrary("sindbad_awt");
     }
 }
