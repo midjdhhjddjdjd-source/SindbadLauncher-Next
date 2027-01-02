@@ -70,6 +70,32 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_about">About</string>
+    <string name="account_title">Account</string>
+    <string name="account_row">Microsoft account</string>
+    <string name="account_row_body">Signing in lets you join servers and play as yourself.</string>
+    <string name="account_signed_out_title">Not signed in</string>
+    <string name="account_signed_out_body">A Microsoft account lets you join servers and play as yourself. Without one the launcher plays offline, using the name you set on the install.</string>
+    <string name="account_sign_in">Sign in with Microsoft</string>
+    <string name="account_password_note">Your password is typed on Microsoft\'s own page, not here. This app never sees it.</string>
+    <string name="account_code_title">Enter this code at microsoft.com/link</string>
+    <string name="account_code_body">Open the link on any phone or computer, sign in, and type the code. This screen finishes by itself when you do.</string>
+    <string name="account_code_waiting">Waiting for you to finish on the other device…</string>
+    <string name="account_code_lifetime">The code lasts about %1$s minutes. If it runs out, ask for a new one.</string>
+    <string name="account_code_new">Get a new code</string>
+    <string name="account_unavailable_title">Accounts are not available in this build</string>
+    <string name="account_unavailable_body">This build cannot sign in to a Microsoft account. Offline play is unaffected.</string>
+    <string name="account_code_expired">The code expired before it was used. Start again for a new one.</string>
+    <string name="account_signed_in_as">Signed in as</string>
+    <string name="account_stored_here">The sign-in is kept on this phone, encrypted with a key that cannot be copied off it. Signing out removes it from this phone only.</string>
+    <string name="account_sign_out">Sign out on this phone</string>
+    <string name="account_sign_out_note">The account itself is untouched, and nothing changes on Microsoft\'s side.</string>
+    <string name="account_no_client_id">This build has no Microsoft application id, so sign-in cannot start. That is a build setting, not something you can fix.</string>
+    <string name="account_start_failed">Sign-in could not start. Try again in a moment.</string>
+    <string name="account_no_xbox">This Microsoft account has no Xbox profile. Create one at xbox.com, then try again.</string>
+    <string name="account_child">This is a child account. A parent has to add it to a Microsoft family before it can play online.</string>
+    <string name="account_banned">This account is suspended, so it cannot sign in to Minecraft.</string>
+    <string name="account_no_game">This account does not own Minecraft. Sign in with the account that bought it.</string>
+    <string name="account_network">The connection dropped partway through signing in. Check it and try again.</string>
     <string name="settings_storage">Storage location</string>
     <string name="settings_repo">Repository on GitHub</string>
     <string name="settings_version">Version</string>
@@ -177,7 +203,7 @@
     <string name="graphics_nothing">Saved. This setting writes nothing into options.txt.</string>
     <string name="save">Save</string>
     <string name="log_button">Log</string>
-    <string name="log_title">Share</string>
+    <string name="log_title">Launch log</string>
     <string name="files_title">Files</string>
     <string name="files_button">Files</string>
     <string name="files_worlds">Worlds</string>
@@ -187,7 +213,7 @@
     <string name="files_resource_packs">Resource packs</string>
     <string name="files_shader_packs">Shader packs</string>
     <string name="files_packs_empty">Nothing installed here.</string>
-    <string name="files_share">Launch log</string>
+    <string name="files_share">Share</string>
     <string name="files_add">Add a pack</string>
     <string name="files_import_failed">Could not add that file. Try another one.</string>
     <string name="files_delete_title">Delete this?</string>
@@ -233,13 +259,4 @@
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong.</string>
     <string name="error_no_network">No internet connection.</string>
-    <string name="no_frame_title">The game never reached the screen</string>
-    <string name="no_frame_body">The launch started, and the game closed before it drew a first frame. The renderer "%1$s" most likely could not open a graphics context on this device.</string>
-    <string name="no_frame_switch">Try another renderer</string>
-    <string name="no_frame_show_log">Show the log</string>
-    <string name="silent_launch_title">The game is running and has not drawn</string>
-    <string name="silent_launch_body">The process is alive, but no frame arrived from it in %1$s seconds. The renderer may be stuck, or the game may be waiting for something it never got.</string>
-    <string name="silent_launch_stop">Stop the launch</string>
-    <string name="bridge_load_title">The window libraries did not load</string>
-    <string name="bridge_load_body">The launch cannot start because one of the window\'s libraries did not load. That is a gap in this build, not in your device. Details: %1$s</string>
 </resources>

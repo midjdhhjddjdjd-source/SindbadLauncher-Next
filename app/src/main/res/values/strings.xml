@@ -76,6 +76,32 @@
 
     <string name="settings_title">الإعدادات</string>
     <string name="settings_about">حول</string>
+    <string name="account_title">الحساب</string>
+    <string name="account_row">حساب مايكروسوفت</string>
+    <string name="account_row_body">تسجيل الدخول يخليك تدخل السيرفرات وتلعب باسمك.</string>
+    <string name="account_signed_out_title">ما سجلت دخول</string>
+    <string name="account_signed_out_body">حساب مايكروسوفت يخليك تدخل السيرفرات وتلعب باسمك. بدونه اللانشر يلعب أوفلاين، بالاسم اللي كتبته في إعدادات التثبيت.</string>
+    <string name="account_sign_in">سجّل دخول بمايكروسوفت</string>
+    <string name="account_password_note">كلمة السر تنكتب في صفحة مايكروسوفت نفسها، مو هنا. التطبيق ما يشوفها أبدًا.</string>
+    <string name="account_code_title">اكتب هذا الكود في microsoft.com/link</string>
+    <string name="account_code_body">افتح الرابط من أي جوال أو كمبيوتر، سجّل دخول، واكتب الكود. هذي الشاشة تكمّل لحالها بعدها.</string>
+    <string name="account_code_waiting">ننتظرك تخلص من الجهاز الثاني…</string>
+    <string name="account_code_lifetime">الكود يعيش حوالي %1$s دقيقة. إذا خلص، اطلب واحد جديد.</string>
+    <string name="account_code_new">اطلب كود جديد</string>
+    <string name="account_unavailable_title">الحسابات مو متاحة في هذا البناء</string>
+    <string name="account_unavailable_body">هذا البناء ما يقدر يسجّل دخول بحساب مايكروسوفت. اللعب بدون حساب يشتغل عادي.</string>
+    <string name="account_code_expired">انتهى وقت الكود قبل ما ينستخدم. ابدأ من جديد ويطلع لك كود ثاني.</string>
+    <string name="account_signed_in_as">مسجّل دخول باسم</string>
+    <string name="account_stored_here">الدخول محفوظ على هذا الجوال، مشفّر بمفتاح ما يننسخ منه. تسجيل الخروج يشيله من هذا الجوال بس.</string>
+    <string name="account_sign_out">سجّل خروج من هذا الجوال</string>
+    <string name="account_sign_out_note">الحساب نفسه ما يتأثر، وما يتغير شي عند مايكروسوفت.</string>
+    <string name="account_no_client_id">هذا البناء ما فيه معرّف تطبيق مايكروسوفت، فما يقدر يبدأ تسجيل الدخول. هذا إعداد في البناء، مو شي تقدر تصلّحه.</string>
+    <string name="account_start_failed">ما قدرنا نبدأ تسجيل الدخول. جرّب بعد شوي.</string>
+    <string name="account_no_xbox">هذا الحساب ما عنده ملف إكس بوكس. سوّ واحد في xbox.com وجرّب مرة ثانية.</string>
+    <string name="account_child">هذا حساب طفل. لازم أحد الوالدين يضيفه لعائلة مايكروسوفت قبل ما يقدر يلعب أونلاين.</string>
+    <string name="account_banned">هذا الحساب موقوف، فما يقدر يسجّل دخول في ماين كرافت.</string>
+    <string name="account_no_game">هذا الحساب ما يملك ماين كرافت. سجّل دخول بالحساب اللي شراه.</string>
+    <string name="account_network">الاتصال وقف في نص تسجيل الدخول. تأكد منه وجرّب مرة ثانية.</string>
     <string name="settings_storage">مكان التخزين</string>
     <string name="settings_repo">المستودع على GitHub</string>
     <string name="settings_version">الإصدار</string>
@@ -184,7 +210,7 @@
     <string name="graphics_nothing">انحفظ. هذا الخيار ما يكتب شي في options.txt.</string>
     <string name="save">حفظ</string>
     <string name="log_button">السجل</string>
-    <string name="log_title">شارك</string>
+    <string name="log_title">سجل التشغيل</string>
     <string name="files_title">الملفات</string>
     <string name="files_button">الملفات</string>
     <string name="files_worlds">العوالم</string>
@@ -194,7 +220,7 @@
     <string name="files_resource_packs">حزم الموارد</string>
     <string name="files_shader_packs">حزم الشيدر</string>
     <string name="files_packs_empty">ما في شي مثبّت هنا.</string>
-    <string name="files_share">سجل التشغيل</string>
+    <string name="files_share">شارك</string>
     <string name="files_add">أضف حزمة</string>
     <string name="files_import_failed">ما قدرنا نضيف الملف. جرّب ملف ثاني.</string>
     <string name="files_delete_title">حذف هذا؟</string>
@@ -239,13 +265,4 @@
     <string name="loading">بنحمّل…</string>
     <string name="error_generic">صار خطأ غير متوقع.</string>
     <string name="error_no_network">ما في اتصال بالإنترنت.</string>
-    <string name="no_frame_title">اللعبة ما وصلتش للشاشة</string>
-    <string name="no_frame_body">التشغيل بدأ، واللعبة قفلت قبل ما ترسم أول إطار. غالباً الرندرر «%1$s» ما قدرش يفتح سياق الرسوميات على جهازك.</string>
-    <string name="no_frame_switch">جرّب رندرر ثاني</string>
-    <string name="no_frame_show_log">شوف اللوج</string>
-    <string name="silent_launch_title">اللعبة شغالة وما رسمتش</string>
-    <string name="silent_launch_body">العملية شغالة، بس ما وصلنا منها إطار خلال %1$s ثانية. ممكن الرندرر معلّق، أو اللعبة بتنتظر شي ما وصلها.</string>
-    <string name="silent_launch_stop">وقّف التشغيل</string>
-    <string name="bridge_load_title">مكتبات النافذة ما تحمّلت</string>
-    <string name="bridge_load_body">التشغيل ما يقدر يبدأ لأن مكتبة من مكتبات النافذة ما انحمّلت. هذا نقص في البناء نفسه، مو في جهازك. التفاصيل: %1$s</string>
 </resources>

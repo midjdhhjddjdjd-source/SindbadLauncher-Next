@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.RustCore
+import com.sindbad.launcher.next.data.AuthConfig
 import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.Panel
@@ -60,7 +61,7 @@ private fun currentLanguageTag(context: Context): String {
 }
 
 @Composable
-fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
+fun SettingsScreen(store: InstanceStore, onOpenAccount: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember {
         runCatching {
@@ -102,6 +103,24 @@ fun SettingsScreen(store: InstanceStore, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+
+            // A row that leads to a screen which cannot do anything is a promise
+            // the build cannot keep, so the row only exists when it can.
+            if (AuthConfig.isConfigured) {
+                SectionLabel(stringResource(R.string.account_title))
+                Panel(modifier = Modifier.clickable { onOpenAccount() }) {
+                    Text(
+                        text = stringResource(R.string.account_row),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.account_row_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 

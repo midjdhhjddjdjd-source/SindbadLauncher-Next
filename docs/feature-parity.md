@@ -14,8 +14,8 @@ Three verdicts, and only three:
   list that is the same as absent, and it is written that way.
 - **absent** - nothing in the rewrite does it.
 
-Last true: 2 January 2027, at bundle 51. Of the 51 rows: **13 present, 11 partial,
-27 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
+Last true: 2 January 2027, at bundle 55. Of the 51 rows: **13 present, 12 partial,
+26 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
 of rows, not of work, and it moves only in the commit that moves the row.
 
 | # | Feature | Where it lives in 10.8.11 | Rewrite |
@@ -29,7 +29,7 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 7 | Graphics backend written to options.txt | `game/options/GameVideoOptions` | partial: writes only when the jar declares the key, reports which of four outcomes |
 | 8 | Per-instance render size | `VersionConfigScreen` | present |
 | 9 | Offline player name | `game/account/offline` | partial: one name per instance, no account manager |
-| 10 | Microsoft account login | `game/account/microsoft` | absent: the encrypted account blob and the redaction gate exist, no sign-in yet |
+| 10 | Microsoft account login | `game/account/microsoft` | partial: sign-in chain, screen, encrypted blob and the launch decision exist; the token has no route into the plan yet |
 | 11 | Custom auth server / Yggdrasil | `game/account/auth_server`, `game/account/yggdrasil` | absent |
 | 12 | Skins and capes (download, local file, model type) | `game/account/wardrobe` | absent |
 | 13 | Mods manager (list, enable, disable, delete) | `ModsManagerScreen`, `game/addons` | absent |

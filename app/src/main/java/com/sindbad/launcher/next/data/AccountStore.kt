@@ -1,7 +1,6 @@
 package com.sindbad.launcher.next.data
 
 import android.content.Context
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
@@ -118,12 +117,12 @@ class AccountStore(private val context: Context) {
                 // notification or a widget, and a key that needs the lock screen
                 // would make those paths fail with a prompt instead of a game.
                 .setUserAuthenticationRequired(false)
-                // API 28 and up: the key refuses to work while the device is locked.
-                // It adds no prompt and no delay, and it closes the one case the choice
-                // above leaves open, a decrypt with the screen off. When it refuses, the
-                // blob answers null, which is the failure this store already chose.
+                // No lock-screen prompt, but on Android 9 and newer the key is only
+                // usable once the device has been unlocked after a restart: a phone
+                // that has not been unlocked yet cannot have its token read by
+                // anything, including us.
                 .apply {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                         setUnlockedDeviceRequired(true)
                     }
                 }

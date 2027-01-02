@@ -43,16 +43,15 @@ fun ShareLogButton(appContext: Context, logPath: String) {
             // A log can echo the JVM's argument array, which carries the access
             // token, so what leaves is a copy with the secrets replaced when the
             // file holds one. The original stays on the device untouched.
-            val outgoing = Redaction.redact(file.readText(), KnownSecrets.all()).let { text ->
-                if (text == file.readText()) {
-                    file
-                } else {
-                    val copy = File(appContext.cacheDir, "log-redacted.txt")
-                    // runCatching{}.getOrNull() is Unit?, so `?: file` made this whole
-                    // expression Any and the FileProvider call below stopped compiling.
-                    // isSuccess says the same thing and keeps the type a File.
-                    if (runCatching { copy.writeText(text) }.isSuccess) copy else file
-                }
+            val original = file.readText()
+            val redacted = Redaction.redact(original, KnownSecrets.all())
+            val outgoing: java.io.File = if (redacted == original) {
+                file
+            } else {
+                val copy = java.io.File(appContext.cacheDir, "log-redacted.txt")
+                // isSuccess, not getOrNull: the result of writeText is Unit, and an
+                // elvis against a File would widen the expression to Any.
+                if (runCatching { copy.writeText(redacted) }.isSuccess) copy else file
             }
             val authority = appContext.packageName + ".fileprovider"
             val uri = runCatching {
