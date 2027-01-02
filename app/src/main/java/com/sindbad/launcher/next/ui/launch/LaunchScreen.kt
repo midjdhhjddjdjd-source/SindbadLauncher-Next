@@ -239,19 +239,24 @@ fun LaunchScreen(
                 )
             }
 
-            // The frame never arrived and the process is gone: the renderer could not
-            // open a context. The card offers the switch rather than the instruction.
+            // The frame never arrived and the process is gone. Two different things land
+            // here and they are not the same story: a native library that would not load,
+            // where the bridge never got as far as a context, and a renderer that could not
+            // open one. The card says which, because sending a person to switch the renderer
+            // over a missing library is advice that cannot work.
             if (result?.kind == LaunchResult.Kind.FINISHED &&
                 result?.outcome == "DiedBeforeAFrame"
             ) {
+                val nativeFailure = isNativeLoadFailure(result?.reason)
                 FailureCard(
                     context = appContext,
                     title = stringResource(R.string.no_frame_title),
                     blame = Blame.Setup,
-                    message = stringResource(
-                        R.string.no_frame_body,
-                        planPreview?.rendererId ?: "ltw",
-                    ),
+                    message = if (nativeFailure) {
+                        result?.reason.orEmpty()
+                    } else {
+                        stringResource(R.string.no_frame_body, planPreview?.rendererId ?: "ltw")
+                    },
                     report = launchReport(
                         appContext = appContext,
                         instanceId = instanceId,
@@ -262,9 +267,11 @@ fun LaunchScreen(
                         stage = result?.stage,
                         warnings = runtimeWarnings,
                     ),
-                    retryText = stringResource(R.string.no_frame_switch),
+                    retryText = stringResource(
+                        if (nativeFailure) R.string.retry else R.string.no_frame_switch,
+                    ),
                     onRetry = {
-                        planner.switchRenderer(instanceId)
+                        if (!nativeFailure) planner.switchRenderer(instanceId)
                         result = null
                         silent = false
                         running = true
@@ -522,3 +529,17 @@ private const val WINDOW_WAIT_MS = 5_000L
  * one that arrives late.
  */
 private const val FRAME_DEADLINE_MS = 90_000L
+
+/**
+ * True when the process died on a library it could not load rather than on a renderer that
+ * could not open a context.
+ *
+ * The words come from the loader, not from a guess: `UnsatisfiedLinkError`, `dlopen failed`,
+ * `library ... not found` and `could not load` are what a missing or mismatched .so says.
+ * Anything else keeps the renderer reading, which is what a death before a frame usually is.
+ */
+internal fun isNativeLoadFailure(reason: String?): Boolean {
+    val text = reason ?: return false
+    return listOf("UnsatisfiedLinkError", "dlopen failed", "not found", "could not load")
+        .any { text.contains(it, ignoreCase = true) }
+}
