@@ -54,8 +54,14 @@ class ControlLayoutsTest {
 
     @Test
     fun `a name cannot leave the folder`() {
-        assertEquals(LayoutSave.Refused, import("../escape.json", """{"a":1}"""))
+        // The path is stripped to a file name, the same rule the mods folder uses: a file
+        // picked from anywhere lands inside this folder under its own name. What must not
+        // happen is the write landing outside it, which is what the second assertion pins.
+        assertEquals(LayoutSave.Done, import("../escape.json", """{"a":1}"""))
         assertFalse(File(root, "escape.json").exists())
+        assertTrue(File(File(root, "controls"), "escape.json").isFile)
+        // A name that is nothing but traversal is still refused: there is no file name in it.
+        assertEquals(LayoutSave.Refused, import("..", """{"a":1}"""))
     }
 
     @Test
