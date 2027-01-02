@@ -32,6 +32,25 @@ bridge (`CharacterSenderStrategy`, `EfficientAndroidLWJGLKeycode`) and the plan'
 comments. So the work was described and never done. Recorded here because "described, never
 built" is worth knowing the next time a report sounds like an artifact.
 
+### Row 24, narrower than the row says (Main, from the code)
+
+The SAF launcher-tree import does exist and is what the row's "reads a Sindbad/SAF tree only"
+describes. What does not exist is the Pojav and FCL *profile conversion*: no
+`launcher_profiles.json`, no FCL control map. So the verdict stays absent and the caveat should
+name the conversion as the gap, not the screen.
+
+### Row 39 is app-side and stays there (Main, from the code)
+
+The Rust crates have no global settings store; `global_ratio` is a parameter threaded into the
+target and nothing reads a global RAM or renderer. The app resolves instance, then launcher
+default, then built-in, and hands the plan resolved values. Not this agent's lane.
+
+## Queued for the next run
+
+Bundle 73 from the app side, one commit on `build/head` (55c141a), row 39 launcher-wide defaults,
+at `/downloads/sindbad-next-73-f1300c8e.bundle`. Merge it and run the merged tests, which are the
+only verdict it gets.
+
 ## Checked, right as written
 
 - **absent, nothing implements it**: 11 Yggdrasil (no hit for yggdrasil/authlib/auth_server),
