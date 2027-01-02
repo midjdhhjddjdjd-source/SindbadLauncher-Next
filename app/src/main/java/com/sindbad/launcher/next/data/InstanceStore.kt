@@ -82,10 +82,10 @@ class InstanceStore(private val context: Context) {
 
     /** The client jar of an instance, or null when it has not been installed. */
     fun clientJar(instanceId: String): File? {
-        val versionDir = runCatching { config(instanceId).optString("versionDirName") }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?: instanceId
+        val versionDir = InstanceVersionDir.of(
+            runCatching { config(instanceId) }.getOrNull(),
+            instanceId,
+        )
         val jar = File(gameDir(instanceId), "versions/$versionDir/$versionDir.jar")
         return jar.takeIf { it.isFile }
     }

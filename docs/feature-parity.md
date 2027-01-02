@@ -14,8 +14,8 @@ Three verdicts, and only three:
   list that is the same as absent, and it is written that way.
 - **absent** - nothing in the rewrite does it.
 
-Last true: 2 January 2027, at bundle 63. Of the 51 rows: **13 present, 13 partial,
-25 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
+Last true: 2 January 2027, at bundle 69. Of the 51 rows: **17 present, 13 partial,
+21 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
 of rows, not of work, and it moves only in the commit that moves the row.
 
 | # | Feature | Where it lives in 10.8.11 | Rewrite |
@@ -32,15 +32,15 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 10 | Microsoft account login | `game/account/microsoft` | partial: chain, screen, encrypted blob, resolver, plan fields and refusal cards written and unit-tested; no real sign-in until an Azure application id exists |
 | 11 | Custom auth server / Yggdrasil | `game/account/auth_server`, `game/account/yggdrasil` | absent |
 | 12 | Skins and capes (download, local file, model type) | `game/account/wardrobe` | absent |
-| 13 | Mods manager (list, enable, disable, delete) | `ModsManagerScreen`, `game/addons` | absent |
-| 14 | Mod loaders (Fabric, Forge, NeoForge, Quilt, OptiFine) | `game/addons/modloader` | partial: picker and build lists against the live services, and the install entry point exists and is tested in Rust; nothing installs on a device yet |
+| 13 | Mods manager (list, enable, disable, delete) | `ModsManagerScreen`, `game/addons` | present: the folder is the truth, a mod is off by renaming it `.disabled`, and a taken name is refused rather than overwritten |
+| 14 | Mod loaders (Fabric, Forge, NeoForge, Quilt, OptiFine) | `game/addons/modloader` | present for Fabric, Quilt and NeoForge: picker, profile fetched three ways, install through the downloader, the instance repointed at the merged version, and the folder the install writes is the folder the launch reads (tested). Forge and OptiFine are absent on purpose: both ship an installer that has to be run |
 | 15 | Modpack import | `ImportScreen`, `game/imports` | absent |
 | 16 | Addon info screen (project metadata) | `AddonInfoScreen` | absent |
 | 17 | Resource packs manager | `ResourcePackManageScreen` | present |
 | 18 | Shader packs manager | `ShadersManagerScreen` | present |
 | 19 | Worlds / saves manager | `SavesManagerScreen` | partial: listed and deletable, no way to bring one in |
 | 20 | Screenshots manager | `ScreenshotsManagerScreen` | partial: listed, deletable, one shareable, no capture of its own |
-| 21 | Server list manager | `ServerListScreen` | absent |
+| 21 | Server list manager | `ServerListScreen` | present: the list, and an address checked against the rule the game itself applies before anything is saved |
 | 22 | File manager (browse, copy, move, delete, archive, edit, trash) | `filemanager/` (whole module) | absent |
 | 23 | Version export / transfer to another device | `VersionExportScreen`, `TransferScreen` | absent |
 | 24 | Import from Pojav and FCL | `ImportScreen` | absent |
@@ -50,12 +50,12 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 28 | SDL direct gamepad | `game/sdl/DirectGamepad`, `GamepadSettingsScreen` | absent (the native SDL bridge ships, nothing drives it) |
 | 29 | Touch controller support | `game/support/touch_controller` | absent |
 | 30 | Screen recording | `game/recorder` | absent |
-| 31 | Backup and restore | `BackupScreen` | absent |
+| 31 | Backup and restore | `BackupScreen` | present: worlds, mods, configs, packs and screenshots with no re-downloadable versions or assets; a restore lands beside the original as "<name> (restored)" and never over it |
 | 32 | Crash report parsing and the mod crash section | `crashlogs/`, `ModCrashSection` | partial: the crash report Minecraft wrote is surfaced beside the log, not parsed |
 | 33 | Launch record history (past launches, not just this one) | `LaunchRecordScreen`, `game/diagnostics` | present: the last five attempts, with time, stage and reason |
 | 34 | Self-tuning / graphics policy from diagnostics | `game/graphics`, `game/diagnostics/DecisionLayer` | absent: the weak-device profile now applies, the decision layer does not exist |
 | 35 | Renderer auto-fallback and recommendation | `RendererAutoFallback`, `RendererRecommendation` | partial: the card offers the switch by hand, nothing decides |
-| 36 | Renderer preflight check | `RendererPreflight` | absent |
+| 36 | Renderer preflight check | `RendererPreflight` | partial: RendererCheck runs before the JVM and refuses on a missing library, but it has never run on a device |
 | 37 | Log viewer with share | `LogViewScreen` | present |
 | 38 | Launcher settings: language, storage, about, repo | `LauncherSettingsScreen` | present |
 | 39 | Launcher-wide game defaults (RAM, resolution, renderer for new instances) | `GameSettingsScreen` | partial: the resolution default is real now; RAM and renderer defaults are not |
@@ -65,7 +65,7 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 43 | Plugin system (APK plugins, driver plugins, ffmpeg, renderer plugins) | `game/plugin` (17 files) | absent |
 | 44 | Vulkan driver management (Turnip, Adreno) | `game/plugin/driver` | absent |
 | 45 | lwjgl3ify support | `game/support/lwjgl3ify` | absent |
-| 46 | Quick play (join a server or world straight from the launcher) | `game/version/multiplayer` | partial: the instance stores it, no screen sets it, the plan does not read it |
+| 46 | Quick play (join a server or world straight from the launcher) | `game/version/multiplayer` | partial: a screen sets it and it lasts one launch, and the engine does not read it yet, so the game starts without the flag |
 | 47 | Home screen with cards, drag, grid persistence | `ui/screens/content/home` | partial: one card, Play starts the chosen instance |
 | 48 | Splash screen | `SplashActivity` | absent |
 | 49 | Fatal error screen | `FatalErrorActivity`, `ErrorActivity` | partial: failure cards inside screens, no separate surface for a dead process |

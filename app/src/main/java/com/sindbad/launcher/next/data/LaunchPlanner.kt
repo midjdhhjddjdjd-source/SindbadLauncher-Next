@@ -75,9 +75,8 @@ class LaunchPlanner(
         val config = runCatching { store.config(instanceId) }.getOrNull()
         // The folder name is a field, not the instance id: a rename moves both,
         // and reading the id here would look for a folder the install moved away.
-        val versionDir = config?.optString("versionDirName")?.takeIf { it.isNotBlank() }
-            ?: instanceId
-        val versionJson = File(gameDir, "versions/$versionDir/$versionDir.json")
+        val versionDir = InstanceVersionDir.of(config, instanceId)
+        val versionJson = InstanceVersionDir.versionJson(gameDir, versionDir)
         if (!versionJson.isFile) {
             return Outcome.Refused("نسخة اللعبة غير مثبتة كاملة: ${versionJson.name} مو موجود")
         }
@@ -160,6 +159,24 @@ class LaunchPlanner(
      * Records that this instance is being launched. Called at the handover, not
      * when the screen opens: opening a plan is not playing.
      */
+    /**
+     * Quick play is for one launch.
+     *
+     * Joining a server writes it into the instance, because that is where the plan
+     * reads it from; leaving it there would mean every later Play button quietly
+     * joined that server too, which is not what a person asked for when they
+     * tapped Play on the home screen. So it is cleared at the handover, once the
+     * plan that carries it has been built.
+     */
+    fun clearQuickPlay(instanceId: String) {
+        runCatching {
+            val config = store.config(instanceId)
+            if (!config.has("quickPlay")) return
+            config.remove("quickPlay")
+            store.save(instanceId, config)
+        }
+    }
+
     fun recordPlayed(instanceId: String) {
         runCatching { store.markPlayed(instanceId) }
     }

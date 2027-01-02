@@ -123,6 +123,9 @@ fun LaunchScreen(
                 // A launch is what orders the install list, so it is recorded at
                 // the handover rather than when this screen opened.
                 withContext(Dispatchers.IO) { planner.recordPlayed(instanceId) }
+                // One-shot: the plan already carries the server this launch was
+                // started for, so the instance stops asking for it now.
+                withContext(Dispatchers.IO) { planner.clearQuickPlay(instanceId) }
                 // Written before the handover: if the launch process dies inside
                 // the launch, this is the only thing left saying it was tried.
                 LaunchAttempt.begin(
