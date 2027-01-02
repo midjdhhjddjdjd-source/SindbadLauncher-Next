@@ -124,6 +124,41 @@ class AttemptLogTest {
     }
 
     @Test
+    fun `the renderer survives the stages that follow it`() {
+        // The renderer is written once, at begin, and every stage rewrites the file.
+        // Before this was handled, the second stage erased it and the renderer
+        // decision read records with no renderer in them, which look like schema 1
+        // records and are ignored.
+        log.begin("survival", "preparing", renderer = "mobileglues")
+        log.record("survival", "STARTING", "handing over to the engine", at = 1_000L)
+        assertEquals("mobileglues", log.read()?.renderer)
+        log.finish("DiedBeforeAFrame")
+        assertEquals("mobileglues", log.history().firstOrNull()?.renderer)
+    }
+
+    @Test
+    fun `finish keeps the outcome with the record it belongs to`() {
+        log.begin("survival", "preparing", renderer = "ltw")
+        log.record("survival", "STARTING", "handing over to the engine", at = 1_000L)
+        log.finish("DiedBeforeAFrame")
+        assertNull("the live slot is empty after a result", log.read())
+        val kept = log.history().firstOrNull()
+        assertEquals("DiedBeforeAFrame", kept?.outcome)
+        assertEquals("survival", kept?.instance)
+    }
+
+    @Test
+    fun `finish without a result keeps the record without an outcome`() {
+        // A child that never wrote a result still leaves an attempt behind, and that
+        // attempt is the evidence the DIED card shows. Finishing it must not invent
+        // an outcome for it.
+        log.begin("survival", "preparing", renderer = "ltw")
+        log.record("survival", "STARTING", "handing over to the engine", at = 1_000L)
+        log.finish(null)
+        assertNull(log.history().firstOrNull()?.outcome)
+    }
+
+    @Test
     fun `an empty file is not an attempt`() {
         File(root, "last-attempt.json").writeText("")
         assertNull(log.read())

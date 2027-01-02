@@ -375,4 +375,6 @@
     <string name="settings_defaults_ram">الذاكرة الافتراضية</string>
     <string name="settings_defaults_renderer">المُصيّر الافتراضي</string>
     <string name="settings_defaults_ratio">مقياس العرض الافتراضي</string>
+    <string name="settings_renderer_switched">يبدأ اللانشر على {1}: {0} لم يرسم إطارًا في المحاولة السابقة.</string>
+    <string name="settings_renderer_no_alternative">لم يرسم {0} إطارًا في المحاولة السابقة، ولا يوجد مُصيّر آخر لم يفشل على هذا الجهاز.</string>
 </resources>

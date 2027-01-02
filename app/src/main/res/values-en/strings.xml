@@ -369,4 +369,6 @@
     <string name="settings_defaults_ram">Default memory</string>
     <string name="settings_defaults_renderer">Default renderer</string>
     <string name="settings_defaults_ratio">Default render scale</string>
+    <string name="settings_renderer_switched">Starts on {1}: {0} did not draw a frame in the previous attempt.</string>
+    <string name="settings_renderer_no_alternative">{0} did not draw a frame in the previous attempt, and no other renderer here has avoided that.</string>
 </resources>

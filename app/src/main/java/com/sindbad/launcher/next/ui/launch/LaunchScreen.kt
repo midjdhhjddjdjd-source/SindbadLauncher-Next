@@ -118,6 +118,10 @@ fun LaunchScreen(
                     appContext,
                     instanceId,
                     step = "handing the plan to the launch process",
+                    // Written down with the attempt: without it a failure here cannot
+                    // be attributed to a renderer, and the renderer decision would
+                    // have nothing to decide from.
+                    renderer = planned.plan.rendererId,
                 )
                 // The child writes the record at every stage, so the panel can say
                 // where the launch is while it runs, without a callback across

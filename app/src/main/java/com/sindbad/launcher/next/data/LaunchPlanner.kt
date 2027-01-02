@@ -167,7 +167,17 @@ class LaunchPlanner(
         // down; globalResolutionRatio is the launcher-level fallback under it.
         val defaults = runCatching { Preferences(context).launcherDefaults() }
             .getOrDefault(LauncherDefaults())
-        val rendererId = LauncherDefaults.rendererFor(settings?.optString("renderer"), defaults)
+        val chosenRenderer = LauncherDefaults.rendererFor(settings?.optString("renderer"), defaults)
+        // Then the decision: a renderer that already failed to draw a frame on this
+        // device is not tried again while another one has no such record. The
+        // instance's setting is untouched; what changes is which renderer this launch
+        // starts on, and the settings screen says so in words.
+        val rendererId = runCatching {
+            val catalog = store.renderers().map { it.id }
+            val attempts = LaunchAttempt.history(context)
+                .filter { it.instance == instanceId }
+            RendererPolicy.decide(chosenRenderer, catalog, attempts).rendererId
+        }.getOrDefault(chosenRenderer)
         val gameDir = store.gameDir(instanceId)
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
