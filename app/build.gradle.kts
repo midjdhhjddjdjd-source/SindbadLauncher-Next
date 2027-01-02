@@ -14,7 +14,9 @@ val unpackLwjglNatives = tasks.register<Copy>("unpackLwjglNatives") {
         // under the same name fails the merge, and it is the same 3.4.3 build either way.
         exclude("**/libSDL3.so")
         eachFile {
-            path = "assets/app_runtime/lwjgl/3.4.3/natives/${file.parentFile.name}/${file.name}"
+            // <abi>/<file> at the root of the jniLibs directory, which is the only
+            // layout the native-lib merge understands.
+            path = "${file.parentFile.name}/${file.name}"
         }
     }
     into(layout.buildDirectory.dir("generated/lwjglNatives"))
@@ -94,8 +96,10 @@ android {
     // libsindbad_core.so per ABI. Keeping the Gradle build free of cargo means a
     // Kotlin-only change never needs the NDK.
     sourceSets["main"].jniLibs.srcDir(layout.projectDirectory.dir("src/main/jniLibs"))
-    // Same directory, filled from the vendored AAR rather than by hand.
-    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/lwjglNatives"))
+    // Same directory, filled from the vendored AAR rather than by hand. A plain path, not a
+    // Provider: the Android SourceSet API refuses Providers, and the task above fills it
+    // before preBuild, which is before anything reads it.
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/lwjglNatives").get().asFile.path)
 }
 
 tasks.named("preBuild") {
