@@ -50,6 +50,28 @@ object PreFrameRule {
         else -> LaunchOutcome.Crashed(exitCode, isSignal, logPath)
     }
 
-    /** Reads the marker. The only call site allowed to. */
-    fun drewAFrame(markerDir: File): Boolean = File(markerDir, MARKER_FRAMES).exists()
+    /**
+     * Reads the marker, counting only one written in this launch.
+     *
+     * The marker is a file the game process writes and nothing removes, so without [notBefore]
+     * a launch that dies before a frame inherits the frame of whichever run drew one last. That
+     * is a fact written once and read later by something that did not check whether it was
+     * current, which is the shape of every stale-record bug in this project.
+     */
+    fun drewAFrame(markerDir: File, notBefore: Long = 0L): Boolean {
+        val marker = File(markerDir, MARKER_FRAMES)
+        return marker.isFile && marker.lastModified() >= notBefore
+    }
+
+    /**
+     * Removes the previous launch's marker, before this one can be judged by it.
+     *
+     * Called at the start of a launch, which is the only moment when "the file exists" can mean
+     * "this launch drew". A failure to delete is not fatal - [drewAFrame]'s timestamp still
+     * refuses an old marker - but it is worth doing, because the cheap check should not depend on
+     * the expensive one.
+     */
+    fun clearMarker(markerDir: File) {
+        runCatching { File(markerDir, MARKER_FRAMES).delete() }
+    }
 }

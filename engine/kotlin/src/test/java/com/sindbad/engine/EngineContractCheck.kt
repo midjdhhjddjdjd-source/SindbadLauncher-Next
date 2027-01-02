@@ -113,6 +113,8 @@ private fun validPlan(): MutableMap<String, Any?> = mutableMapOf(
 private class FakePlatform(
     private val unknownHandle: String? = null,
     private val exitCode: Int = 7,
+    /** The marker directory to write a frame marker into while the JVM runs, if any. */
+    private val presentsFrameIn: File? = null,
 ) : PlatformExec {
     val calls = mutableListOf<String>()
     val dlopened = mutableListOf<String>()
@@ -147,6 +149,12 @@ private class FakePlatform(
     override fun launchJvm(args: Array<String>): Int {
         calls += "launch"
         launchedArgs = args
+        // A frame is presented by the game, during the launch: that is the only moment a marker
+        // can mean "this launch drew".
+        presentsFrameIn?.let { dir ->
+            dir.mkdirs()
+            File(dir, PreFrameRule.MARKER_FRAMES).writeText("1")
+        }
         return exitCode
     }
 }
@@ -609,11 +617,22 @@ fun main() {
             markerDir = File(runRoot, "markers").path,
         )
     )
-    // A clean exit counts only with the marker: that is the rule now.
+    // A clean exit counts only with a frame this launch drew.
     File(runRoot, "markers").mkdirs()
-    File(File(runRoot, "markers"), PreFrameRule.MARKER_FRAMES).writeText("1")
-    val clean = LaunchRun.run(runPlan, FakePlatform(exitCode = 0)) as LaunchRun.Result.Finished
+    val clean = LaunchRun.run(
+        runPlan,
+        FakePlatform(exitCode = 0, presentsFrameIn = File(runRoot, "markers")),
+    ) as LaunchRun.Result.Finished
     check("a clean exit after a frame is a launch that drew a frame", clean.outcome == LaunchOutcome.DrewAFrameExitedCleanly)
+
+    // A marker left by an earlier launch must not excuse this one: that is the stale record.
+    File(File(runRoot, "markers"), PreFrameRule.MARKER_FRAMES).writeText("1")
+    File(File(runRoot, "markers"), PreFrameRule.MARKER_FRAMES).setLastModified(System.currentTimeMillis() - 60_000)
+    val stale = LaunchRun.run(runPlan, FakePlatform(exitCode = 0)) as LaunchRun.Result.Finished
+    check(
+        "a frame left by a previous launch is not this launch's frame",
+        stale.outcome is LaunchOutcome.DiedBeforeAFrame,
+    )
     check("the log path comes back from the plan", clean.logPath == runPlan.exec.logPath)
 
     val crashed = LaunchRun.run(runPlan, FakePlatform(exitCode = 1)) as LaunchRun.Result.Finished

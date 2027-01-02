@@ -128,6 +128,12 @@ object LaunchRun {
         // The executor announces BINDING_HANDLES and then ENVIRONMENT, in the order it
         // actually does them. Announcing ENVIRONMENT here put it before the handles were
         // bound, which is not the order the launch runs in.
+        // Before anything runs: the frame marker is a file the game process writes and nothing
+        // removes, so a launch that dies before a frame would otherwise be judged by the frame a
+        // previous launch drew.
+        val startedAt = System.currentTimeMillis()
+        PreFrameRule.clearMarker(File(plan.exec.markerDir))
+
         val executor = LaunchPlanExecutor(platform, onStage)
         return when (val ran = executor.execute(plan)) {
             is LaunchPlanExecutor.Result.Refused -> {
@@ -144,7 +150,7 @@ object LaunchRun {
                 val outcome = PreFrameRule.decide(
                     exitCode = ran.exitCode,
                     isSignal = platform.lastExitWasSignal(),
-                    drewAFrame = PreFrameRule.drewAFrame(File(plan.exec.markerDir)),
+                    drewAFrame = PreFrameRule.drewAFrame(File(plan.exec.markerDir), notBefore = startedAt),
                     logPath = plan.exec.logPath,
                     cancelled = cancelled(),
                 )
