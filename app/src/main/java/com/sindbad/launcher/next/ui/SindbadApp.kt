@@ -208,6 +208,7 @@ fun SindbadApp() {
                     instanceId = planInstance,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                     onOpenRuntimes = { push(Destination.Runtimes) },
+                    onOpenAccount = { push(Destination.Account) },
                 )
 
                 Destination.Launch -> LaunchScreen(
@@ -215,6 +216,7 @@ fun SindbadApp() {
                     instanceId = planInstance,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                     onOpenRuntimes = { push(Destination.Runtimes) },
+                    onOpenAccount = { push(Destination.Account) },
                 )
 
                 Destination.Runtimes -> RuntimesScreen(

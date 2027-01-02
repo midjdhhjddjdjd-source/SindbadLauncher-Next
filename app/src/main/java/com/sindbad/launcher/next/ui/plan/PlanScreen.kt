@@ -21,7 +21,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sindbad.launcher.next.R
 import com.sindbad.launcher.next.core.PlanPreview
+import com.sindbad.launcher.next.data.AccountRefusal
 import com.sindbad.launcher.next.data.LaunchPlanner
+import com.sindbad.launcher.next.ui.components.AccountRefusalCard
 import com.sindbad.launcher.next.ui.components.InfoRow
 import com.sindbad.launcher.next.ui.components.Panel
 import com.sindbad.launcher.next.ui.components.ScreenHeader
@@ -45,10 +47,14 @@ fun PlanScreen(
     instanceId: String,
     onBack: () -> Unit,
     onOpenRuntimes: () -> Unit,
+    onOpenAccount: () -> Unit,
 ) {
     var outcome by remember { mutableStateOf<LaunchPlanner.Outcome?>(null) }
+    // The card whose action is to try again re-runs the plan, the same way the
+    // launch screen does. Nothing here decides what can start.
+    var attempt by remember { mutableStateOf(0) }
 
-    LaunchedEffect(instanceId) {
+    LaunchedEffect(instanceId, attempt) {
         outcome = withContext(Dispatchers.IO) { planner.plan(instanceId) }
     }
 
@@ -66,6 +72,19 @@ fun PlanScreen(
                     text = stringResource(R.string.loading),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                is LaunchPlanner.Outcome.AccountRefused -> AccountRefusalCard(
+                    card = state.card,
+                    onAction = {
+                        when (state.card) {
+                            AccountRefusal.SessionExpired -> onOpenAccount()
+                            AccountRefusal.Unreachable -> {
+                                outcome = null
+                                attempt += 1
+                            }
+                        }
+                    },
                 )
 
                 is LaunchPlanner.Outcome.Refused -> Panel {
