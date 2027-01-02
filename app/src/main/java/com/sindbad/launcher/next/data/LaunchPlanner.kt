@@ -75,9 +75,8 @@ class LaunchPlanner(
         val config = runCatching { store.config(instanceId) }.getOrNull()
         // The folder name is a field, not the instance id: a rename moves both,
         // and reading the id here would look for a folder the install moved away.
-        val versionDir = config?.optString("versionDirName")?.takeIf { it.isNotBlank() }
-            ?: instanceId
-        val versionJson = File(gameDir, "versions/$versionDir/$versionDir.json")
+        val versionDir = InstanceVersionDir.of(config, instanceId)
+        val versionJson = InstanceVersionDir.versionJson(gameDir, versionDir)
         if (!versionJson.isFile) {
             return Outcome.Refused("نسخة اللعبة غير مثبتة كاملة: ${versionJson.name} مو موجود")
         }

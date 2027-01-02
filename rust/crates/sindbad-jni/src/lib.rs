@@ -1506,6 +1506,63 @@ mod runtime_bridge_tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// The join the app depends on: what the install writes is what the launch reads.
+    ///
+    /// The install names the folder (`versionDir`), writes `versions/<dir>/<dir>.json`,
+    /// and hands the app that name to put in the instance config; the launch then reads
+    /// `versions/<config.versionDirName>/<config.versionDirName>.json`. Nothing in either
+    /// half checks the other, so a disagreement is a launch that refuses with "not
+    /// installed" for a version that is installed. This test walks the whole path with a
+    /// profile shaped the way Fabric publishes one.
+    #[test]
+    fn the_folder_the_install_writes_is_the_folder_the_launch_reads() {
+        let root = temp_dir("loaderjoin");
+        let instance = root.join("inst");
+        let request = serde_json::json!({
+            "arch": "aarch64",
+            "instanceRoot": instance.to_string_lossy(),
+            "loaderId": "fabric",
+            "loaderVersion": "0.16.5",
+            "baseVersionId": "26.4.1",
+            "profileJson": FABRIC_PROFILE,
+            "parentVersionJson": PARENT_VERSION,
+            "assetIndexJson": PARENT_ASSETS
+        })
+        .to_string();
+        let reply: serde_json::Value = serde_json::from_str(&loader_install_plan(&request)).unwrap();
+        assert_eq!(reply["ok"], true, "{reply}");
+
+        // 1. The name the app puts in the instance config.
+        let version_dir = reply["merged"]["versionDir"].as_str().expect("merged.versionDir");
+        assert_eq!(version_dir, reply["merged"]["id"].as_str().unwrap());
+
+        // 2. The file the launch plan reads, derived exactly as the app derives it.
+        let launch_reads = instance
+            .join("versions")
+            .join(version_dir)
+            .join(format!("{version_dir}.json"));
+        assert!(
+            launch_reads.is_file(),
+            "the launch would refuse: {} does not exist",
+            launch_reads.display()
+        );
+
+        // 3. Everything the plan downloads lands inside that same folder, so a launch
+        //    that finds the json also finds the loader jar the json names.
+        let plan = &reply["plan"];
+        let tasks = plan["tasks"].as_array().expect("plan.tasks");
+        let loader_jar = tasks
+            .iter()
+            .find(|task| task["path"].as_str().is_some_and(|path| path.contains("fabric-loader")))
+            .unwrap_or_else(|| panic!("the loader jar is not in the plan: {reply}"));
+        let path = loader_jar["path"].as_str().unwrap();
+        assert!(
+            path.starts_with(&format!("versions/{version_dir}/")),
+            "the loader jar is planned outside the version folder: {path}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn a_version_that_inherits_is_planned_as_the_merged_thing() {
         let root = temp_dir("chainmerge");
