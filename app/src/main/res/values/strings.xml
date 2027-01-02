@@ -263,6 +263,10 @@
     <string name="loaders_unreachable_title">ما وصلنا لقائمة المود لودر</string>
     <string name="loaders_unreachable_body">الاتصال وقف وإحنا نطلب الإصدارات. ما انثبّت شي.</string>
     <string name="loaders_retry">جرّب مرة ثانية</string>
+    <string name="loaders_install">ثبّت هذا الإصدار</string>
+    <string name="loaders_profile_unreachable_title">ما وصلنا لبروفايل المود لودر</string>
+    <string name="loaders_profile_unreachable_body">الاتصال وقف وإحنا ننزّل بروفايل المود لودر. ما انثبّت شي.</string>
+    <string name="loaders_installed_not_pointed">الملفات انثبّتت، والإنستانس لسا يشتغل على نسخة اللعبة نفسها. تحويل الإنستانس للمود لودر يحتاج مسار التشغيل يحل السلسلة، وهذا مو موصول بعد.</string>
     <string name="loaders_failure_profile_invalid">بروفايل المود لودر ما انقرأ، أو ما يسمّي كلاس رئيسي خاص فيه. ما انثبّت شي.</string>
     <string name="loaders_failure_write_failed">ما قدرنا نكتب ملف النسخة، فالإنستانس ما تغيّر. جرّب مرة ثانية.</string>
     <string name="loaders_failure_unknown">الـcore رفض التثبيت بدون ما يسمّي السبب. التفاصيل في التقرير.</string>
@@ -274,8 +278,6 @@
     <string name="loaders_failure_no_build">هذا المود لودر ما عنده إصدار لنسخة اللعبة هذي.</string>
     <string name="loaders_failure_library">مكتبة يحتاجها المود لودر ما عندها رابط تحميل، فالتثبيت بيكون ناقص. ما انثبّت شي.</string>
     <string name="loaders_failure_main_class">بروفايل المود لودر يسمّي كلاس رئيسي مو موجود في المسار بعد الدمج، فاللعبة ما بتقدر تبدأ.</string>
-    <string name="loaders_not_wired_title">التثبيت لسا مو موصول</string>
-    <string name="loaders_not_wired_body">هذي الشاشة تعرض الإصدارات اللي بتنثبّت. خطوة التثبيت في الـcore لسا ما وصلت للتطبيق، وما ينثبّت شي من هنا.</string>
     <string name="loaders_selected">اخترت %1$s</string>
     <string name="outcome_ok">اللعبة رسمت إطار وخرجت بشكل سليم</string>
     <string name="outcome_crashed">اللعبة كراشت بعد ما بدأت</string>

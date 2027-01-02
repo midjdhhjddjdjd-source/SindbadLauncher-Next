@@ -1,6 +1,7 @@
 package com.sindbad.launcher.next.data
 
 import com.sindbad.launcher.next.core.CoreJson
+import com.sindbad.launcher.next.core.InstallPlan
 import com.sindbad.launcher.next.core.InstallProgress
 import com.sindbad.launcher.next.core.PlanTask
 import com.sindbad.launcher.next.core.RustCore
@@ -100,6 +101,24 @@ class InstallEngine(private val store: InstanceStore) {
         val plan = CoreJson.parseInstallPlan(planReply)
         val planJson = JSONObject(planReply).getJSONObject("plan").toString()
         val plannedBytes = plan.tasks.sumOf { it.size }
+        downloadPlan(gameDir, plan, planJson, plannedBytes, onProgress)
+    }
+
+    /**
+     * Streams one plan the core already built.
+     *
+     * Separate from [install] because a loader install is planned by the core from
+     * a profile rather than from a version json, and then needs exactly this: the
+     * same session, the same resume, the same hashing, the same numbers on screen.
+     * A second downloader would be a second place for those to disagree.
+     */
+    suspend fun downloadPlan(
+        gameDir: File,
+        plan: InstallPlan,
+        planJson: String,
+        plannedBytes: Long,
+        onProgress: (InstallProgress) -> Unit,
+    ): InstallProgress = withContext(Dispatchers.IO) {
         val session = CoreJson.parseSessionId(RustCore.nativeSessionBegin(planJson))
 
         var lastEmit = 0L
@@ -231,7 +250,8 @@ class InstallEngine(private val store: InstanceStore) {
         return candidate
     }
 
-    private fun currentArch(): String = when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
+    /** The core's word for this device's ABI. Public because the loader install needs it too. */
+    fun currentArch(): String = when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
         "arm64-v8a" -> "aarch64"
         "armeabi-v7a", "armeabi" -> "arm"
         "x86_64" -> "x86_64"

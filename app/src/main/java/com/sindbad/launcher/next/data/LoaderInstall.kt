@@ -46,8 +46,19 @@ data class MergedProfile(
 )
 
 sealed interface LoaderInstallReply {
-    /** The same plan shape the downloader already consumes, plus the merged profile. */
-    data class Ready(val plan: InstallPlan, val merged: MergedProfile) : LoaderInstallReply
+    /**
+     * The same plan shape the downloader already consumes, plus the merged profile.
+     *
+     * [planJson] is the plan object exactly as the core wrote it, because the
+     * download session is opened from that document. Re-serialising the parsed plan
+     * here would be a second way to write the same bytes, and the two would
+     * eventually disagree.
+     */
+    data class Ready(
+        val plan: InstallPlan,
+        val planJson: String,
+        val merged: MergedProfile,
+    ) : LoaderInstallReply
 
     /**
      * The core refused. [diagnostic] is the core's own string: it goes to the log
@@ -74,9 +85,12 @@ object LoaderInstall {
         }
         val plan = runCatching { CoreJson.parseInstallPlan(json) }
             .getOrElse { return LoaderInstallReply.Failed(null, it.message.orEmpty()) }
+        val planJson = runCatching { root.getJSONObject("plan").toString() }
+            .getOrElse { return LoaderInstallReply.Failed(null, it.message.orEmpty()) }
         val merged = root.optJSONObject("merged")
         return LoaderInstallReply.Ready(
             plan = plan,
+            planJson = planJson,
             merged = MergedProfile(
                 id = merged?.optString("id").orEmpty(),
                 versionDir = merged?.optString("versionDir").orEmpty(),
@@ -115,6 +129,9 @@ sealed interface LoaderInstallState {
     data class Downloading(val bytesDone: Long, val bytesTotal: Long) : LoaderInstallState
 
     data class Failed(val failure: LoaderFailure?, val diagnostic: String) : LoaderInstallState
+
+    /** The loader's profile could not be fetched: the connection, not the profile. */
+    data class Unreachable(val detail: String) : LoaderInstallState
 
     data class Installed(val merged: MergedProfile) : LoaderInstallState
 }

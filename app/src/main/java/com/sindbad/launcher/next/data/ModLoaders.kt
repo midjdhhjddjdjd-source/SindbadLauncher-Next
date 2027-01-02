@@ -11,10 +11,26 @@ import org.json.JSONObject
  * is a different job, and a picker that offered it would be offering something
  * this build cannot do.
  */
-enum class ModLoader(val id: String) {
-    Fabric("fabric"),
-    Quilt("quilt"),
-    NeoForge("neoforge"),
+enum class ModLoader(val id: String, val profileSource: ProfileSource) {
+    Fabric("fabric", ProfileSource.Remote),
+    Quilt("quilt", ProfileSource.Remote),
+    NeoForge("neoforge", ProfileSource.InstallerJar),
+}
+
+/**
+ * Where a loader publishes its version json.
+ *
+ * This is a property of the loader rather than a URL field with a null in it, so
+ * that a loader which delivers its profile differently drops in without a second
+ * code path: the picker asks each loader where its profile comes from and fetches
+ * it the way that loader says.
+ */
+enum class ProfileSource {
+    /** Served as JSON for a game version and a loader build. */
+    Remote,
+
+    /** Inside the installer jar, as `version.json`, and nowhere else. */
+    InstallerJar,
 }
 
 /** One build of a loader, as the loader's own list describes it. */
@@ -84,6 +100,32 @@ object LoaderCatalog {
         ModLoader.Quilt -> "https://meta.quiltmc.org/v3/versions/loader/$gameVersion"
         ModLoader.NeoForge -> NEOFORGE_VERSIONS
     }
+
+    /**
+     * Where a loader's own version json lives, for the builds the picker lists.
+     *
+     * Fabric and Quilt serve it as JSON per game version and per loader build. The
+     * profile's own id is `fabric-loader-<loaderVersion>-<gameVersion>`, the same
+     * id the core names, and that is the point: the app never derives it.
+     *
+     * NeoForge returns null, and the null is the finding: it publishes no profile
+     * JSON at its maven path, only `neoforge-<version>-installer.jar`, and the
+     * profile is `version.json` inside that jar. Reading it means unpacking the
+     * jar, which is a decision rather than a detail.
+     */
+    fun profileUrl(loader: ModLoader, gameVersion: String, loaderVersion: String): String? =
+        when (loader.profileSource) {
+            ProfileSource.Remote -> when (loader) {
+                ModLoader.Fabric ->
+                    "https://meta.fabricmc.net/v2/versions/loader/$gameVersion/$loaderVersion/profile/json"
+                ModLoader.Quilt ->
+                    "https://meta.quiltmc.org/v3/versions/loader/$gameVersion/$loaderVersion/profile/json"
+                ModLoader.NeoForge -> null
+            }
+            // The installer is a jar, not a profile: what it is fetched for is
+            // decided by LoaderProfile, and it is not a URL that returns json.
+            ProfileSource.InstallerJar -> null
+        }
 
     fun parse(loader: ModLoader, gameVersion: String, status: Int, body: String): LoaderList =
         when (loader) {

@@ -257,6 +257,10 @@
     <string name="loaders_unreachable_title">Couldn\'t reach the loader\'s list</string>
     <string name="loaders_unreachable_body">The connection dropped while asking for the builds. Nothing was installed.</string>
     <string name="loaders_retry">Try again</string>
+    <string name="loaders_install">Install this build</string>
+    <string name="loaders_profile_unreachable_title">Couldn\'t fetch the loader\'s profile</string>
+    <string name="loaders_profile_unreachable_body">The connection dropped while fetching the loader\'s profile. Nothing was installed.</string>
+    <string name="loaders_installed_not_pointed">The files are installed, and the instance still starts the game version itself. Pointing the instance at the loader needs the launch path to resolve the chain, which is not wired yet.</string>
     <string name="loaders_failure_profile_invalid">The loader\'s profile did not parse, or names no main class of its own. Nothing was installed.</string>
     <string name="loaders_failure_write_failed">The version file could not be written, so the instance is unchanged. Try again.</string>
     <string name="loaders_failure_unknown">The core refused the install without naming why. The details are in the report.</string>
@@ -268,8 +272,6 @@
     <string name="loaders_failure_no_build">This loader has no build for this game version.</string>
     <string name="loaders_failure_library">A library the loader needs has no download address, so the install would be incomplete. Nothing was installed.</string>
     <string name="loaders_failure_main_class">The loader\'s profile names a main class that is not on the classpath after the merge, so the game could not start.</string>
-    <string name="loaders_not_wired_title">Installing is not wired yet</string>
-    <string name="loaders_not_wired_body">This screen shows the builds that will be installed. The core\'s install step is not connected to the app yet, and nothing is installed from here.</string>
     <string name="loaders_selected">Chosen: %1$s</string>
     <string name="outcome_ok">The game drew a frame and exited cleanly</string>
     <string name="outcome_crashed">The game crashed after it started</string>
