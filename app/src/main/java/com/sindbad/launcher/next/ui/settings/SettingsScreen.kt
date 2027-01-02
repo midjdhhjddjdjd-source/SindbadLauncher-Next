@@ -65,6 +65,7 @@ fun SettingsScreen(
     store: InstanceStore,
     onOpenAccount: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenImport: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -115,6 +116,19 @@ fun SettingsScreen(
             // the build cannot keep, so the row only exists when it can.
             if (AuthConfig.isConfigured) {
                 SectionLabel(stringResource(R.string.account_title))
+                Panel(modifier = Modifier.clickable { onOpenImport() }) {
+                    Text(
+                        text = stringResource(R.string.import_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.import_row_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 Panel(modifier = Modifier.clickable { onOpenBackup() }) {
                     Text(
                         text = stringResource(R.string.backup_title),

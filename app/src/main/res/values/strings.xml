@@ -279,6 +279,17 @@
     <string name="servers_title">السيرفرات</string>
     <string name="backup_title">النسخ الاحتياطي</string>
     <string name="controls_title">أزرار التحكم</string>
+    <string name="import_title">استيراد من لانشر ثاني</string>
+    <string name="import_explain">اللانشرات الثانية تحفظ بياناتها في مجلد خاص فيها، وهذا التطبيق ما يقدر يوصل له بمسار. فاختر المجلد بنفسك، والتطبيق ينسخ اللي ما ينزل مرة ثانية: النسخ، والعوالم، والمودات، والإعدادات، والتخطيطات. وملفات اللعبة الكبيرة (libraries وassets) ما تنسخ لأنها تنزل من جديد.</string>
+    <string name="import_choose_folder">اختر مجلد اللانشر</string>
+    <string name="import_pick_version">أي نسخة تبي تجيبها؟</string>
+    <string name="import_working">ننسخ…</string>
+    <string name="import_done">انسخ: %1$s نسخة، %2$s عالم، %3$s ملف، %4$s تخطيط.</string>
+    <string name="import_skipped">ما انسخ %1$s: %2$s</string>
+    <string name="import_unreadable">ما قدرنا نقرا هذا المجلد. جرّب مجلد ثاني.</string>
+    <string name="import_no_versions">ما لقينا نسخة كاملة في هذا المجلد. لازم يكون فيه versions وملف jar وjson لكل نسخة.</string>
+    <string name="import_failed">ما قدرنا نكمل الاستيراد. جرّب مرة ثانية.</string>
+    <string name="import_row_body">انسخ نسخة وعوالم ومودات من لانشر ثاني.</string>
     <string name="controls_explain">التحكم نفسه يرسمه المحرّك، وهذا التطبيق ما يحدد شكله. هنا تحفظ ملفات التخطيط في مكان واحد، وتختار أي واحد يستخدمه هذا الإنستانس.</string>
     <string name="controls_import">أضف ملف تخطيط</string>
     <string name="controls_none">تحكم المحرّك الافتراضي</string>

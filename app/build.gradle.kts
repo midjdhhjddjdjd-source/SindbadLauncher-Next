@@ -115,6 +115,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
+    implementation(libs.documentfile)
     // The engine's own native libraries, vendored as AARs exactly as the 10.x line
     // vendored them: the same file, the same sha256 in binaries.sha256, unpacked by
     // Gradle into jni/<abi> so `libopenal.so` lands in the APK's native library dir.
