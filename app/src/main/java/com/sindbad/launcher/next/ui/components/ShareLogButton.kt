@@ -47,8 +47,11 @@ fun ShareLogButton(appContext: Context, logPath: String) {
                 if (text == file.readText()) {
                     file
                 } else {
-                    val copy = java.io.File(appContext.cacheDir, "log-redacted.txt")
-                    runCatching { copy.writeText(text) }.getOrNull() ?: file
+                    val copy = File(appContext.cacheDir, "log-redacted.txt")
+                    // runCatching{}.getOrNull() is Unit?, so `?: file` made this whole
+                    // expression Any and the FileProvider call below stopped compiling.
+                    // isSuccess says the same thing and keeps the type a File.
+                    if (runCatching { copy.writeText(text) }.isSuccess) copy else file
                 }
             }
             val authority = appContext.packageName + ".fileprovider"
