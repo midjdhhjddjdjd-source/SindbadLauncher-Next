@@ -71,3 +71,22 @@ saying it is ours and which of our classes does the real work.
 
 Their `game/sdl/` package is not in the branch: it needs `org.libsdl.app` from the SDL3
 AAR, and the SDL controller is its own feature line. It arrives with that, not here.
+
+## What blocks the APK on this branch
+
+Kotlin compiles; the APK does not, and the reason is one file: `CallbackBridge.java`
+imports `com.movtery.zalithlauncher.game.sdl` and `org.libsdl.app`, and their SDL glue
+(`org/libsdl/app/SDLActivity.java` and friends, which live in 10.8.11's own source, not an
+AAR) needs `androidx.appcompat`, `com.google.android.material` and their `ui.theme`
+package. That is the SDL controller feature line, not the window.
+
+Two ways to close it, and the choice is a scope decision:
+
+1. Add the three dependencies and port their SDL glue too. It is the SDL controller row in
+   the parity table arriving early.
+2. Guard the two SDL references in `CallbackBridge` (the direct-input enable path) until
+   that line lands. Two call sites, no behaviour change for anyone not using a gamepad.
+
+The preflight lives in their `ZLBridge.java` on this branch, because the load is there:
+`loadError` is set by a `Class.forName` check before `NativeLibraryLoader` runs. It is the
+one place our code sits inside their file, and it is marked as ours.

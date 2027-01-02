@@ -92,7 +92,23 @@ public final class ZLBridge {
     @Keep
     public static native String jObjectToString(Object object);
 
+    /**
+     * OURS, added to their file: what went wrong loading the window libraries, or null.
+     *
+     * Their JNI_OnLoad resolves Java classes by name and aborts the process when one is
+     * missing, which no try/catch can survive. Checking here turns that into a card that
+     * names the class. This is the one place our code sits inside their file, and it is
+     * here because the load is here.
+     */
+    public static String loadError;
+
     static {
+        try {
+            Class.forName("org.lwjgl.glfw.CallbackBridge", false, ZLBridge.class.getClassLoader());
+        } catch (Throwable missing) {
+            loadError = "org.lwjgl.glfw.CallbackBridge";
+        }
+        if (loadError != null) return;
         NativeLibraryLoader.loadExitHookLib();
         NativeLibraryLoader.loadPojavLib();
         NativeLibraryLoader.loadPojavAWTLib();
