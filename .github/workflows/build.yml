@@ -125,10 +125,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The native libraries look Java classes up by name, and a name that is on one
+      # side and not the other aborts the process inside JNI_OnLoad, where no Java
+      # try/catch helps. Two lists: the classes the APK must carry, and the classes the
+      # game JVM's classpath carries. Every deferred name prints the file and the JNIEnv
+      # that proves it, and the check fails if that file stops naming it.
+      - name: Check the classes the native side names
+        run: |
+          chmod +x scripts/check-native-classes.sh
+          scripts/check-native-classes.sh
+
       - name: Assemble the debug APK without the runtime packs
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug -Psindbad.abis=x86_64 -Ppack.mode=download
+
+      # The same list against the dex, because a class can be in the source tree and not
+      # in the build, and the dex is the claim that matters.
+      - name: Check the classes in the APK
+        run: scripts/check-native-classes.sh --apk app/build/outputs/apk/debug/app-x86_64-debug.apk
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
