@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import com.sindbad.launcher.next.R
+import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.LaunchProtocol
 
 /**
@@ -34,6 +35,7 @@ import com.sindbad.launcher.next.data.LaunchProtocol
 class GameActivity : ComponentActivity() {
 
     private lateinit var surface: GameSurfaceView
+    private var overlay: ControlOverlayView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val watchForEnd = object : Runnable {
         override fun run() {
@@ -66,14 +68,54 @@ class GameActivity : ComponentActivity() {
             return
         }
         surface = GameSurfaceView(this) { onSurfaceReady() }
-        setContentView(
+        // The surface and the control layer live in one container: the overlay is a sibling
+        // drawn on top, and it claims a touch only where one of its own controls is. The
+        // instance's layout is read here, in the game process, because the path is carried by
+        // the plan and this is the process that draws.
+        val container = android.widget.FrameLayout(this)
+        container.addView(
             surface,
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
+        overlay = ControlOverlayView(this)
+        container.addView(
+            overlay,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        setContentView(container)
+        attachControls()
         handler.postDelayed(watchForEnd, 500)
+    }
+
+    /**
+     * Reads the instance's control layout and puts it on the screen.
+     *
+     * A layout that cannot be read leaves the overlay claiming nothing, which is the game's own
+     * controls rather than a layer that swallows taps. The rectangles come from
+     * [ControlGeometry], the same numbers the hit test uses.
+     */
+    private fun attachControls() {
+        val overlay = overlay ?: return
+        val instanceId = intent?.getStringExtra(LaunchProtocol.EXTRA_INSTANCE) ?: return
+        val config = runCatching { InstanceStore(this@GameActivity).config(instanceId) }.getOrNull()
+        val layoutPath = config?.optJSONObject("settings")?.optString("controlLayout")
+        val loaded = ControlLayoutFile.load(layoutPath)
+        if (loaded !is LayoutLoad.Loaded) return
+        val metrics = resources.displayMetrics
+        val plan = ControlOverlayPlan.of(
+            loaded,
+            metrics.widthPixels,
+            metrics.heightPixels,
+            metrics.density,
+        )
+        overlay.rects = plan.rects
+        overlay.claimsTouch = plan::claims
     }
 
     private fun onSurfaceReady() {

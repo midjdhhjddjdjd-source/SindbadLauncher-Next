@@ -1,6 +1,10 @@
 package com.sindbad.launcher.next.game
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.widget.FrameLayout
 import com.movtery.layer_controller.layout.ControlLayout
@@ -53,6 +57,42 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     var claimsTouch: (Float, Float) -> Boolean = { _, _ -> false }
 
+    /**
+     * The rectangles this layer draws, from the same geometry the hit test uses.
+     *
+     * Drawing from [ControlGeometry] rather than from the layout engine's composables is
+     * deliberate for now: the numbers that place a control and the numbers that accept a touch
+     * are then the same numbers, which is the failure this whole layer exists to avoid. Styles,
+     * text and the joystick's own rendering come next, from the engine.
+     */
+    var rects: List<ControlGeometry.Rect> = emptyList()
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val fill = Paint().apply {
+        color = Color.argb(90, 255, 255, 255)
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+    private val edge = Paint().apply {
+        color = Color.argb(140, 255, 255, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        isAntiAlias = true
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val box = RectF()
+        for (rect in rects) {
+            box.set(rect.left, rect.top, rect.right, rect.bottom)
+            canvas.drawRoundRect(box, 12f, 12f, fill)
+            canvas.drawRoundRect(box, 12f, 12f, edge)
+        }
+    }
+
     init {
         isClickable = false
         isFocusable = false
@@ -67,4 +107,39 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
 
     override fun onTouchEvent(event: MotionEvent): Boolean =
         claimsTouch(event.x, event.y) && super.onTouchEvent(event)
+}
+
+/**
+ * What the overlay should draw and claim for a layout, decided away from the view.
+ *
+ * The view itself cannot be tested without a device, so the decision it acts on lives here:
+ * a layout that could be read becomes rectangles, and a layout that could not becomes none.
+ * Nothing else is a valid state - a layer that draws nothing must claim nothing, or it is the
+ * layer that swallows taps for a whole release, which is the bug this port exists to not
+ * repeat.
+ */
+data class ControlOverlayPlan(val rects: List<ControlGeometry.Rect>) {
+
+    fun claims(x: Float, y: Float): Boolean = ControlGeometry.claims(rects, x, y)
+
+    companion object {
+        /**
+         * The plan for [loaded] on a screen of [screenWidth] x [screenHeight] pixels.
+         *
+         * A refusal yields an empty plan rather than an exception or a default layout: the
+         * person gets the game's own controls, and the reason is already carried in the
+         * refusal for whoever asks.
+         */
+        fun of(
+            loaded: LayoutLoad,
+            screenWidth: Int,
+            screenHeight: Int,
+            density: Float = 1f,
+        ): ControlOverlayPlan = when (loaded) {
+            is LayoutLoad.Loaded -> ControlOverlayPlan(
+                ControlGeometry.rectsOf(loaded.layout, screenWidth, screenHeight, density)
+            )
+            is LayoutLoad.Refused -> ControlOverlayPlan(emptyList())
+        }
+    }
 }
