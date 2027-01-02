@@ -155,7 +155,10 @@ class LaunchService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
         if (result.kind == LaunchResult.Kind.FINISHED) {
-            LaunchAttempt.clear(this)
+            // The outcome goes into the record before it is archived: it is what says
+            // whether this renderer got as far as a frame, and the renderer decision
+            // reads it on the next launch.
+            LaunchAttempt.finish(this, result.outcome)
         }
         runCatching { LaunchProtocol.writeResult(this, instance, result) }
             .onFailure { error -> Log.e(TAG, "could not write the result: ${error.message}") }

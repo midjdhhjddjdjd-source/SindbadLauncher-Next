@@ -36,6 +36,9 @@ import com.sindbad.launcher.next.data.ControlLayouts
 import com.sindbad.launcher.next.data.ExportResult
 import com.sindbad.launcher.next.data.InstanceExport
 import com.sindbad.launcher.next.data.InstanceStore
+import com.sindbad.launcher.next.data.LaunchAttempt
+import com.sindbad.launcher.next.data.RendererDecision
+import com.sindbad.launcher.next.data.RendererPolicy
 import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.FailureCard
 import com.sindbad.launcher.next.ui.components.OpenFolderButton
@@ -111,6 +114,7 @@ fun InstanceSettingsScreen(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri -> uri?.let { exportTo(it) } }
     var renderers by remember { mutableStateOf<List<RendererOption>>(emptyList()) }
+    var attempts by remember { mutableStateOf<List<LaunchAttempt>>(emptyList()) }
     var ram by remember { mutableStateOf<Int?>(null) }
     var renderer by remember { mutableStateOf("") }
     var graphicsApi by remember { mutableStateOf("auto") }
@@ -152,6 +156,10 @@ fun InstanceSettingsScreen(
             renderers = catalog
             deviceRamMb = deviceRam
             config = stored
+        }
+        attempts = withContext(Dispatchers.IO) {
+            runCatching { LaunchAttempt.history(appContext).filter { it.instance == instanceId } }
+                .getOrDefault(emptyList())
         }
         loaded.onFailure { failure ->
             error = failure.message ?: failure.toString()
@@ -281,6 +289,32 @@ fun InstanceSettingsScreen(
                         label = { Text(option.name) },
                     )
                 }
+            }
+
+            // What the launcher decided, in words. There is no switch here on
+            // purpose: 10.8.11 made the person work out that the renderer was the
+            // cause and change the setting by hand, and this row is the launcher
+            // doing that from the attempt records instead.
+            val decision = RendererPolicy.decide(
+                chosen = renderer,
+                catalog = renderers.map { it.id },
+                attempts = attempts,
+            )
+            when {
+                decision.switched -> Text(
+                    text = stringResource(
+                        R.string.settings_renderer_switched,
+                        decision.switchedFrom.orEmpty(),
+                        decision.rendererId,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                decision.reason == RendererDecision.Reason.NO_ALTERNATIVE -> Text(
+                    text = stringResource(R.string.settings_renderer_no_alternative, renderer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Text(

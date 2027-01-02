@@ -27,10 +27,21 @@ data class LaunchAttempt(
     val step: String,
     val at: Long,
     val reason: String?,
+    /**
+     * The renderer this attempt ran on. Null on records written before schema 2,
+     * which is why the renderer decision ignores them rather than guessing.
+     */
+    val renderer: String? = null,
+    /** How the launch ended, when it ended with a result. Null means it never came back. */
+    val outcome: String? = null,
 ) {
     companion object {
 
-        const val SCHEMA = 1
+        /**
+         * 2 added the renderer and the outcome. A schema 1 record still reads: both
+         * fields are absent, and an absent renderer is not a renderer that failed.
+         */
+        const val SCHEMA = 2
 
         private const val TAG = "SindbadLaunch"
 
@@ -47,8 +58,18 @@ data class LaunchAttempt(
          * the first one's evidence, which meant a person could not show what
          * happened last time without reproducing it.
          */
-        fun begin(context: Context, instance: String, step: String) {
-            runCatching { log(context).begin(instance, step) }
+        fun begin(context: Context, instance: String, step: String, renderer: String? = null) {
+            runCatching { log(context).begin(instance, step, renderer) }
+                .onFailure { error -> Log.w(TAG, "could not keep the attempt record: ${error.message}") }
+        }
+
+        /**
+         * The launch came back with a result: write how it ended into the record and
+         * keep it. This is what makes the renderer decision possible at all, because
+         * the outcome is the only thing that says a renderer did not work here.
+         */
+        fun finish(context: Context, outcome: String?) {
+            runCatching { log(context).finish(outcome) }
                 .onFailure { error -> Log.w(TAG, "could not keep the attempt record: ${error.message}") }
         }
 
@@ -111,9 +132,9 @@ class AttemptLog(private val root: File) {
 
     private val kept: File get() = File(root, "attempts")
 
-    fun begin(instance: String, step: String) {
+    fun begin(instance: String, step: String, renderer: String? = null) {
         archive()
-        record(instance, stageName = null, step = step)
+        record(instance, stageName = null, step = step, renderer = renderer)
     }
 
     fun record(
@@ -121,8 +142,17 @@ class AttemptLog(private val root: File) {
         stageName: String?,
         step: String,
         reason: String? = null,
+        renderer: String? = null,
         at: Long = System.currentTimeMillis(),
     ) {
+        // Every stage rewrites this file, so a field written once at begin has to
+        // survive the stages that do not know it. The renderer is written at begin
+        // and nowhere else; without this it would be gone by the second stage, and
+        // the renderer decision would read a record with no renderer in it.
+        val previous = runCatching { JSONObject(live.readText()) }.getOrNull()
+        val keptRenderer = renderer ?: previous?.let {
+            if (it.isNull("renderer")) null else it.optString("renderer").ifBlank { null }
+        }
         val json = JSONObject()
             .put("schema", LaunchAttempt.SCHEMA)
             .put("instance", instance)
@@ -130,6 +160,7 @@ class AttemptLog(private val root: File) {
             .put("step", step)
             .put("at", at)
             .put("reason", reason ?: JSONObject.NULL)
+            .put("renderer", keptRenderer ?: JSONObject.NULL)
         live.parentFile?.mkdirs()
         live.writeText(json.toString())
     }
@@ -152,6 +183,22 @@ class AttemptLog(private val root: File) {
             .sortedByDescending { it.name }
             .drop(LaunchAttempt.KEPT)
             .forEach { runCatching { it.delete() } }
+    }
+
+    /**
+     * Adds the outcome to the live record and keeps it. A record that is not there is
+     * not an error: the launch may have been refused before it began.
+     */
+    fun finish(outcome: String?) {
+        if (!live.isFile) return
+        if (!outcome.isNullOrBlank()) {
+            val json = runCatching { JSONObject(live.readText()) }.getOrNull()
+            if (json != null) {
+                json.put("outcome", outcome)
+                runCatching { live.writeText(json.toString()) }
+            }
+        }
+        clear()
     }
 
     fun clear() {
@@ -183,6 +230,8 @@ class AttemptLog(private val root: File) {
             step = text("step"),
             at = json.optLong("at", 0L),
             reason = text("reason").ifBlank { null },
+            renderer = text("renderer").ifBlank { null },
+            outcome = text("outcome").ifBlank { null },
         )
     }
 }

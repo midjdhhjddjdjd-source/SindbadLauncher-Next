@@ -209,12 +209,28 @@ class LaunchPlanner(
         account: AccountFields,
     ): JSONObject {
         val settings = config?.optJSONObject("settings")
-        // The renderer is the instance's, chosen on its settings screen. The
-        // fallback is only for a config that predates it. The player name is not
-        // read here any more: who is playing comes from the account decision, and
-        // reading it in two places is how a signed-in launch ends up with the
-        // offline name.
-        val rendererId = settings?.optString("renderer")?.takeIf { it.isNotBlank() } ?: "ltw"
+        // The player name is not read here any more: who is playing comes from the
+        // account decision, and reading it in two places is how a signed-in launch
+        // ends up with the offline name.
+        //
+        // Renderer and render scale come in three levels: the instance's own value,
+        // then the launcher default from Settings, then the built-in one. Both go
+        // through LauncherDefaults so the order cannot be reversed in one place and
+        // not the other. The instance's render scale travels as its own key further
+        // down; globalResolutionRatio is the launcher-level fallback under it.
+        val defaults = runCatching { Preferences(context).launcherDefaults() }
+            .getOrDefault(LauncherDefaults())
+        val chosenRenderer = LauncherDefaults.rendererFor(settings?.optString("renderer"), defaults)
+        // Then the decision: a renderer that already failed to draw a frame on this
+        // device is not tried again while another one has no such record. The
+        // instance's setting is untouched; what changes is which renderer this launch
+        // starts on, and the settings screen says so in words.
+        val rendererId = runCatching {
+            val catalog = store.renderers().map { it.id }
+            val attempts = LaunchAttempt.history(context)
+                .filter { it.instance == instanceId }
+            RendererPolicy.decide(chosenRenderer, catalog, attempts).rendererId
+        }.getOrDefault(chosenRenderer)
         val gameDir = store.gameDir(instanceId)
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
@@ -228,10 +244,7 @@ class LaunchPlanner(
             .put("deviceTotalRamMb", store.deviceRamMb())
             .put("screenWidth", screenWidth)
             .put("screenHeight", screenHeight)
-            // The launcher-wide default, from the config the first run wrote, rather
-            // than a number baked in here. A weak device's 80% profile is the reason
-            // the value exists at all, and hardcoding 100 made it impossible to apply.
-            .put("globalResolutionRatio", globalResolutionRatio())
+            .put("globalResolutionRatio", LauncherDefaults.ratioFor(null, defaults))
             .put("assetsDir", File(gameDir, "assets").path)
             .put("nativesDir", File(gameDir, "natives/$instanceId").path)
             .put("lwjglNativesDir", File(gameDir, "lwjgl").path)

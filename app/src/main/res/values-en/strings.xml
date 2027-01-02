@@ -373,4 +373,11 @@
     <string name="silent_launch_body">The process is alive, but no frame arrived from it in %1$s seconds. The renderer may be stuck, or the game may be waiting for something it never got.</string>
     <string name="silent_launch_stop">Stop the launch</string>
     <string name="silent_launch_title">The game is running and has not drawn</string>
+    <string name="settings_defaults_title">Launcher defaults</string>
+    <string name="settings_defaults_body">What every new instance starts with. A setting on the instance itself always wins.</string>
+    <string name="settings_defaults_ram">Default memory</string>
+    <string name="settings_defaults_renderer">Default renderer</string>
+    <string name="settings_defaults_ratio">Default render scale</string>
+    <string name="settings_renderer_switched">Starts on {1}: {0} did not draw a frame in the previous attempt.</string>
+    <string name="settings_renderer_no_alternative">{0} did not draw a frame in the previous attempt, and no other renderer here has avoided that.</string>
 </resources>

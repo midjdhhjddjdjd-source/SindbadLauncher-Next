@@ -38,7 +38,9 @@ State MutableState SnapshotStateList CoroutineScope Job Dispatchers
 
 DECL = re.compile(r"\b(?:data\s+|sealed\s+|abstract\s+|open\s+|inner\s+|enum\s+|annotation\s+|value\s+|fun\s+)*"
                   r"(?:class|interface|object|typealias)\s+([A-Z]\w*)")
-ANNOT = re.compile(r":\s*([A-Z]\w*)")
+# A colon that is part of the elvis operator is not a type annotation. Without the
+# lookbehind, `x ?: SOME_CONSTANT` was reported as a name this file cannot see.
+ANNOT = re.compile(r"(?<!\?):\s*([A-Z]\w*)")
 IMPORT = re.compile(r"^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?", re.M)
 PACKAGE = re.compile(r"^\s*package\s+([\w.]+)", re.M)
 QUALIFIED = re.compile(r"\b([A-Z]\w*)\s*\.\s*([A-Z]\w*)")
