@@ -237,6 +237,14 @@
     <string name="launch_refused_title">This build cannot start a launch yet</string>
     <string name="launch_refused_body">The plan is fine, and nothing in your setup is wrong. What this build is missing:</string>
     <string name="launch_refused_note">This is a gap in the app, not in your device or the game.</string>
+    <string name="launch_account_expired_title">The sign-in expired</string>
+    <string name="launch_account_expired_body">Microsoft sign-ins are renewed every so often, and this time the renewal was refused. Your account is fine, and nothing on this phone changed. The game did not start, because starting it without you would have put the wrong name on the server.</string>
+    <string name="launch_account_expired_action">Sign in again</string>
+    <string name="launch_account_expired_note">Once you have signed in, start the launch again. Nothing else needs setting up.</string>
+    <string name="launch_account_unreachable_title">Couldn\'t reach Microsoft</string>
+    <string name="launch_account_unreachable_body">Your account is fine and there is nothing to sign in again. The connection dropped while renewing the sign-in, so the game did not start.</string>
+    <string name="launch_account_unreachable_action">Try again</string>
+    <string name="launch_account_unreachable_note">If this keeps happening on a good connection, send the report and we will look.</string>
     <string name="outcome_ok">The game drew a frame and exited cleanly</string>
     <string name="outcome_crashed">The game crashed after it started</string>
     <string name="outcome_died">The launch stopped before drawing a frame</string>
