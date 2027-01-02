@@ -78,6 +78,21 @@ scripts/build-rust.sh                 # يبني libsindbad_core.so لكل مع�
 cargo test --manifest-path rust/Cargo.toml
 ```
 
+## النسخ، وليش نسخة اللودر تنحفظ مرتين
+
+ملف نسخة اللودر يرث من نسخة اللعبة اللي بُني عليها (`inheritsFrom`). السلسلة هذه تتعامل
+معها حاجتين في مكانين مختلفين، والخلط بينهم أسهل غلطة هنا:
+
+- **على القرص**: `versions/<id>/<id>.json` هو الملف زي ما اللودر نشره، مع `id` جديد و
+  `inheritsFrom` يسمّي النسخة الأم. الشخص يقدر يفتحه ويشوف على أيش مبني، والدمج لاحقًا يلقى
+  السلسلة اللي يحتاجها.
+- **في خطة التشغيل**: المانيفست يكون **مدمج**: `merge(parent, child)` تجمع المكتبات ومكتبة
+  الابن تحل مكان الأم، والوسائط تنضاف والأم أولًا، وmain class يجي من الابن وإلا من الأم.
+  الخطة ما فيها `inheritsFrom`، لأن المحرك بيدوّر على أب ما يقدر يشوفه.
+
+يعني الدمج يصير وقت التثبيت، ما يصير وقت بناء الخطة. وتثبيت اللودر يرجع نفس شكل
+`DownloadPlan` اللي تثبيت النسخة العادية يرجعه، فيصير الاستكمال والتحقق من الهاش بنفس الطريقة.
+
 ## الهيكل
 
 | المسار | إيش فيه |
@@ -173,6 +188,23 @@ scripts/build-rust.sh
 ./gradlew :app:assembleDebug
 cargo test --manifest-path rust/Cargo.toml
 ```
+
+## Versions, and why a loader version is stored twice
+
+A mod loader's version JSON inherits from the game version it was built for
+(`inheritsFrom`). Two things happen to that chain, in two different places, and mixing
+them up is the easiest mistake to make here:
+
+- **On disk**, `versions/<id>/<id>.json` is the profile as the loader published it, with
+  its `id` rewritten and `inheritsFrom` naming the base version. A person can open it and
+  see what it was built on, and a later re-merge has the chain it needs.
+- **In the launch plan**, the manifest is the *merged* result: `merge(parent, child)` unions
+  the libraries with the child replacing its own, appends arguments parent-first, and takes
+  the child's main class with the parent's as the fallback. The plan carries no
+  `inheritsFrom`, because the engine would otherwise go looking for a parent it cannot see.
+
+So the merge happens at install time, never at plan time. A loader install returns the same
+`DownloadPlan` shape a vanilla install returns, so resume and hashing behave the same way.
 
 ## Licence
 
