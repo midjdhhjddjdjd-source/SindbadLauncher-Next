@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,6 +60,7 @@ fun InstanceSettingsScreen(
     store: InstanceStore,
     instanceId: String,
     onBack: () -> Unit,
+    onOpenLoaders: () -> Unit,
 ) {
     val appContext = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -429,6 +431,16 @@ fun InstanceSettingsScreen(
                 },
             ) {
                 Text(stringResource(R.string.save))
+            }
+            // Loaders are their own screen because choosing one is a different
+            // decision from tuning this instance: it changes what gets installed.
+            OutlinedButton(
+                onClick = onOpenLoaders,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.loaders_title))
             }
         }
         }
