@@ -80,6 +80,10 @@
     <string name="account_code_title">Enter this code at microsoft.com/link</string>
     <string name="account_code_body">Open the link on any phone or computer, sign in, and type the code. This screen finishes by itself when you do.</string>
     <string name="account_code_waiting">Waiting for you to finish on the other device…</string>
+    <string name="account_code_lifetime">The code lasts about %1$s minutes. If it runs out, ask for a new one.</string>
+    <string name="account_code_new">Get a new code</string>
+    <string name="account_unavailable_title">Accounts are not available in this build</string>
+    <string name="account_unavailable_body">This build cannot sign in to a Microsoft account. Offline play is unaffected.</string>
     <string name="account_code_expired">The code expired before it was used. Start again for a new one.</string>
     <string name="account_signed_in_as">Signed in as</string>
     <string name="account_stored_here">The sign-in is kept on this phone, encrypted with a key that cannot be copied off it. Signing out removes it from this phone only.</string>

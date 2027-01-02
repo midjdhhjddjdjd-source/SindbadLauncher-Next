@@ -86,6 +86,10 @@
     <string name="account_code_title">اكتب هذا الكود في microsoft.com/link</string>
     <string name="account_code_body">افتح الرابط من أي جوال أو كمبيوتر، سجّل دخول، واكتب الكود. هذي الشاشة تكمّل لحالها بعدها.</string>
     <string name="account_code_waiting">ننتظرك تخلص من الجهاز الثاني…</string>
+    <string name="account_code_lifetime">الكود يعيش حوالي %1$s دقيقة. إذا خلص، اطلب واحد جديد.</string>
+    <string name="account_code_new">اطلب كود جديد</string>
+    <string name="account_unavailable_title">الحسابات مو متاحة في هذا البناء</string>
+    <string name="account_unavailable_body">هذا البناء ما يقدر يسجّل دخول بحساب مايكروسوفت. اللعب بدون حساب يشتغل عادي.</string>
     <string name="account_code_expired">انتهى وقت الكود قبل ما ينستخدم. ابدأ من جديد ويطلع لك كود ثاني.</string>
     <string name="account_signed_in_as">مسجّل دخول باسم</string>
     <string name="account_stored_here">الدخول محفوظ على هذا الجوال، مشفّر بمفتاح ما يننسخ منه. تسجيل الخروج يشيله من هذا الجوال بس.</string>

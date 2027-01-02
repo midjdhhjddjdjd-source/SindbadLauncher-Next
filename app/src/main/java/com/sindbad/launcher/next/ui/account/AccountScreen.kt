@@ -58,6 +58,7 @@ fun AccountScreen(
     var code by remember { mutableStateOf<MicrosoftAuth.DeviceCode?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var pollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         token = withContext(Dispatchers.IO) { store.load() }
@@ -65,12 +66,16 @@ fun AccountScreen(
 
     fun startSignIn() {
         if (!AuthConfig.isConfigured) {
-            message = appContext.getString(R.string.account_no_client_id)
+            // A person should never be shown the app's own configuration. The
+            // sentence exists for a log, where a developer will look.
+            android.util.Log.w("SindbadAccount", appContext.getString(R.string.account_no_client_id))
             return
         }
+        // Asking for a new code replaces the old poll rather than running beside it.
+        pollJob?.cancel()
         busy = true
         message = null
-        scope.launch {
+        pollJob = scope.launch {
             val auth = MicrosoftAuth(AuthConfig.CLIENT_ID)
             when (val started = withContext(Dispatchers.IO) { auth.requestDeviceCode() }) {
                 is MicrosoftAuth.Result.ShowCode -> {
@@ -200,6 +205,37 @@ fun AccountScreen(
                         text = stringResource(R.string.account_code_waiting),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    // A code dies after about fifteen minutes, and a screen that
+                    // waits without saying so is waiting for nothing.
+                    Text(
+                        text = stringResource(
+                            R.string.account_code_lifetime,
+                            ltrNumber("${shownCode.expiresInSeconds / 60}"),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = { startSignIn() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SindbadDimens.TouchTarget),
+                    ) {
+                        Text(stringResource(R.string.account_code_new))
+                    }
+                }
+
+                !AuthConfig.isConfigured -> Panel {
+                    Text(
+                        text = stringResource(R.string.account_unavailable_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.account_unavailable_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
