@@ -83,7 +83,21 @@ changed inside the merge.
    never loads it, narrow `RuntimeAbi.CHECKED_DIRECTORIES` to the libraries the launch actually
    loads and the emulator run is authorised; if it does, the refusal stands until that one file is
    replaced, which is a pack release action (pinned sha256) and Main's call.
-2. Merge **bundle 75**, then **bundle 76** (`/downloads/sindbad-next-76-97fac517.bundle`: row 35's
+2. **The queue is five deep and merging it comes first** (Main's order): 75, 76, 77, 78, 79, none
+   compiled or tested yet. Paths: 75 `/downloads/sindbad-next-75-13f95644.bundle` (frame rule
+   narrowed, 3 GB profile), 76 `.../sindbad-next-76-97fac517.bundle` (row 35 low-memory slot, row 32
+   crash parsing), 77 `.../sindbad-next-77-0b660b3e.bundle` (GPU probe, recommendation names only
+   renderers that can draw), 78 `.../sindbad-next-78-ea554267.bundle` (row 22 part one, file
+   manager operations with containment and restorable trash), 79 `.../sindbad-next-79-35e63d80.bundle`
+   (row 22 part two plus two containment holes). Merge in order, run the app tests after each, and
+   for 76/77 read from the built APK which renderers it can actually offer.
+3. **Pack rebuild, after the emulator run, as a NEW asset**: `bin-x86_64.tar.xz` for jre25 carries
+   an AArch64 `lib/libawt_xawt.so`. Replace it in place and 10.8.11, which pins that archive's
+   sha256, would refuse the runtime it used to install - a worse bug than the one being fixed. New
+   asset name, new pin in `RuntimePacks`, old asset untouched; verify every other digest and that
+   the arm64 archive is byte-identical before publishing.
+
+   Then **bundle 75**, then **bundle 76** (`/downloads/sindbad-next-76-97fac517.bundle`: row 35's
    low-memory renderer slot and row 32's crash report parsing). For 76, check which renderers the
    built APK can actually offer before accepting a default that names ltw - ltw cannot draw yet,
    and defaulting a 3 GB phone to it is worse than no recommendation. Row 32 moves to present in

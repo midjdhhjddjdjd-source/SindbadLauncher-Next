@@ -16,11 +16,19 @@ import java.io.IOException
  * which the per-ABI archive does not override. Reading the ELF header of what actually landed is
  * the only check that covers it.
  *
- * What is checked, and why only this: the directories the runtime's own loader resolves from -
- * `lib/`, `lib/server/`, `lib/jli/` and `bin/`, each at the top level and not walked further. A
- * per-architecture subtree that exists under another name is never loaded by this runtime, and
- * refusing on it would refuse devices that work. That is the failure mode a strict check has to
- * avoid, since the phone this ships to is arm64.
+ * What is checked: the libraries a launch actually opens, by name, in `lib/`, `lib/server/` and
+ * `lib/jli/`. Not every `.so` in the tree, and not a per-architecture subtree that exists under
+ * another name. Two reasons, both learned the hard way:
+ *
+ *  - the jre25 x86_64 archive carries an AArch64 `lib/libawt_xawt.so`, and no launch path opens
+ *    it: the plan's own named libraries are libawt and libawt_headless, and the X11 backend is
+ *    not used by the cacio toolkit this launcher starts. Refusing on it would refuse an x86_64
+ *    emulator that works.
+ *  - a wrong-arch library outside this set is the sweep's business: the executor records a
+ *    skipped library and the run goes on (LaunchPlanExecutor, "Recorded, not fatal").
+ *
+ * A check that refuses on a file nothing loads is a check that refuses working devices, which is
+ * the one failure mode this must not have.
  */
 object RuntimeAbi {
 
@@ -41,8 +49,30 @@ object RuntimeAbi {
         else -> null
     }
 
-    /** The directories whose libraries this runtime loads, top level only. */
-    val CHECKED_DIRECTORIES = listOf("lib", "lib/server", "lib/jli", "bin")
+    /** The directories the runtime's own loader resolves from, top level only. */
+    val CHECKED_DIRECTORIES = listOf("lib", "lib/server", "lib/jli")
+
+    /**
+     * The libraries a launch opens, by name.
+     *
+     * From the plan's named list (`sindbad-plan`, the `libawt`/`libawt_headless` pair among them)
+     * plus the runtime's own loader libraries. `libawt_xawt.so` is deliberately absent: it is the
+     * X11 backend, this launcher starts AWT through cacio, and the jre25 x86_64 archive's copy of
+     * it is an AArch64 binary that nothing opens.
+     */
+    val LOADED_LIBRARIES = setOf(
+        "libjli.so",
+        "libjvm.so",
+        "libjava.so",
+        "libverify.so",
+        "libfreetype.so",
+        "libnet.so",
+        "libnio.so",
+        "libzip.so",
+        "libinstrument.so",
+        "libawt.so",
+        "libawt_headless.so",
+    )
 
     /**
      * The ELF `e_machine` of [file], or null when it is not an ELF file.
@@ -78,8 +108,9 @@ object RuntimeAbi {
         for (directory in CHECKED_DIRECTORIES) {
             val dir = File(root, directory)
             if (!dir.isDirectory) continue
-            val libraries = dir.listFiles { file -> file.isFile && file.name.endsWith(".so") }
-                ?: continue
+            val libraries = dir.listFiles { file ->
+                file.isFile && file.name in LOADED_LIBRARIES
+            } ?: continue
             for (library in libraries.sortedBy { it.name }) {
                 val machine = machineOf(library) ?: continue
                 if (machine == expected) continue

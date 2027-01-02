@@ -79,14 +79,24 @@ class RuntimeAbiTest {
     }
 
     @Test
-    fun `an x86_64 device with an arm64 library refuses, naming the file and both architectures`() {
+    fun `an arm64 libawt_xawt beside working libraries is not a refusal`() {
+        // The jre25 x86_64 archive ships exactly this: an AArch64 lib/libawt_xawt.so that no
+        // launch path opens, because this launcher starts AWT through cacio and not the X11
+        // backend. Refusing on it would refuse an x86_64 device that works.
         elf("lib/libjvm.so", 62)
         elf("lib/libawt_xawt.so", 183)
+        assertNull(RuntimeAbi.mismatch(root, "x86_64"))
+    }
+
+    @Test
+    fun `an x86_64 device with an arm64 library it loads refuses, naming the file and both architectures`() {
+        elf("lib/libjvm.so", 62)
+        elf("lib/libawt.so", 183)
         val problem = RuntimeAbi.mismatch(root, "x86_64")
-        assertEquals("lib/libawt_xawt.so is AArch64 where this device is x86_64", problem)
+        assertEquals("lib/libawt.so is AArch64 where this device is x86_64", problem)
         val thrown = runCatching { RuntimeAbi.requireUsable(root, "x86_64") }.exceptionOrNull()
         assertTrue("expected a refusal, got $thrown", thrown is java.io.IOException)
-        assertTrue(thrown!!.message!!.contains("lib/libawt_xawt.so is AArch64"))
+        assertTrue(thrown!!.message!!.contains("lib/libawt.so is AArch64"))
         assertTrue(thrown.message!!.contains("x86_64"))
     }
 
