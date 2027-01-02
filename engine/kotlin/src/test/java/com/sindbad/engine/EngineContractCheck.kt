@@ -537,7 +537,7 @@ fun main() {
     // recorded in the registry's comment, with the libraries each would need.
     check(
         "the registry offers exactly the renderers this build can start",
-        RendererRegistry.ALL.map { it.id }.toSet() == setOf("ltw", "mobileglues")
+        RendererRegistry.ALL.map { it.id }.toSet() == setOf("ltw")
     )
     check("ids are unique", RendererRegistry.ALL.map { it.id }.toSet().size == RendererRegistry.ALL.size)
     check(
