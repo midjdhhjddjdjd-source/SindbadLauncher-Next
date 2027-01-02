@@ -26,6 +26,7 @@ import com.sindbad.launcher.next.data.InstanceStore
 import com.sindbad.launcher.next.data.LoaderBuild
 import com.sindbad.launcher.next.data.LoaderCatalog
 import com.sindbad.launcher.next.data.LoaderFailure
+import com.sindbad.launcher.next.data.LoaderInstallState
 import com.sindbad.launcher.next.data.LoaderList
 import com.sindbad.launcher.next.data.MinecraftNet
 import com.sindbad.launcher.next.data.ModLoader
@@ -60,6 +61,7 @@ fun LoaderScreen(
     var loader by remember { mutableStateOf(ModLoader.Fabric) }
     var list by remember { mutableStateOf<LoaderList?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
+    var installState by remember { mutableStateOf<LoaderInstallState>(LoaderInstallState.Chosen) }
     var attempt by remember { mutableStateOf(0) }
 
     LaunchedEffect(instanceId) {
@@ -168,7 +170,10 @@ fun LoaderScreen(
                         BuildRow(
                             build = build,
                             chosen = build.version == chosen,
-                            onClick = { chosen = build.version },
+                            onClick = {
+                                chosen = build.version
+                                installState = LoaderInstallState.Chosen
+                            },
                         )
                     }
                     item {
@@ -183,18 +188,7 @@ fun LoaderScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
-                            // Not a disabled button and not a dead one: a state
-                            // that says what this screen does and does not do.
-                            Text(
-                                text = stringResource(R.string.loaders_not_wired_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(R.string.loaders_not_wired_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            LoaderInstallPanel(state = installState)
                         }
                     }
                 }
@@ -235,12 +229,17 @@ private fun BuildRow(build: LoaderBuild, chosen: Boolean, onClick: () -> Unit) {
  * when the install step is connected.
  */
 @Composable
-fun LoaderFailureCard(failure: LoaderFailure) {
+fun LoaderFailureCard(failure: LoaderFailure?) {
     val body = when (failure) {
         LoaderFailure.ParentNotInstalled -> R.string.loaders_failure_parent
         LoaderFailure.NoBuildForThisVersion -> R.string.loaders_failure_no_build
+        LoaderFailure.ProfileInvalid -> R.string.loaders_failure_profile_invalid
         LoaderFailure.LibraryWithoutUrl -> R.string.loaders_failure_library
         LoaderFailure.MissingMainClass -> R.string.loaders_failure_main_class
+        LoaderFailure.WriteFailed -> R.string.loaders_failure_write_failed
+        // A kind this app does not know is not guessed at: the sentence says so,
+        // and the core's own words go to the report instead.
+        null -> R.string.loaders_failure_unknown
     }
     Panel {
         Text(
@@ -255,3 +254,63 @@ fun LoaderFailureCard(failure: LoaderFailure) {
         )
     }
 }
+
+/**
+ * The install's state, as the screen reports it once the call is switched on.
+ *
+ * Today the only state a person can reach is [LoaderInstallState.Chosen], and it
+ * says plainly that installing is not wired yet. The others are written now so
+ * that connecting the call changes the state and not the screen: the download
+ * states are fed by the same downloader a vanilla install uses, because the core
+ * returns the same plan shape on purpose.
+ */
+@Composable
+private fun LoaderInstallPanel(state: LoaderInstallState) {
+    when (state) {
+        LoaderInstallState.Chosen -> {
+            Text(
+                text = stringResource(R.string.loaders_not_wired_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.loaders_not_wired_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        LoaderInstallState.Building -> Text(
+            text = stringResource(R.string.loaders_install_building),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        is LoaderInstallState.Downloading -> Text(
+            text = stringResource(
+                R.string.loaders_install_downloading,
+                ltrNumber(formatBytes(state.bytesDone)),
+                ltrNumber(formatBytes(state.bytesTotal)),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        is LoaderInstallState.Failed -> LoaderFailureCard(state.failure)
+
+        is LoaderInstallState.Installed -> Text(
+            text = stringResource(
+                R.string.loaders_install_done,
+                ltrNumber(state.merged.id),
+                ltrNumber(state.merged.versionDir),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** Bytes as a person reads them, through the core's own formatter. */
+private fun formatBytes(bytes: Long): String =
+    runCatching { com.sindbad.launcher.next.core.RustCore.nativeFormatBytes(bytes) }
+        .getOrElse { bytes.toString() }

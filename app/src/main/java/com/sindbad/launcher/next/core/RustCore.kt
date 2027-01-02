@@ -30,6 +30,14 @@ object RustCore {
 
     external fun nativeLaunchPlan(versionJson: String, contextJson: String): String
 
+    /**
+     * The loader install: the loader's profile and the installed base version in,
+     * the same download plan shape out. Declared here because the contract is
+     * fixed; nothing calls it until the build side's worked example lands, so a
+     * build that does not yet export the symbol is unaffected.
+     */
+    external fun nativeLoaderInstallPlan(requestJson: String): String
+
     external fun nativeSessionBegin(planJson: String): String
 
     external fun nativeSessionAddBytes(session: Long, taskId: String, bytes: Long): String
