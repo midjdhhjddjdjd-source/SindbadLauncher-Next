@@ -14,8 +14,8 @@ Three verdicts, and only three:
   list that is the same as absent, and it is written that way.
 - **absent** - nothing in the rewrite does it.
 
-Last true: 2 January 2027, at bundle 69. Of the 51 rows: **17 present, 13 partial,
-21 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
+Last true: 2 January 2027, at commit 6c4d3068. Of the 51 rows: **17 present, 14 partial,
+20 absent**. "Present" and "partial" are the only verdicts a person can use; the count is
 of rows, not of work, and it moves only in the commit that moves the row.
 
 | # | Feature | Where it lives in 10.8.11 | Rewrite |
@@ -46,7 +46,7 @@ of rows, not of work, and it moves only in the commit that moves the row.
 | 24 | Import from Pojav and FCL | `ImportScreen` | absent |
 | 25 | Coop: room-code play with friends | `game/coop`, `CoopScreen` | absent |
 | 26 | Multiplayer screen and mod compatibility check | `MultiplayerScreen`, `CoopCompatibility` | absent |
-| 27 | Control layouts, editor, style cabinet | `ControlEditorActivity`, `game/control`, `StyleCabinet` | absent |
+| 27 | Control layouts, editor, style cabinet | `ControlEditorActivity`, `game/control`, `StyleCabinet` | partial: the overlay reads an instance's layout, draws its controls from the same geometry the hit test uses, and turns a claimed touch into the bridge's cursor-press-release with the surface's own scale. No editor, no style cabinet, and nobody has seen it on a screen |
 | 28 | SDL direct gamepad | `game/sdl/DirectGamepad`, `GamepadSettingsScreen` | absent (the native SDL bridge ships, nothing drives it) |
 | 29 | Touch controller support | `game/support/touch_controller` | absent |
 | 30 | Screen recording | `game/recorder` | absent |
@@ -74,12 +74,13 @@ of rows, not of work, and it moves only in the commit that moves the row.
 
 ## What this adds up to
 
-Thirteen rows are present: versions and install, runtimes, instances, per-instance RAM
-and render size, the log and its share, settings, launch notifications, the two pack
-managers, the launch history, and Arabic with RTL. Eleven are partial, and the ones a
-person meets first are the renderer row, the offline name, and the launcher-wide RAM and
-renderer defaults. Twenty-seven are absent, and the biggest of them are accounts, mods and
-loaders, control layouts, and the import work that pack import started.
+17 rows are present: versions and install, runtimes, instances, per-instance RAM and
+render size, mods, loaders for three of the five families, resource and shader packs, the server
+list, backup and restore, the launch history, the log and its share, settings, launch
+notifications, and Arabic with RTL. 14 are partial, and the ones a person meets first are
+the renderer row, the offline name, the launcher-wide RAM and renderer defaults, and control
+layouts. 20 are absent, and the biggest of them are accounts beyond offline, the file
+manager, modpack and launcher imports, screen recording and the plugin system.
 
 The three that would break a workflow today, and are counted absent above:
 Play always started the first instance until bundle 44 fixed it, there is no way to reach
