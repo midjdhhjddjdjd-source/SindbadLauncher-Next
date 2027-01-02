@@ -61,6 +61,7 @@ fun InstanceSettingsScreen(
     instanceId: String,
     onBack: () -> Unit,
     onOpenLoaders: () -> Unit,
+    onOpenMods: () -> Unit,
 ) {
     val appContext = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -441,6 +442,17 @@ fun InstanceSettingsScreen(
                     .heightIn(min = SindbadDimens.TouchTarget),
             ) {
                 Text(stringResource(R.string.loaders_title))
+            }
+            // The mods folder is one row away from the loader that makes it mean
+            // something, which is the order a person thinks in: install a loader,
+            // then add mods to it.
+            OutlinedButton(
+                onClick = onOpenMods,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SindbadDimens.TouchTarget),
+            ) {
+                Text(stringResource(R.string.mods_title))
             }
         }
         }
