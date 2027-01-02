@@ -12,7 +12,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LIBS="$ROOT/app/src/main/jniLibs"
+# SINDBAD_JNI_LIBS points this at another directory with the same <abi>/<file> layout,
+# which is how it is run against a built APK: unpack lib/ and pass the directory. Checking
+# the source tree and checking the artifact are different claims.
+LIBS="${SINDBAD_JNI_LIBS:-$ROOT/app/src/main/jniLibs}"
 
 find_readelf() {
     local ndk="${ANDROID_NDK_HOME:-}"
