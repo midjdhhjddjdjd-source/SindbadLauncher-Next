@@ -654,6 +654,8 @@ pub struct PlanInputs {
     /// The app's cache directory, which becomes TMPDIR. Android has no /tmp, and
     /// java.io.tmpdir defaults to it: anything that extracts to a temp file fails
     /// with a message about the file rather than about the missing directory.
+    /// The address quick play joins, from the instance config. One launch only.
+    pub quick_play: Option<String>,
     pub tmp_dir: Option<String>,
     /// The app's files directory, which becomes HOME. Java resolves user.home from
     /// it, and 10.8.11 sets it for the same reason.
@@ -1100,6 +1102,7 @@ mod tests {
             global_resolution_ratio: 100,
             java_runtime_override: None,
             native_library_dir: "/data/app/lib/x86_64".to_string(),
+            quick_play: None,
             tmp_dir: Some("/data/app/cache".to_string()),
             home_dir: Some("/data/app/files".to_string()),
             resolution_ratio: None,
@@ -1463,6 +1466,7 @@ mod dlopen_tests {
             global_resolution_ratio: 100,
             java_runtime_override: None,
             native_library_dir: "/data/app/lib/x86_64".to_string(),
+            quick_play: None,
             tmp_dir: Some("/data/app/cache".to_string()),
             home_dir: Some("/data/app/files".to_string()),
             resolution_ratio: None,

@@ -61,6 +61,17 @@ pub enum LibraryKind {
     Native,
 }
 
+/// The `quickPlay` block a version manifest carries: which of the two quick-play entries the
+/// game accepts as an argument. Both default to false, because a version that says nothing
+/// here is one where the flag has to be the older `--server`/`--port` pair.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickPlaySupport {
+    #[serde(rename = "isQuickPlaySingleplayer", default)]
+    pub singleplayer: bool,
+    #[serde(rename = "isQuickPlayMultiplayer", default)]
+    pub multiplayer: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolvedLibrary {
     pub name: String,
@@ -161,6 +172,10 @@ pub struct VersionJson {
     pub minecraft_arguments: Option<String>,
     #[serde(rename = "javaVersion", default, skip_serializing_if = "Option::is_none")]
     pub java_version: Option<JavaVersion>,
+    /// What this version's own quick play can do. A loader profile carries none, and a
+    /// version without it is one the game cannot be told to join a server directly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quick_play: Option<QuickPlaySupport>,
     #[serde(rename = "inheritsFrom", default, skip_serializing_if = "Option::is_none")]
     pub inherits_from: Option<String>,
     #[serde(rename = "releaseTime", default, skip_serializing_if = "Option::is_none")]
@@ -271,6 +286,7 @@ pub fn merge(parent: &VersionJson, child: &VersionJson) -> VersionJson {
             .clone()
             .or_else(|| parent.java_version.clone()),
         inherits_from: None,
+        quick_play: None,
         release_time: child
             .release_time
             .clone()

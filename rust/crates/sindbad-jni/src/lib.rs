@@ -200,6 +200,8 @@ struct PlanRequest {
     /// class, which says nothing about a path.
     #[serde(default, alias = "versionDirName")]
     version_dir_name: Option<String>,
+    #[serde(default)]
+    quick_play: Option<String>,
 }
 
 fn default_arch() -> String {
@@ -226,6 +228,7 @@ pub fn install_plan(version_json: &str, request_json: &str, asset_index_json: &s
         PlanRequest {
             arch: default_arch(),
             version_dir_name: None,
+            quick_play: None,
         }
     } else {
         match serde_json::from_str(request_json) {
@@ -1060,6 +1063,9 @@ struct PlanInputsJson {
     /// Where the app's libraries live, for the renderer's EGL and GL paths.
     #[serde(default)]
     native_library_dir: String,
+    /// The address quick play joins, from the instance config. One launch only.
+    #[serde(default)]
+    quick_play: Option<String>,
     /// The app's cache directory: TMPDIR. Android has no /tmp.
     #[serde(default)]
     tmp_dir: Option<String>,
@@ -1206,6 +1212,7 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         screen_height: inputs.screen_height,
         global_resolution_ratio: inputs.global_resolution_ratio,
         java_runtime_override: inputs.java_runtime_override,
+        quick_play: inputs.quick_play.clone(),
         native_library_dir: inputs.native_library_dir,
         tmp_dir: inputs.tmp_dir,
         home_dir: inputs.home_dir,
@@ -1285,6 +1292,9 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
             height: plan_inputs.screen_height,
             clientid: String::new(),
             xuid: String::new(),
+            // Quick play comes from the instance config, which the app clears at the
+            // handover so it lasts exactly one launch.
+            quick_play: plan_inputs.quick_play.clone(),
             // The instance's own arguments reach the JVM and the game here. They
             // are stored as one line each, which is how a person types them, and
             // split on whitespace: a quoted argument with a space in it is not

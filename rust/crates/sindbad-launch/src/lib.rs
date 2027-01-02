@@ -58,6 +58,10 @@ pub struct LaunchContext {
     pub extra_jvm_args: Vec<String>,
     #[serde(default)]
     pub extra_game_args: Vec<String>,
+    /// The address to join straight away, as the server list wrote it. One launch only: the
+    /// app clears it at the handover, so a later Play does not silently rejoin a server.
+    #[serde(default)]
+    pub quick_play: Option<String>,
 }
 
 fn default_launcher_name() -> String {
@@ -81,6 +85,46 @@ impl LaunchPlan {
         argv.push(self.main_class.clone());
         argv.extend(self.game_args.iter().cloned());
         argv
+    }
+}
+
+/// The port a server address means when it names none.
+const DEFAULT_PORT: u16 = 25565;
+
+/// Split `host`, `host:port`, `[v6]` or `[v6]:port` the way the game's own connect field does.
+///
+/// Returns None for anything the game could not split: an empty host, a bracketed address
+/// with no closing bracket, a port that is not a number, or a bare IPv6 with several colons,
+/// which is the case a person hits by pasting an address without its brackets.
+fn parse_server_address(address: &str) -> Option<(String, Option<u16>)> {
+    let address = address.trim();
+    if address.is_empty() {
+        return None;
+    }
+    if let Some(rest) = address.strip_prefix('[') {
+        let (host, tail) = rest.split_once(']')?;
+        if host.is_empty() {
+            return None;
+        }
+        return match tail {
+            "" => Some((host.to_string(), None)),
+            tail => {
+                let port = tail.strip_prefix(':')?;
+                Some((host.to_string(), Some(port.parse().ok()?)))
+            }
+        };
+    }
+    match address.matches(':').count() {
+        0 => Some((address.to_string(), None)),
+        1 => {
+            let (host, port) = address.rsplit_once(':')?;
+            if host.is_empty() {
+                return None;
+            }
+            Some((host.to_string(), Some(port.parse().ok()?)))
+        }
+        // Several colons and no brackets: an IPv6 literal the game cannot split either.
+        _ => None,
     }
 }
 
@@ -183,6 +227,34 @@ pub fn build(
         .iter()
         .map(|argument| substitute(argument, &vars))
         .collect();
+    // Quick play, before the instance's own extra arguments so a person's own `--server`
+    // still wins if they set one. The flag depends on what the version says it accepts: a
+    // version that declares quick play multiplayer gets `--quickPlayMultiplayer`, and
+    // anything else gets the older pair, which every version understands. 10.8.11 does the
+    // same in LaunchArgs.addQuickPlayServer.
+    if let Some(address) = ctx.quick_play.as_deref().filter(|value| !value.trim().is_empty()) {
+        match parse_server_address(address) {
+            Some((host, port)) => {
+                let port = port.unwrap_or(DEFAULT_PORT);
+                if version
+                    .quick_play
+                    .as_ref()
+                    .is_some_and(|support| support.multiplayer)
+                {
+                    game_args.push("--quickPlayMultiplayer".to_string());
+                    game_args.push(format!("{host}:{port}"));
+                } else {
+                    game_args.push("--server".to_string());
+                    game_args.push(host);
+                    game_args.push("--port".to_string());
+                    game_args.push(port.to_string());
+                }
+            }
+            // An address the game could not split is not a launch to refuse: the person
+            // gets the game, without the join, which is what 10.8.11 does too.
+            None => {}
+        }
+    }
     for extra in &ctx.extra_game_args {
         if !game_args.contains(extra) {
             game_args.push(extra.clone());
@@ -238,6 +310,7 @@ mod tests {
             xuid: "xuid".to_string(),
             extra_jvm_args: vec!["-Dfile.encoding=UTF-8".to_string()],
             extra_game_args: Vec::new(),
+            quick_play: None,
         }
     }
 
@@ -287,6 +360,39 @@ mod tests {
             build(&version, &context(), &RuleContext::android("aarch64")).unwrap_err(),
             LaunchError::MissingMainClass
         );
+    }
+
+    /// Quick play: the flag depends on what the version says it accepts, and an address the
+    /// game could not split produces no arguments at all rather than a broken one.
+    #[test]
+    fn quick_play_becomes_the_flag_the_version_accepts() {
+        let mut ctx = context();
+        ctx.quick_play = Some("play.example.net:25566".to_string());
+
+        // A version that declares quick play multiplayer gets the modern flag.
+        let mut version = VersionJson::parse(VERSION).unwrap();
+        version.quick_play = Some(sindbad_manifest::version::QuickPlaySupport {
+            singleplayer: false,
+            multiplayer: true,
+        });
+        let plan = build(&version, &ctx, &RuleContext::android("aarch64")).unwrap();
+        let joined = plan.game_args.join(" ");
+        assert!(joined.contains("--quickPlayMultiplayer play.example.net:25566"), "{joined}");
+
+        // One that does not gets the pair every version understands, with the default port.
+        ctx.quick_play = Some("play.example.net".to_string());
+        version.quick_play = None;
+        let plan = build(&version, &ctx, &RuleContext::android("aarch64")).unwrap();
+        let joined = plan.game_args.join(" ");
+        assert!(joined.contains("--server play.example.net --port 25565"), "{joined}");
+
+        // An address with several colons and no brackets is one the game cannot split
+        // either, so the launch goes ahead without the join.
+        ctx.quick_play = Some("2606:4700::1111".to_string());
+        let plan = build(&version, &ctx, &RuleContext::android("aarch64")).unwrap();
+        let joined = plan.game_args.join(" ");
+        assert!(!joined.contains("--server"), "{joined}");
+        assert!(!joined.contains("--quickPlayMultiplayer"), "{joined}");
     }
 
     #[test]
