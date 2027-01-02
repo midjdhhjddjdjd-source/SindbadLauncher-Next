@@ -89,7 +89,9 @@ changed inside the merge.
    crash parsing), 77 `.../sindbad-next-77-0b660b3e.bundle` (GPU probe, recommendation names only
    renderers that can draw), 78 `.../sindbad-next-78-ea554267.bundle` (row 22 part one, file
    manager operations with containment and restorable trash), 79 `.../sindbad-next-79-35e63d80.bundle`
-   (row 22 part two plus two containment holes). Merge in order, run the app tests after each, and
+   (row 22 part two plus two containment holes), 80 `.../sindbad-next-80-d6fbd3a6.bundle` (row 22 part
+   three, the text editor with an atomic save and the file's own line endings and BOM). The queue is
+   closed at six; the app side stands down until a merge result is reported. Merge in order, run the app tests after each, and
    for 76/77 read from the built APK which renderers it can actually offer.
 3. **Pack rebuild, after the emulator run, as a NEW asset**: `bin-x86_64.tar.xz` for jre25 carries
    an AArch64 `lib/libawt_xawt.so`. Replace it in place and 10.8.11, which pins that archive's
