@@ -1747,15 +1747,8 @@ pub const RENDERERS: &[RendererSpec] = &[
         wrapped_egl: "libEGL.so",
         gles_major: 3,
     },
-    RendererSpec {
-        id: "mobileglues",
-        name: "MobileGlues",
-        gl_library: "libmobileglues.so",
-        egl_library: "libmobileglues.so",
-        graphics_apis: &["default", "opengl", "default_opengl", "auto"],
-        wrapped_egl: "libmobileglues.so",
-        gles_major: 3,
-    },
+    // MobileGlues is absent on purpose: the APK does not carry libmobileglues.so, and a
+    // renderer this list offers is one the launcher promises it can start.
 ];
 
 pub fn renderer_spec(id: &str) -> Option<&'static RendererSpec> {

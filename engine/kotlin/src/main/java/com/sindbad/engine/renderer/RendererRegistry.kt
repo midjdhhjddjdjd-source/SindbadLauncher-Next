@@ -51,8 +51,12 @@ object RendererRegistry {
     val ALL: List<RendererInfo> = listOf(
         // old id: 3f6a1c2e-8b47-4d95-9a10-6c2f5e7b8d31
         RendererInfo("ltw", "LTW", "libglxshim.so", "libltw.so"),
+        // MobileGlues is not here, and that is deliberate: its libraries are not shipped in
+        // this APK (app/src/main/jniLibs has no libmobileglues.so), and vendoring another
+        // renderer binary is an explicit decision nobody has taken. An entry here would be a
+        // renderer a person can choose and cannot start. It comes back the day the library
+        // ships, and scripts/check-renderer-libraries.sh is what makes that safe to forget.
         // old id: acaf8100-bbaf-4d68-b30d-38bf42fcd640
-        RendererInfo("mobileglues", "MobileGlues", "libmobileglues.so", "libmobileglues.so"),
     )
 
     /**
