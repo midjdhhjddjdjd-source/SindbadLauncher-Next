@@ -85,6 +85,27 @@ object LoaderCatalog {
         ModLoader.NeoForge -> NEOFORGE_VERSIONS
     }
 
+    /**
+     * Where a loader's own version json lives, for the builds the picker lists.
+     *
+     * Fabric and Quilt serve it as JSON per game version and per loader build. The
+     * profile's own id is `fabric-loader-<loaderVersion>-<gameVersion>`, the same
+     * id the core names, and that is the point: the app never derives it.
+     *
+     * NeoForge returns null, and the null is the finding: it publishes no profile
+     * JSON at its maven path, only `neoforge-<version>-installer.jar`, and the
+     * profile is `version.json` inside that jar. Reading it means unpacking the
+     * jar, which is a decision rather than a detail.
+     */
+    fun profileUrl(loader: ModLoader, gameVersion: String, loaderVersion: String): String? =
+        when (loader) {
+            ModLoader.Fabric ->
+                "https://meta.fabricmc.net/v2/versions/loader/$gameVersion/$loaderVersion/profile/json"
+            ModLoader.Quilt ->
+                "https://meta.quiltmc.org/v3/versions/loader/$gameVersion/$loaderVersion/profile/json"
+            ModLoader.NeoForge -> null
+        }
+
     fun parse(loader: ModLoader, gameVersion: String, status: Int, body: String): LoaderList =
         when (loader) {
             ModLoader.Fabric -> parseFabric(status, body)
