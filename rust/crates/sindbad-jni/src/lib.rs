@@ -422,6 +422,11 @@ pub fn launch_plan(version_json: &str, context_json: &str) -> String {
         Ok(context) => context,
         Err(error) => return error_reply(&format!("invalid launch context: {error}")),
     };
+    let versions_dir = std::path::Path::new(&context.game_dir).join("versions");
+    let version = match resolve_chain(version, &versions_dir) {
+        Ok(version) => version,
+        Err((kind, message)) => return error_reply_kind(kind, &message),
+    };
     let rule_ctx = RuleContext::android(&default_arch());
     match sindbad_launch::build(&version, &context, &rule_ctx) {
         Ok(plan) => serde_json::json!({
@@ -1107,6 +1112,49 @@ struct PlanInputsJson {
 ///
 /// A refusal is a reply, not a panic: the caller shows the reason, which is how a
 /// missing runtime or a broken manifest reaches the user instead of a dead launch.
+/// Follow `inheritsFrom` to the parent's installed version and merge, so the plan always
+/// carries the finished manifest.
+///
+/// The stored version json keeps its chain for a person to read; the engine cannot resolve
+/// a parent, so the plan must not carry one. Without this, an instance repointed at a loader
+/// version would launch a profile with none of the base version's libraries: a working launch
+/// turned into a broken one by a single field.
+///
+/// Bounded at eight links, because a chain that loops would otherwise hang a launch, and
+/// refused by name when a parent is missing, because that is a person who deleted something.
+fn resolve_chain(version: VersionJson, versions_dir: &std::path::Path) -> Result<VersionJson, (&'static str, String)> {
+    let mut current = version;
+    let mut depth = 0;
+    while let Some(parent_id) = current.inherits_from.clone() {
+        depth += 1;
+        if depth > 8 {
+            return Err((
+                "parent_missing",
+                format!("the inheritsFrom chain from {} is deeper than eight links", current.id),
+            ));
+        }
+        let path = versions_dir.join(&parent_id).join(format!("{parent_id}.json"));
+        let text = std::fs::read_to_string(&path).map_err(|error| {
+            (
+                "parent_missing",
+                format!("the parent version {parent_id} is not installed at {}: {error}", path.display()),
+            )
+        })?;
+        let parent = VersionJson::parse(&text).map_err(|error| {
+            (
+                "parent_invalid",
+                format!("the parent version {parent_id} did not parse: {error}"),
+            )
+        })?;
+        // merge() clears the chain on its result, so carry the parent's own link forward:
+        // a loader profile's parent may itself inherit from something.
+        let grandparent = parent.inherits_from.clone();
+        current = sindbad_manifest::merge(&parent, &current);
+        current.inherits_from = grandparent;
+    }
+    Ok(current)
+}
+
 pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str) -> String {
     let target: sindbad_instance::LaunchTarget = match serde_json::from_str(target_json) {
         Ok(target) => target,
@@ -1115,6 +1163,14 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
     let version = match sindbad_manifest::VersionJson::parse(version_json) {
         Ok(version) => version,
         Err(error) => return error_reply(&error.to_string()),
+    };
+    // The chain is resolved against the instance's own versions folder, so a version that
+    // inherits from a parent is planned as the finished thing and the engine never sees a
+    // parent it cannot look up.
+    let versions_dir = std::path::Path::new(&target.game_home).join("versions");
+    let version = match resolve_chain(version, &versions_dir) {
+        Ok(version) => version,
+        Err((kind, message)) => return error_reply_kind(kind, &message),
     };
     let inputs: PlanInputsJson = match serde_json::from_str(inputs_json) {
         Ok(inputs) => inputs,
@@ -1439,6 +1495,45 @@ mod runtime_bridge_tests {
         let written: serde_json::Value = serde_json::from_str(&fs::read_to_string(&stored).unwrap()).unwrap();
         assert_eq!(written["inheritsFrom"], "26.4.1");
         assert_eq!(written["id"], "fabric-loader-0.16.5-26.4.1");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_version_that_inherits_is_planned_as_the_merged_thing() {
+        let root = temp_dir("chainmerge");
+        let versions = root.join("versions");
+        fs::create_dir_all(versions.join("26.4.1")).unwrap();
+        fs::write(versions.join("26.4.1/26.4.1.json"), PARENT_VERSION).unwrap();
+        let child = serde_json::json!({
+            "id": "fabric-loader-0.20.1-26.4.1",
+            "inheritsFrom": "26.4.1",
+            "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+            "libraries": [{"name": "net.fabricmc:fabric-loader:0.20.1", "downloads": {"artifact": {"path": "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar", "url": "https://maven.fabricmc.net/fabric-loader-0.20.1.jar", "sha1": "dd", "size": 100}}}]
+        })
+        .to_string();
+
+        let merged = resolve_chain(VersionJson::parse(&child).unwrap(), &versions).unwrap();
+        // the parent's client jar and the loader's library, and no chain left behind
+        assert_eq!(merged.libraries.len(), 2, "{:?}", merged.libraries.iter().map(|l| &l.name).collect::<Vec<_>>());
+        assert!(merged.inherits_from.is_none());
+        assert_eq!(
+            merged.main_class.as_deref(),
+            Some("net.fabricmc.loader.impl.launch.knot.KnotClient")
+        );
+        // the parent's client download survives the merge, which is what a launch needs
+        assert!(merged.downloads.as_ref().and_then(|d| d.client.as_ref()).is_some());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_missing_parent_is_refused_by_name() {
+        let root = temp_dir("chainmissing");
+        let versions = root.join("versions");
+        fs::create_dir_all(&versions).unwrap();
+        let child = r#"{"id":"x","inheritsFrom":"26.4.1","mainClass":"a.B"}"#;
+        let error = resolve_chain(VersionJson::parse(child).unwrap(), &versions).unwrap_err();
+        assert_eq!(error.0, "parent_missing");
+        assert!(error.1.contains("26.4.1"), "{}", error.1);
         fs::remove_dir_all(&root).unwrap();
     }
 
