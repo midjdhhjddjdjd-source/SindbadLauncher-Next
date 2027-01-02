@@ -65,8 +65,11 @@ class LauncherImport(private val stagingDir: File) {
         if (!tree.isDirectory()) return false
         val names = tree.children().map { it.name.lowercase() }
         // versions/ is what a Minecraft folder always has; the rest are the signs of
-        // one somebody has played in.
-        return "versions" in names || "mods" in names || "saves" in names || "options.txt" in names
+        // one somebody has played in. control_layouts is here because it is a folder this
+        // importer reads: a person who shares only their layouts picks a folder that has
+        // nothing else in it, and refusing it as "not a game folder" would be wrong.
+        return "versions" in names || "mods" in names || "saves" in names ||
+            "options.txt" in names || "control_layouts" in names
     }
 
     /** The versions in a picked folder that are complete enough to be imported. */
@@ -131,7 +134,7 @@ class LauncherImport(private val stagingDir: File) {
 
         folder.children().firstOrNull { it.name.equals("saves", ignoreCase = true) }
             ?.children()
-            ?.filter { it.isDirectory }
+            ?.filter { it.isDirectory() }
             ?.forEach { world ->
                 onProgress(world.name)
                 val target = File(gameDir, "saves/${world.name}")

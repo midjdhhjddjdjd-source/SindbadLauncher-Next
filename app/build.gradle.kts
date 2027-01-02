@@ -86,6 +86,23 @@ android {
     sourceSets["main"].jniLibs.srcDir(layout.projectDirectory.dir("src/main/jniLibs"))
 }
 
+// Every `System.loadLibrary("x")` in the app must have a libx.so to load, per ABI, in
+// jniLibs or in a vendored AAR's jni/ set. This has reached a device four times as a name
+// with no counterpart on the other side, so it runs as part of the build rather than as a
+// script somebody remembers to invoke.
+val checkLoadLibrary by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Fails when a System.loadLibrary name has no library to load."
+    commandLine("bash", rootProject.file("scripts/check-load-library.sh").path)
+    // The daemon's environment is not the shell's: `unzip` lives on a PATH Gradle may not
+    // have inherited, and a missing tool reads exactly like a missing library.
+    environment("PATH", System.getenv("PATH") ?: "/usr/local/bin:/usr/bin:/bin")
+}
+
+tasks.named("preBuild") {
+    dependsOn(checkLoadLibrary)
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

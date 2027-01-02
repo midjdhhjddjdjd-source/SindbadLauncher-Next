@@ -111,7 +111,6 @@ public final class ZLBridge {
         if (loadError == null) {
             try {
                 NativeLibraryLoader.loadExitHookLib();
-                NativeLibraryLoader.loadPojavLib();
                 NativeLibraryLoader.loadPojavAWTLib();
             } catch (Throwable failed) {
                 // A failed load here is an ExceptionInInitializerError everywhere else,

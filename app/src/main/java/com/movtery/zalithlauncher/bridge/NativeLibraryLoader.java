@@ -27,11 +27,11 @@ package com.movtery.zalithlauncher.bridge;
  * launch died on a name.
  */
 public class NativeLibraryLoader {
-    public static void loadPojavLib() {
-        // 10.8.11's pojavexec hosted the JVM and the EGL bridge; in this build that job is
-        // libmojoexec.so, which is the library the plan hands the wrapped EGL to.
-        System.loadLibrary("mojoexec");
-    }
+    // loadPojavLib is gone rather than renamed. 10.8.11's pojavexec hosted the JVM and the
+    // bridge; no library in this build exports its JNI symbols (libmojoexec.so exports only
+    // Java_git_artdeell_mojoexec_MojoExec_*), so loading anything under that name would move
+    // the failure from the load to the first call, which is harder to read and not a fix.
+    // The natives the callers need are in libsindbad_window.so, which ZLBridge loads first.
 
     public static void loadExitHookLib() {
         System.loadLibrary("sindbad_exithook");

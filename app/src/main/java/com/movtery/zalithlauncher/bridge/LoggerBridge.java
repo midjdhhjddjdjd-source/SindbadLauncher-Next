@@ -54,6 +54,5 @@ public final class LoggerBridge {
     }
 
     static {
-        NativeLibraryLoader.loadPojavLib();
     }
 }

@@ -555,7 +555,6 @@ public class CallbackBridge {
     private static native ByteBuffer nativeCreateGamepadAxisBuffer();
 
     static {
-        NativeLibraryLoader.loadPojavLib();
         sGamepadButtonBuffer = nativeCreateGamepadButtonBuffer();
         sGamepadAxisBuffer = nativeCreateGamepadAxisBuffer().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
     }

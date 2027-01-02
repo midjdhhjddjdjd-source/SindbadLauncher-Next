@@ -29,7 +29,7 @@ class ExportRoundTripTest {
     @Before
     fun setUp() {
         root = File(System.getProperty("java.io.tmpdir"), "export-${System.nanoTime()}")
-        instanceDir = File(root, "survival")
+        instanceDir = File(root, "survival").apply { mkdirs() }
         gameDir = File(instanceDir, "minecraft")
         layoutsDir = File(root, "controls").apply { mkdirs() }
         stagingDir = File(root, "staging")

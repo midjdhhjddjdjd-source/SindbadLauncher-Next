@@ -71,7 +71,9 @@ object InstanceExport {
 
                 val versionDir = File(File(gameDir, "versions"), versionId)
                 if (!versionDir.isDirectory) {
-                    return ExportResult.Failed("versions/$versionId is not there to export")
+                    // return@runCatching, not return: a plain return leaves this function
+                    // before the cleanup below, and the staging file stays on disk.
+                    return@runCatching ExportResult.Failed("versions/$versionId is not there to export")
                 }
                 add(versionDir, gameDir, "")
 
@@ -104,7 +106,7 @@ object InstanceExport {
             // Read it back before handing it over: an export the import would refuse
             // is worse than no export at all.
             val verified = verify(staging, versionId)
-            if (verified != null) return ExportResult.Failed(verified)
+            if (verified != null) return@runCatching ExportResult.Failed(verified)
 
             staging.inputStream().use { it.copyTo(out) }
             ExportResult.Done(files, bytes)

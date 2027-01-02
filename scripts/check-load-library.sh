@@ -42,7 +42,11 @@ missing=0
 for abi in "${ABIS[@]}"; do
     for name in "${NAMES[@]}"; do
         found=0
-        [[ -f "$LIBS/$abi/lib$name.so" ]] && found=1
+        # An `if`, not `[[ ]] && ...`: a false test under `set -e` ends the script, which
+        # made this check report one ABI at random instead of every name it could not find.
+        if [[ -f "$LIBS/$abi/lib$name.so" ]]; then
+            found=1
+        fi
         # A vendored AAR's jni/ set is packaged into lib/<abi>/ too, so it counts.
         for aar in "$ROOT"/app/libs/*.aar; do
             [[ -f "$aar" ]] || continue
