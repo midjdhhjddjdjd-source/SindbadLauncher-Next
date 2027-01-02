@@ -263,6 +263,12 @@
     <string name="loaders_unreachable_title">ما وصلنا لقائمة المود لودر</string>
     <string name="loaders_unreachable_body">الاتصال وقف وإحنا نطلب الإصدارات. ما انثبّت شي.</string>
     <string name="loaders_retry">جرّب مرة ثانية</string>
+    <string name="loaders_failure_profile_invalid">بروفايل المود لودر ما انقرأ، أو ما يسمّي كلاس رئيسي خاص فيه. ما انثبّت شي.</string>
+    <string name="loaders_failure_write_failed">ما قدرنا نكتب ملف النسخة، فالإنستانس ما تغيّر. جرّب مرة ثانية.</string>
+    <string name="loaders_failure_unknown">الـcore رفض التثبيت بدون ما يسمّي السبب. التفاصيل في التقرير.</string>
+    <string name="loaders_install_building">نجهّز خطة التثبيت…</string>
+    <string name="loaders_install_downloading">ننزّل %1$s من %2$s</string>
+    <string name="loaders_install_done">انثبّت %1$s على %2$s</string>
     <string name="loaders_failure_title">ما قدرنا نثبّت المود لودر</string>
     <string name="loaders_failure_parent">نسخة اللعبة الأساسية مو مثبتة، فما في شي يبني عليه المود لودر. ثبّت نسخة اللعبة أول، وبعدها المود لودر.</string>
     <string name="loaders_failure_no_build">هذا المود لودر ما عنده إصدار لنسخة اللعبة هذي.</string>

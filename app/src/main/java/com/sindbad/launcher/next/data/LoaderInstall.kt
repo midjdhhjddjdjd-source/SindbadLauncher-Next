@@ -1,0 +1,120 @@
+package com.sindbad.launcher.next.data
+
+import com.sindbad.launcher.next.core.CoreJson
+import com.sindbad.launcher.next.core.InstallPlan
+import org.json.JSONObject
+
+/**
+ * The request the core's loader install takes, and how to read what comes back.
+ *
+ * The division of labour is the same as a vanilla install: the app fetches the
+ * profile, because the app is what already fetched the version json and the asset
+ * index, and the core decides. This file is the seam, and it is the only place
+ * that knows the wire names.
+ */
+data class LoaderInstallRequest(
+    val arch: String,
+    val instanceRoot: String,
+    val loader: ModLoader,
+    val loaderVersion: String,
+    val baseVersionId: String,
+    /** The loader's version json exactly as the service served it. */
+    val profileJson: String,
+    /** The installed base version's own json, from versions/<id>/<id>.json. */
+    val parentVersionJson: String,
+    /** Empty string means no asset index yet, which the core treats as none. */
+    val assetIndexJson: String,
+) {
+    fun toJson(): String = JSONObject()
+        .put("arch", arch)
+        .put("instanceRoot", instanceRoot)
+        .put("loaderId", loader.id)
+        .put("loaderVersion", loaderVersion)
+        .put("baseVersionId", baseVersionId)
+        .put("profileJson", profileJson)
+        .put("parentVersionJson", parentVersionJson)
+        .put("assetIndexJson", assetIndexJson)
+        .toString()
+}
+
+/** What the merge produced, so a screen can say what it made rather than "done". */
+data class MergedProfile(
+    val id: String,
+    val versionDir: String,
+    val mainClass: String,
+    val libraries: Int,
+)
+
+sealed interface LoaderInstallReply {
+    /** The same plan shape the downloader already consumes, plus the merged profile. */
+    data class Ready(val plan: InstallPlan, val merged: MergedProfile) : LoaderInstallReply
+
+    /**
+     * The core refused. [diagnostic] is the core's own string: it goes to the log
+     * and the report, never to the screen. What a person reads is chosen from
+     * [kind], from this app's strings, because copy has one owner.
+     *
+     * [kind] is null when the core named a kind this app does not know. That is not
+     * silently mapped onto a known one: guessing would put the wrong sentence on a
+     * real failure.
+     */
+    data class Failed(val kind: LoaderFailure?, val diagnostic: String) : LoaderInstallReply
+}
+
+object LoaderInstall {
+
+    fun parseReply(json: String): LoaderInstallReply {
+        val root = runCatching { JSONObject(json) }.getOrNull()
+            ?: return LoaderInstallReply.Failed(null, json.take(300))
+        if (!root.optBoolean("ok", false)) {
+            return LoaderInstallReply.Failed(
+                kind = kindOf(root.optString("kind")),
+                diagnostic = root.optString("error"),
+            )
+        }
+        val plan = runCatching { CoreJson.parseInstallPlan(json) }
+            .getOrElse { return LoaderInstallReply.Failed(null, it.message.orEmpty()) }
+        val merged = root.optJSONObject("merged")
+        return LoaderInstallReply.Ready(
+            plan = plan,
+            merged = MergedProfile(
+                id = merged?.optString("id").orEmpty(),
+                versionDir = merged?.optString("versionDir").orEmpty(),
+                mainClass = merged?.optString("mainClass").orEmpty(),
+                libraries = merged?.optInt("libraries", 0) ?: 0,
+            ),
+        )
+    }
+
+    /** The core's kind string, mapped to this app's name for it. Null if unknown. */
+    fun kindOf(kind: String): LoaderFailure? = when (kind) {
+        "parent_missing" -> LoaderFailure.ParentNotInstalled
+        "profile_invalid" -> LoaderFailure.ProfileInvalid
+        "library_without_artifact" -> LoaderFailure.LibraryWithoutUrl
+        "main_class_missing" -> LoaderFailure.MissingMainClass
+        "write_failed" -> LoaderFailure.WriteFailed
+        else -> null
+    }
+}
+
+/**
+ * Where a loader install has got to, for the screen.
+ *
+ * There is no second download path behind this: the contract says the loader
+ * install returns the same plan shape as a vanilla install, so [Downloading] is
+ * fed by the same downloader, the same resume and the same hashing. What is new
+ * is only that a refusal can name which of the core's kinds it was.
+ */
+sealed interface LoaderInstallState {
+    /** A build is chosen; nothing has been asked of the core. */
+    data object Chosen : LoaderInstallState
+
+    /** The core is merging the profile with the base version. */
+    data object Building : LoaderInstallState
+
+    data class Downloading(val bytesDone: Long, val bytesTotal: Long) : LoaderInstallState
+
+    data class Failed(val failure: LoaderFailure?, val diagnostic: String) : LoaderInstallState
+
+    data class Installed(val merged: MergedProfile) : LoaderInstallState
+}

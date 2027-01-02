@@ -257,6 +257,12 @@
     <string name="loaders_unreachable_title">Couldn\'t reach the loader\'s list</string>
     <string name="loaders_unreachable_body">The connection dropped while asking for the builds. Nothing was installed.</string>
     <string name="loaders_retry">Try again</string>
+    <string name="loaders_failure_profile_invalid">The loader\'s profile did not parse, or names no main class of its own. Nothing was installed.</string>
+    <string name="loaders_failure_write_failed">The version file could not be written, so the instance is unchanged. Try again.</string>
+    <string name="loaders_failure_unknown">The core refused the install without naming why. The details are in the report.</string>
+    <string name="loaders_install_building">Building the install plan…</string>
+    <string name="loaders_install_downloading">Downloading %1$s of %2$s</string>
+    <string name="loaders_install_done">Installed %1$s over %2$s</string>
     <string name="loaders_failure_title">The loader was not installed</string>
     <string name="loaders_failure_parent">The game version underneath is not installed, so the loader has nothing to build on. Install the game version first, then the loader.</string>
     <string name="loaders_failure_no_build">This loader has no build for this game version.</string>

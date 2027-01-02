@@ -44,14 +44,24 @@ enum class LoaderFailure {
     /** The base version is not installed, so the loader has nothing to build on. */
     ParentNotInstalled,
 
-    /** The loader has no build for this game version. */
+    /**
+     * The loader has no build for this game version. This one is the picker's own
+     * fact and never comes from the core: the core is never asked to install a
+     * build that does not exist.
+     */
     NoBuildForThisVersion,
+
+    /** The profile did not parse, or names no main class of its own. */
+    ProfileInvalid,
 
     /** A library the profile names has no download address. */
     LibraryWithoutUrl,
 
     /** The profile's main class is not on the classpath after the merge. */
     MissingMainClass,
+
+    /** The version json could not be written, so the instance is unchanged. */
+    WriteFailed,
 }
 
 /**
