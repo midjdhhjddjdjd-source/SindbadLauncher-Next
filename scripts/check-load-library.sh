@@ -39,22 +39,34 @@ if [[ ${#NAMES[@]} -eq 0 ]]; then
 fi
 
 missing=0
+
+# Every library name the vendored AARs can put in lib/<abi>/, collected once. Not a pipeline
+# per lookup: `grep -q` closes the pipe as soon as it matches, unzip dies of SIGPIPE, and under
+# `set -o pipefail` that reads as "not found" - which is how this check first reported one ABI
+# at random.
+AAR_MEMBERS=()
+for aar in "$ROOT"/app/libs/*.aar; do
+    [[ -f "$aar" ]] || continue
+    while IFS= read -r member; do
+        AAR_MEMBERS+=("$member")
+    done < <(unzip -Z1 "$aar" 2>/dev/null || true)
+done
+
 for abi in "${ABIS[@]}"; do
     for name in "${NAMES[@]}"; do
+        member="jni/$abi/lib$name.so"
         found=0
-        # An `if`, not `[[ ]] && ...`: a false test under `set -e` ends the script, which
-        # made this check report one ABI at random instead of every name it could not find.
         if [[ -f "$LIBS/$abi/lib$name.so" ]]; then
             found=1
         fi
-        # A vendored AAR's jni/ set is packaged into lib/<abi>/ too, so it counts.
-        for aar in "$ROOT"/app/libs/*.aar; do
-            [[ -f "$aar" ]] || continue
-            if unzip -l "$aar" "jni/$abi/lib$name.so" 2>/dev/null | grep -q "jni/$abi/lib$name.so"; then
-                found=1
-                break
-            fi
-        done
+        if [[ $found -eq 0 ]]; then
+            for have in "${AAR_MEMBERS[@]+"${AAR_MEMBERS[@]}"}"; do
+                if [[ "$have" == "$member" ]]; then
+                    found=1
+                    break
+                fi
+            done
+        fi
         if [[ $found -eq 0 ]]; then
             echo "missing: System.loadLibrary(\"$name\") has no lib$name.so for $abi"
             missing=1
