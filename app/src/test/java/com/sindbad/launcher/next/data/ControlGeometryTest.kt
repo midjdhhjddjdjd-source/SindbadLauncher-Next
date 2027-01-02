@@ -77,6 +77,23 @@ class ControlGeometryTest {
     }
 
     @Test
+    fun `the real default layout's controls become rectangles and a hidden layer claims nothing`() {
+        // The fixture is 10.8.11's own assets/default_layout.json, not a hand-written one: a
+        // synthetic layout would test my idea of the schema rather than the schema.
+        val json = javaClass.classLoader!!.getResourceAsStream("default_layout.json")!!
+            .bufferedReader().readText()
+        val layout = com.movtery.layer_controller.layout.loadLayoutFromString(json)
+        val rects = ControlGeometry.rectsOf(layout, screenWidth, screenHeight)
+        assertTrue("the default layout should place controls", rects.isNotEmpty())
+        val first = rects.first()
+        assertTrue(ControlGeometry.claims(rects, first.left + 1f, first.top + 1f))
+
+        // A hidden layer draws nothing, so it must claim nothing either.
+        val hidden = layout.copy(layers = layout.layers.map { it.copy(hide = true) })
+        assertTrue(ControlGeometry.rectsOf(hidden, screenWidth, screenHeight).isEmpty())
+    }
+
+    @Test
     fun `a control sized in dp is the same physical size at any screen size`() {
         val size = ButtonSize(
             type = ButtonSize.Type.Dp,

@@ -66,6 +66,38 @@ object ControlGeometry {
         else -> dp * density
     }
 
+    /**
+     * Every control on every visible layer, as rectangles.
+     *
+     * Hidden layers and text boxes are left out on purpose: a hidden layer draws nothing, and a
+     * text box is not a button, so claiming a touch for either would be a layer that swallows
+     * input it does not own.
+     */
+    fun rectsOf(
+        layout: com.movtery.layer_controller.layout.ControlLayout,
+        screenWidth: Int,
+        screenHeight: Int,
+        density: Float = 1f,
+    ): List<Rect> = layout.layers
+        .filterNot { it.hide }
+        .flatMap { layer ->
+            layer.normalButtons.map { button ->
+                rectOf(button.position, button.buttonSize, screenWidth, screenHeight, density)
+            } + layer.joystickButtons.map { joystick ->
+                // A joystick is square and carries its own size fields rather than a ButtonSize.
+                val size = ButtonSize(
+                    type = joystick.sizeType,
+                    widthDp = joystick.sizeDp,
+                    heightDp = joystick.sizeDp,
+                    widthPercentage = joystick.sizePercentage,
+                    heightPercentage = joystick.sizePercentage,
+                    widthReference = ButtonSize.Reference.ScreenHeight,
+                    heightReference = ButtonSize.Reference.ScreenHeight,
+                )
+                rectOf(joystick.position, size, screenWidth, screenHeight, density)
+            }
+        }
+
     /** True when any of [rects] holds the point. A point in the gap between two is on none. */
     fun claims(rects: List<Rect>, x: Float, y: Float): Boolean = rects.any { it.contains(x, y) }
 }
