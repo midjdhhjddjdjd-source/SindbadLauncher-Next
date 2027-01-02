@@ -58,6 +58,15 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     var claimsTouch: (Float, Float) -> Boolean = { _, _ -> false }
 
     /**
+     * What happens when a touch is one of ours.
+     *
+     * The view decides nothing about the game: it reports the point in its own pixels and the
+     * caller turns that into the bridge's events. Left null, a claimed touch does nothing, which
+     * is the state this layer was in before dispatch existed.
+     */
+    var onClaimedTap: ((Float, Float) -> Unit)? = null
+
+    /**
      * The rectangles this layer draws, from the same geometry the hit test uses.
      *
      * Drawing from [ControlGeometry] rather than from the layout engine's composables is
@@ -105,8 +114,11 @@ class ControlOverlayView(context: Context) : FrameLayout(context) {
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
         claimsTouch(event.x, event.y) && super.onInterceptTouchEvent(event)
 
-    override fun onTouchEvent(event: MotionEvent): Boolean =
-        claimsTouch(event.x, event.y) && super.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!claimsTouch(event.x, event.y)) return false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onClaimedTap?.invoke(event.x, event.y)
+        return true
+    }
 }
 
 /**

@@ -33,11 +33,33 @@ interface BridgeInput {
  * [ratio] is the game window's size as a fraction of the screen: 1.0 when the window is the
  * whole screen.
  */
-class GameViewport(private val ratio: Float = 1f) {
+class GameViewport(
+    private val ratio: Float = 1f,
+    private val verticalRatio: Float = ratio,
+) {
 
-    /** The point the game is told about, for a touch at ([x], [y]) in screen pixels. */
+    companion object {
+        /**
+         * The ratio for a game surface [surfaceSide] pixels across on a screen [screenSide] wide.
+         *
+         * Read from the two things themselves rather than chosen: the surface is what the game
+         * draws into, and its size is the only honest answer to how far a pointer position has to
+         * be scaled. A zero on either side means the view is not measured yet, and the identity is
+         * the safe answer there because a touch cannot have arrived on an unmeasured view.
+         */
+        fun ratioFor(screenSide: Int, surfaceSide: Int): Float =
+            if (screenSide <= 0 || surfaceSide <= 0) 1f else surfaceSide.toFloat() / screenSide
+    }
+
+    /**
+     * The point the game is told about, for a touch at ([x], [y]) in screen pixels.
+     *
+     * The two axes carry their own ratio because a surface is not always the same shape as the
+     * screen: a letterboxed or pillarboxed window scales x and y differently, and one factor
+     * used for both would be right along one axis and drift along the other.
+     */
     fun point(x: Float, y: Float): Pair<Int, Int> =
-        Pair((x * ratio).toInt(), (y * ratio).toInt())
+        Pair((x * ratio).toInt(), (y * verticalRatio).toInt())
 }
 
 /**

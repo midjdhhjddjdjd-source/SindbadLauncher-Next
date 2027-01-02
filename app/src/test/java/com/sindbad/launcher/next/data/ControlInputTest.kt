@@ -106,4 +106,21 @@ class ControlInputTest {
             bridge.events,
         )
     }
+
+    @Test
+    fun `the ratio comes from the surface against the screen, and an unmeasured view is identity`() {
+        assertEquals(0.8f, GameViewport.ratioFor(screenSide = 1000, surfaceSide = 800), 0.0001f)
+        assertEquals(1f, GameViewport.ratioFor(screenSide = 2400, surfaceSide = 2400), 0.0001f)
+        assertEquals(1f, GameViewport.ratioFor(screenSide = 0, surfaceSide = 800), 0.0001f)
+        assertEquals(1f, GameViewport.ratioFor(screenSide = 1000, surfaceSide = 0), 0.0001f)
+    }
+
+    @Test
+    fun `each axis is scaled by its own ratio`() {
+        // A letterboxed window is not the same shape as the screen, so one factor for both axes
+        // would land the tap on the wrong row of pixels while x stayed right.
+        val bridge = RecordingBridge()
+        ControlInput(bridge, GameViewport(ratio = 0.5f, verticalRatio = 0.25f)).tap(1000f, 800f)
+        assertEquals(listOf(500 to 200), bridge.cursors)
+    }
 }
