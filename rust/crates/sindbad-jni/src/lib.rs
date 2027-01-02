@@ -1526,6 +1526,44 @@ mod runtime_bridge_tests {
     }
 
     #[test]
+    fn what_an_install_writes_is_what_a_launch_can_resolve() {
+        // The seam Main asked about: the install writes a version json that keeps its
+        // chain, and the launch plan has to resolve that chain from disk. This test walks
+        // the whole path, so a change on either side of it fails here.
+        let root = temp_dir("installthenlaunch");
+        let instance = root.join("inst");
+        let versions = instance.join("versions");
+        fs::create_dir_all(versions.join("26.4.1")).unwrap();
+        fs::write(versions.join("26.4.1/26.4.1.json"), PARENT_VERSION).unwrap();
+
+        let request = serde_json::json!({
+            "arch": "aarch64",
+            "instanceRoot": instance.to_string_lossy(),
+            "loaderId": "fabric",
+            "loaderVersion": "0.16.5",
+            "baseVersionId": "26.4.1",
+            "profileJson": FABRIC_PROFILE,
+            "parentVersionJson": PARENT_VERSION,
+            "assetIndexJson": PARENT_ASSETS
+        })
+        .to_string();
+        let reply: serde_json::Value = serde_json::from_str(&loader_install_plan(&request)).unwrap();
+        assert_eq!(reply["ok"], true, "{reply}");
+        let version_dir = reply["merged"]["versionDir"].as_str().unwrap().to_string();
+
+        // The stored file keeps the chain, which is what a person reads and what the plan
+        // resolves. Then the resolve must produce the parent's library plus the loader's.
+        let stored = fs::read_to_string(versions.join(&version_dir).join(format!("{version_dir}.json"))).unwrap();
+        let child = VersionJson::parse(&stored).unwrap();
+        assert_eq!(child.inherits_from.as_deref(), Some("26.4.1"));
+        let merged = resolve_chain(child, &versions).unwrap();
+        assert_eq!(merged.libraries.len(), 2, "{:?}", merged.libraries.iter().map(|l| &l.name).collect::<Vec<_>>());
+        assert!(merged.inherits_from.is_none());
+        assert!(merged.downloads.as_ref().and_then(|d| d.client.as_ref()).is_some());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_missing_parent_is_refused_by_name() {
         let root = temp_dir("chainmissing");
         let versions = root.join("versions");
