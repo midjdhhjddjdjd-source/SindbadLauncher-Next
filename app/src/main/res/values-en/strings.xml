@@ -177,7 +177,20 @@ Player name (offline)</string>
     <string name="graphics_nothing">Saved. This setting writes nothing into options.txt.</string>
     <string name="save">Save</string>
     <string name="log_button">Log</string>
-    <string name="log_title">    <string name="log_crash_title">Minecraft's crash report</string>
+    <string name="log_title">    <string name="files_title">Files</string>
+    <string name="files_button">Files</string>
+    <string name="files_worlds">Worlds</string>
+    <string name="files_worlds_empty">No worlds yet.</string>
+    <string name="files_screenshots">Screenshots</string>
+    <string name="files_screenshots_empty">No screenshots yet. The game saves them here.</string>
+    <string name="files_resource_packs">Resource packs</string>
+    <string name="files_shader_packs">Shader packs</string>
+    <string name="files_packs_empty">Nothing installed here.</string>
+    <string name="files_share">Share</string>
+    <string name="files_delete_title">Delete this?</string>
+    <string name="files_delete_body">"%1$s" (%2$s) is deleted for good and cannot be brought back.</string>
+    <string name="files_delete_failed">Could not delete that file.</string>
+    <string name="log_crash_title">Minecraft's crash report</string>
     <string name="log_attempts_title">Recent attempts</string>
     <string name="log_attempt_line">%1$s · %2$s</string>
 Launch log</string>

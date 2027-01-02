@@ -184,7 +184,20 @@
     <string name="graphics_nothing">انحفظ. هذا الخيار ما يكتب شي في options.txt.</string>
     <string name="save">حفظ</string>
     <string name="log_button">السجل</string>
-    <string name="log_title">    <string name="log_crash_title">تقرير كراش من اللعبة</string>
+    <string name="log_title">    <string name="files_title">الملفات</string>
+    <string name="files_button">الملفات</string>
+    <string name="files_worlds">العوالم</string>
+    <string name="files_worlds_empty">ما في عوالم بعد.</string>
+    <string name="files_screenshots">الصور</string>
+    <string name="files_screenshots_empty">ما في صور بعد. اللعبة تحفظها هنا.</string>
+    <string name="files_resource_packs">حزم الموارد</string>
+    <string name="files_shader_packs">حزم الشيدر</string>
+    <string name="files_packs_empty">ما في شي مثبّت هنا.</string>
+    <string name="files_share">شارك</string>
+    <string name="files_delete_title">حذف هذا؟</string>
+    <string name="files_delete_body">ينحذف «%1$s» (%2$s) نهائيًا، وما ينرجع.</string>
+    <string name="files_delete_failed">ما قدرنا نحذف هذا الملف.</string>
+    <string name="log_crash_title">تقرير كراش من اللعبة</string>
     <string name="log_attempts_title">آخر المحاولات</string>
     <string name="log_attempt_line">%1$s · %2$s</string>
 سجل التشغيل</string>

@@ -48,6 +48,7 @@ import com.sindbad.launcher.next.data.Preferences
 import com.sindbad.launcher.next.data.VersionRepository
 import com.sindbad.launcher.next.ui.home.HomeScreen
 import com.sindbad.launcher.next.ui.instances.InstanceSettingsScreen
+import com.sindbad.launcher.next.ui.files.FilesScreen
 import com.sindbad.launcher.next.ui.logs.LogScreen
 import com.sindbad.launcher.next.ui.instances.InstancesScreen
 import com.sindbad.launcher.next.ui.launch.LaunchScreen
@@ -67,7 +68,7 @@ import com.sindbad.launcher.next.ui.versions.VersionsScreen
  * the selected cell. It is cheaper to draw on a weak phone and it matches the
  * design rather than Material's default shape.
  */
-private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Log, Settings }
+private enum class Destination { Play, Versions, Instances, InstanceSettings, Plan, Runtimes, Launch, Log, Files, Settings }
 
 @Composable
 fun SindbadApp() {
@@ -81,6 +82,7 @@ fun SindbadApp() {
     var planInstance by remember { mutableStateOf("") }
     var settingsInstance by remember { mutableStateOf("") }
     var logInstance by remember { mutableStateOf("") }
+    var filesInstance by remember { mutableStateOf("") }
 
     val stack: SnapshotStateList<Destination> = remember { mutableStateListOf(Destination.Play) }
     val current = stack.last()
@@ -172,6 +174,10 @@ fun SindbadApp() {
                         logInstance = instanceId
                         push(Destination.Log)
                     },
+                    onOpenFiles = { instanceId ->
+                        filesInstance = instanceId
+                        push(Destination.Files)
+                    },
                     onLaunch = { instanceId ->
                         planInstance = instanceId
                         push(Destination.Launch)
@@ -181,6 +187,12 @@ fun SindbadApp() {
                 Destination.InstanceSettings -> InstanceSettingsScreen(
                     store = store,
                     instanceId = settingsInstance,
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+                )
+
+                Destination.Files -> FilesScreen(
+                    store = store,
+                    instanceId = filesInstance,
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
