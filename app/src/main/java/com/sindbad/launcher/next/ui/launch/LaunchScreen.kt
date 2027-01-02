@@ -82,8 +82,9 @@ fun LaunchScreen(
     var stageToken by remember { mutableStateOf<String?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
     var accountCard by remember { mutableStateOf<AccountRefusal?>(null) }
-    // Bumped by the card whose action is to try again. It re-runs the plan rather
-    // than rebuilding anything here: the plan is the only answer to what can start.
+    // Bumped by a card whose action is to try again, and by the relaunch after the
+    // person takes the renderer switch. It re-runs the plan rather than rebuilding
+    // anything here: the plan is the only answer to what can start.
     var attempt by remember { mutableStateOf(0) }
     var planPreview by remember { mutableStateOf<PlanPreview?>(null) }
     var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -97,9 +98,6 @@ fun LaunchScreen(
     // still get their game. The card offers to stop it because a silent launch is the
     // one case where stopping is the thing they cannot find on their own.
     var silent by remember { mutableStateOf(false) }
-    // A relaunch after the person takes the renderer switch. The plan is rebuilt from
-    // scratch, so the new renderer is the one the plan carries.
-    var attempt by remember { mutableStateOf(0) }
     var running by remember { mutableStateOf(true) }
 
     // The notification permission is asked for once at first open, in MainActivity, not
