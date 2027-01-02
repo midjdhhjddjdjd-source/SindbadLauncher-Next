@@ -36,10 +36,12 @@ import com.sindbad.launcher.next.core.PlanPreview
 import com.sindbad.launcher.next.data.LaunchAttempt
 import com.sindbad.engine.watch.PreFrameRule
 import com.sindbad.launcher.next.data.LaunchClient
+import com.sindbad.launcher.next.data.AccountRefusal
 import com.sindbad.launcher.next.data.LaunchProtocol
 import com.sindbad.launcher.next.game.GameActivity
 import com.sindbad.launcher.next.game.SurfaceGate
 import com.sindbad.launcher.next.data.LaunchPlanner
+import com.sindbad.launcher.next.ui.components.AccountRefusalCard
 import com.sindbad.launcher.next.data.LaunchResult
 import com.sindbad.launcher.next.ui.components.Blame
 import com.sindbad.launcher.next.ui.components.FailureCard
@@ -74,10 +76,15 @@ fun LaunchScreen(
     instanceId: String,
     onBack: () -> Unit,
     onOpenRuntimes: () -> Unit,
+    onOpenAccount: () -> Unit,
 ) {
     val appContext = LocalContext.current
     var stageToken by remember { mutableStateOf<String?>(null) }
     var planRefusal by remember { mutableStateOf<String?>(null) }
+    var accountCard by remember { mutableStateOf<AccountRefusal?>(null) }
+    // Bumped by the card whose action is to try again. It re-runs the plan rather
+    // than rebuilding anything here: the plan is the only answer to what can start.
+    var attempt by remember { mutableStateOf(0) }
     var planPreview by remember { mutableStateOf<PlanPreview?>(null) }
     var runtimeWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
     var result by remember { mutableStateOf<LaunchResult?>(null) }
@@ -101,9 +108,17 @@ fun LaunchScreen(
     // A refusal is not fatal; the launch runs either way.
     LaunchedEffect(instanceId, attempt) {
         val main = Handler(Looper.getMainLooper())
+        accountCard = null
+        planRefusal = null
+        result = null
+        running = true
         val planned = withContext(Dispatchers.IO) { planner.plan(instanceId) }
         when (planned) {
             is LaunchPlanner.Outcome.Refused -> planRefusal = planned.reason
+            // The account stopped the launch before a plan existed. No attempt was
+            // recorded and nothing on the phone changed, which is what the card
+            // says.
+            is LaunchPlanner.Outcome.AccountRefused -> accountCard = planned.card
             is LaunchPlanner.Outcome.Ready -> {
                 planPreview = planned.plan
                 runtimeWarnings = planned.runtimeWarnings
@@ -185,6 +200,21 @@ fun LaunchScreen(
         ) {
             if (running) {
                 RunningPanel(stageToken)
+            }
+
+            accountCard?.let { card ->
+                AccountRefusalCard(
+                    card = card,
+                    onAction = {
+                        when (card) {
+                            // Signing in again is the only thing that fixes a
+                            // refused refresh, so the card goes there.
+                            AccountRefusal.SessionExpired -> onOpenAccount()
+                            // Nothing to sign in again: the connection dropped.
+                            AccountRefusal.Unreachable -> attempt += 1
+                        }
+                    },
+                )
             }
 
             planRefusal?.let { reason ->

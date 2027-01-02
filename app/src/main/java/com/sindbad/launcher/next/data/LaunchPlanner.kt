@@ -17,7 +17,19 @@ import java.io.File
  * only collects the facts a device has, and passes on Rust's answer, including a
  * refusal, unchanged.
  */
-class LaunchPlanner(private val context: Context, private val store: InstanceStore) {
+class LaunchPlanner(
+    private val context: Context,
+    private val store: InstanceStore,
+    /**
+     * The account decision, injected so the plan's account fields can be tested
+     * without a device. The resolver is tested on its own; this is the seam that
+     * proves the plan uses its answer instead of quietly building an offline
+     * launch.
+     */
+    private val resolveSession: (offlineName: String) -> AccountSession = { name ->
+        deviceSession(context, name)
+    },
+) {
 
     sealed interface Outcome {
         data class Ready(
@@ -27,6 +39,14 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             val runtimeWarnings: List<String> = emptyList(),
         ) : Outcome
         data class Refused(val reason: String) : Outcome
+
+        /**
+         * The account is the blocker, not the instance. Each of these is a card
+         * with its own action, so they are not folded into [Refused]: the plan
+         * was never built, and no plan should be built with a token that is not
+         * usable.
+         */
+        data class AccountRefused(val card: AccountRefusal) : Outcome
     }
 
     /**
@@ -61,6 +81,22 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         if (!versionJson.isFile) {
             return Outcome.Refused("نسخة اللعبة غير مثبتة كاملة: ${versionJson.name} مو موجود")
         }
+        // The account is decided before the plan is asked for, and after the
+        // local checks: a missing version is a fact about this device that costs
+        // nothing to establish, while resolving the session can reach Microsoft.
+        //
+        // Resolved exactly once. A second call would be a second refresh, and a
+        // refresh rotates the token, so two calls in a row would leave the plan
+        // carrying a token the next call had already replaced.
+        val playerName = config?.optString("playerName")?.takeIf { it.isNotBlank() } ?: "Player"
+        val session = resolveSession(playerName)
+        val fields = AccountFields.of(session)
+            ?: return Outcome.AccountRefused(
+                when ((session as AccountSession.Refused).reason) {
+                    RefuseReason.SessionExpired -> AccountRefusal.SessionExpired
+                    RefuseReason.RefreshUnavailable -> AccountRefusal.Unreachable
+                },
+            )
         val target = try {
             CoreJson.parseTarget(
                 RustCore.nativeLaunchTarget(File(store.root, instanceId).path, "release", 100L),
@@ -71,7 +107,7 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         return try {
             val reply = RustCore.nativeLaunchPlanForDevice(
                 target,
-                inputs(instanceId, target, config).toString(),
+                inputs(instanceId, target, config, fields).toString(),
                 versionJson.readText(),
             )
             val plan = CoreJson.parsePlan(reply)
@@ -127,12 +163,19 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         defaults?.optInt("resolution_ratio", 100)?.takeIf { it > 0 } ?: 100
     }.getOrDefault(100)
 
-    private fun inputs(instanceId: String, targetJson: String, config: JSONObject?): JSONObject {
+    private fun inputs(
+        instanceId: String,
+        targetJson: String,
+        config: JSONObject?,
+        account: AccountFields,
+    ): JSONObject {
         val settings = config?.optJSONObject("settings")
-        // The renderer and the player name are the instance's, chosen on its
-        // settings screen. The fallbacks are only for a config that predates them.
+        // The renderer is the instance's, chosen on its settings screen. The
+        // fallback is only for a config that predates it. The player name is not
+        // read here any more: who is playing comes from the account decision, and
+        // reading it in two places is how a signed-in launch ends up with the
+        // offline name.
         val rendererId = settings?.optString("renderer")?.takeIf { it.isNotBlank() } ?: "ltw"
-        val playerName = config?.optString("playerName")?.takeIf { it.isNotBlank() } ?: "Player"
         val gameDir = store.gameDir(instanceId)
         val (screenWidth, screenHeight) = screenSize()
         val runtimesRoot = File(context.filesDir, "runtimes")
@@ -159,9 +202,9 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
             .put("classpath", JSONArray())
             .put("archHint", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "aarch64")
             .put("rendererId", rendererId)
-            .put("accountUsername", playerName)
-            .put("accountUuid", "00000000-0000-0000-0000-000000000000")
-            .put("accountTokenSubstituted", true)
+            .put("accountUsername", account.username)
+            .put("accountUuid", account.uuid)
+            .put("accountTokenSubstituted", account.tokenSubstituted)
             .put("args", JSONArray())
             .put("env", JSONObject())
             // The engine binds exactly these keys at exec time. DALVIK_JAVAVM is
@@ -177,12 +220,18 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         if (instanceRatio != null) body.put("resolutionRatio", instanceRatio)
         if (customWidth != null) body.put("customWidth", customWidth)
         if (customHeight != null) body.put("customHeight", customHeight)
+        // The token is the one field with no placeholder: absent for an offline
+        // launch, and the real token otherwise. The plan refuses a launch that
+        // says the token is substituted and carries none, so a signed-in session
+        // that reached here without a token is refused by name on the other side
+        // of the bridge rather than launched with a zero.
+        account.accessToken?.let { body.put("accountAccessToken", it) }
         return body
             // One record, one path: the app writes the attempt as it goes, and the
             // plan carries the same file so the engine and the app cannot disagree
             // about where the last attempt is written down.
             .put("launchRecordPath", LaunchAttempt.path(context).path)
-            .put("offlineAccountLogin", true)
+            .put("offlineAccountLogin", account.offlineLogin)
             .put("enableTouchProxy", true)
             .put("fpeEmulatorModDetected", false)
             .put("useLocalLanguage", true)
@@ -210,4 +259,34 @@ class LaunchPlanner(private val context: Context, private val store: InstanceSto
         val metrics = context.resources.displayMetrics
         return metrics.widthPixels to metrics.heightPixels
     }
+}
+
+/** Which of the two account cards a refusal is. */
+enum class AccountRefusal {
+    /** The refresh was refused: the person signs in again. */
+    SessionExpired,
+
+    /** The network failed while renewing: nothing is wrong with the account. */
+    Unreachable,
+}
+
+/**
+ * The real account decision, with the device's store and Microsoft behind it.
+ *
+ * A refresh that succeeds is written back before the plan is built. The token
+ * rotates, so a refresh that was not kept would be repeated on every launch and
+ * a rotated refresh token would be lost the next time the app started.
+ */
+private fun deviceSession(context: Context, offlineName: String): AccountSession {
+    val accounts = AccountStore(context)
+    val auth = MicrosoftAuth(AuthConfig.CLIENT_ID)
+    return AccountSessionResolver(
+        tokenProvider = { accounts.load() },
+        refresh = { refreshToken ->
+            val refreshed = auth.refresh(refreshToken)
+            if (refreshed is MicrosoftAuth.Result.SignedIn) accounts.save(refreshed.token)
+            refreshed
+        },
+        offlineName = offlineName,
+    ).resolve()
 }

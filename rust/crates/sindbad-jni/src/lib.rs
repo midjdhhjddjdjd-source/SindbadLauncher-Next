@@ -1043,7 +1043,15 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         let launch_ctx = LaunchContext {
             player_name: plan_inputs.account.username.clone(),
             uuid: plan_inputs.account.uuid.clone(),
-            access_token: plan_inputs.account.access_token.clone(),
+            // Offline launches have no token and Minecraft still wants the argument,
+            // so they carry the dummy "0" that has always meant "nobody": that is not a
+            // lie, it is the offline convention. A signed-in launch carries the real
+            // token, and the plan refuses to pretend otherwise.
+            access_token: if plan_inputs.account.access_token.is_empty() {
+                "0".to_string()
+            } else {
+                plan_inputs.account.access_token.clone()
+            },
             user_type: "legacy".to_string(),
             game_dir: target.game_home.clone(),
             assets_dir: plan_inputs.assets_dir.clone(),

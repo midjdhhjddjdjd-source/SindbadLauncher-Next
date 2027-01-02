@@ -6,7 +6,7 @@
 
 ## ما تم اختباره فعليًا
 
-آخر تحديث: 1 يناير 2027، بعد الرحلة السابعة عشرة على المحاكي. الرحلة 18 موقوفة على حد التجارب المجانية في خدمة المحاكي.
+آخر تحديث: 2 يناير 2027. آخر رحلة على المحاكي هي السابعة عشرة في 1 يناير، والرحلة 18 موقوفة على حد التجارب المجانية في خدمة المحاكي. كل شي بعدها مكتوب ومختبَر على المضيف بس، لأن المحاكي انبنى من جديد ورجع بدون تسجيل دخول.
 
 **ما شُغِّل:** بناء APK من CI، وتثبيته وتشغيله على محاكي x86_64 أندرويد 17 بحوالي 2.4 جيجا رام، سبع عشرة مرة في 1 يناير 2027. وقبله على المضيف: `cargo test` (137 اختبارًا) و`cargo check` لهدف `aarch64-linux-android`.
 
@@ -36,7 +36,7 @@
 
 **ما يشتغل كما لوحظ:** على المضيف فقط: قراءة قائمة نسخ Mojang وفلترتها وترتيبها، بناء خطة التثبيت وحساب البايتات، التحقق بـSHA-1، مسارات الإنستانس وأسماء المجلدات وحساب الرام.
 
-**ما لم يُختبر:** بناء APK (بناء Gradle لم يكتمل بعد)، فتح التطبيق على جهاز أو محاكي، جلب قائمة النسخ من داخل التطبيق، التحميل والتثبيت الفعلي، والتشغيل (غير مكتوب بعد).
+**ما لم يُختبر:** التشغيل (ما في نافذة لعبة بعد)، والحسابات (مكتوبة ومختبَرة على المضيف، وما جرّبت على جهاز، وما ينفع تسجيل الدخول بدون معرّف Azure حقيقي)، والرندررات، وفلاتر Snapshots وAll، وتثبيت ثاني، والوضع الأفقي، وإدارة الإنستانس، وإعدادات الإنستانس، وشاشات الملفات، وصفحة السجل، وبطاقتَي رفض الحساب (كلها مكتوبة بعد آخر رحلة وما جرّبت على محاكي)، وخطة تنجح بدون رفض.
 
 المحاكي المتاح x86_64، أندرويد 17، حوالي 2.4 جيجا رام. يثبت شاشات التطبيق وجلب الميتاداتا ومسار التحميل، ولا يثبت شيئًا عن تشغيل اللعبة: المحاكي لا يرسم ماين كرافت 26.4.1 لأي لانشر.
 
@@ -52,13 +52,14 @@
 - إدارة الإنستانس: إعادة تسمية (الاسم والمجلد ومجلد النسخة مع json وjar)، وحذف خلف تأكيد يسمّي اللي بينحذف. البطاقة اللي نسختها مو مثبتة تقول كده وتعرض «ثبّت النسخة» بدل زر العب.
 - إعدادات لكل إنستانس: الرام، الرندرر، طريقة الرسوميات (`options.txt`، وبس إذا كانت النسخة تقرا المفتاح)، واسم اللاعب بدون حساب. البطاقة والخطة تقرا نفس الإعدادات.
 - صفحة سجل لكل إنستانس: عدد الأسطر، المسار، آخر الملف، تحديث، ومشاركة الملف كامل.
+- حسابات مايكروسوفت، مكتوبة: سلسلة كود الجهاز (مايكروسوفت، Xbox Live، XSTS، خدمات ماين كرافت، البروفايل)، والتوكن محفوظ مشفّر في الـKeystore ومستثنى من النسخ الاحتياطي، والتجديد قبل خمس دقايق من الانتهاء أو عند 401، والتوكن يوصل للخطة مع كل تشغيل. التجديد المرفوض يوقف التشغيل ببطاقة تقول إن تسجيل الدخول انتهى وما تغيّر شي على الجوال، بدل ما تشتغل بهدوء باسم الأوفلاين. مختبَرة على المضيف بس، وما جرّبت على جهاز.
 - بناء APK لكل معمارية من GitHub Actions، واختبارات Rust على المضيف.
 
 ## اللي ما يشتغل بعد
 
-- **التشغيل.** زر «العب» موجود ومقفول، ومكتوب تحته إن التشغيل في المرحلة الجاية. ما في تشغيل وهمي ولا شاشة لعبة مزيفة.
+- **تشغيل اللعبة.** زر «العب» يبني الخطة ويسلّمها لعملية التشغيل، وسجل المحاولة وبطاقة الانهيار والتقرير التشخيصي كلها موجودة. ما في رحلة وصلت لنافذة لعبة، لأنه ما في سطح EGL يرسم عليه: الجافا تبدأ وتموت، وهذا البند اللي تحت.
 - **نافذة اللعبة** (EGL والسطح وجسر الإدخال): بدونها الجافا تبدأ وما في وين ترسم. هذا أكبر شي ناقص.
-- الحسابات (مايكروسوفت/ely.by)، المودات، الشيدرات، حزم الموارد، ومدير التنزيلات، والاستيراد من لانشرات ثانية.
+- **الحسابات على جهاز.** السلسلة والشاشة والملف المشفّر وحقل الخطة مكتوبة ومختبَرة على المضيف، بس ما جرّبنا تسجيل دخول على جوال، وما ينفع نجرّبه قبل ما يجي معرّف Azure حقيقي مكان الـplaceholder في `AuthConfig`. المودات والشيدرات ومدير التنزيلات والاستيراد من لانشرات ثانية ما هي مكتوبة.
 - توقيع الإصدار: البناء الحالي debug، وتوقيع الإصدار يحتاج مفتاح سندباد الخاص اللي مو موجود في هذا المستودع.
 
 ## التحميل
@@ -100,7 +101,7 @@ The old repository (`SindbadLauncher`) is frozen at 10.8.11; this is its success
 
 ## What has actually been tested
 
-Last updated: 1 January 2027, after the seventeenth emulator run. Run 18 is held on the emulator service's free-trial limit.
+Last updated: 2 January 2027. The last emulator run is the seventeenth, on 1 January; run 18 is held on the emulator service's free-trial limit. Everything after that is written and tested on the host only, because the emulator was rebuilt and lost its sign-in.
 
 **What has been run:** an APK built in CI, installed and run on the x86_64 Android 17 emulator with about 2.4 GB of RAM, seventeen times on 1 January 2027. Before that, on the host: `cargo test` (137 tests) and `cargo check` for `aarch64-linux-android`.
 
@@ -126,7 +127,7 @@ Last updated: 1 January 2027, after the seventeenth emulator run. Run 18 is held
 
 **Defects found on the third run, fixed in a later commit and not yet re-tested:** the instance card's size read slightly above the download total (584.85 against 584.80), and the refusal screen had no action on it. The card now shows two numbers, the planned download and the on-disk size; the refusal carries a button that opens the Java screen.
 
-**Not tested:** launching (there is no game window yet), accounts, renderers, the Snapshots and All filters, a second install, landscape, instance management, instance settings and the log page (all written after the last run and never run on an emulator), and a plan that succeeds without a refusal.
+**Not tested:** launching (there is no game window yet), accounts (written and unit-tested on the host, never run on a device, and sign-in cannot be tried without a real Azure client id), renderers, the Snapshots and All filters, a second install, landscape, instance management, instance settings, the file screens, the log page and the two account refusal cards (all written after the last run and never run on an emulator), and a plan that succeeds without a refusal.
 
 **What works as observed:** on the host only: reading, filtering and sorting the Mojang version list; building the install plan and its byte accounting; SHA-1 verification; instance paths, folder names and the RAM choice.
 
@@ -146,13 +147,14 @@ The available emulator is x86_64, Android 17, about 2.4 GB of RAM. It proves the
 - Instance management: rename (the name, the folder, and the version folder with its json and jar) and delete behind a confirmation that names what goes. A card whose version is not installed says so and offers the install instead of a Play that would refuse.
 - Per-instance settings: RAM, renderer, the graphics backend written into `options.txt` (only when the version reads the key), and an offline player name. The card and the plan read the same settings.
 - A log page per instance: the line count, the path, the end of the file, a refresh, and the whole file behind Share.
+- Microsoft accounts, written: the device-code chain (Microsoft, Xbox Live, XSTS, Minecraft services, profile), the token kept encrypted in the Keystore and excluded from backup, a refresh within five minutes of expiry or on a 401, and the token carried into the plan per launch. A refused refresh stops the launch with a card that says the sign-in expired and nothing on the phone changed, rather than quietly playing under the offline name. Unit-tested on the host; never run on a device.
 - Per-ABI APKs built in GitHub Actions, and Rust tests on the host.
 
 ## What does not work yet
 
-- **Launching.** The Play button is present and disabled, with a line saying launching arrives in the next milestone. Nothing is faked.
+- **Launching a game.** Play builds the plan and hands it to the launch process, and the attempt record, the crash card and the diagnostic report all exist. No run has ever produced a game window, because there is no EGL surface to draw into: the JVM starts and dies, which is the bullet below.
 - **The game window** (EGL, surface, input bridge): without it the JVM starts and there is nowhere to draw. This is the largest missing piece.
-- Accounts, mods, shaders, resource packs, the downloads manager, and imports from other launchers.
+- **Accounts on a device.** The chain, the screen, the blob and the plan field are written and unit-tested, but no sign-in has been tried on a phone, and it cannot be until a real Azure client id replaces the placeholder in `AuthConfig`. Mods, shaders, the downloads manager and imports from other launchers are not written.
 - Release signing: the current build is debug-signed. Release signing needs Sindbad's private key, which is not in this repository.
 
 ## Download
