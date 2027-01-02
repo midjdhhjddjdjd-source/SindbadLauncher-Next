@@ -90,6 +90,12 @@ data class LaunchPlan(
     data class Account(
         val username: String,
         val uuid: String,
+        /**
+         * The session's access token, carried so a plan is the single place a launch's
+         * arguments come from. Empty when the launch is offline, which [tokenSubstituted]
+         * distinguishes from a token that was supposed to be there.
+         */
+        val accessToken: String,
         /** True when the access token is already inside [Exec.args]. Never a separate field. */
         val tokenSubstituted: Boolean,
     )
@@ -218,6 +224,7 @@ data class LaunchPlan(
                     Account(
                         username = it.string("username"),
                         uuid = it.string("uuid"),
+                        accessToken = it.string("access_token"),
                         tokenSubstituted = it.bool("token_substituted"),
                     )
                 },
@@ -254,6 +261,13 @@ data class LaunchPlan(
             if (!plan.account.tokenSubstituted) {
                 throw PlanException(
                     "field 'account.token_substituted' is false; the plan must carry the finished argument array"
+                )
+            }
+            // A substituted token with no token is the "0" bug in a new shape: the plan
+            // says the token is in the arguments and there is none to put there.
+            if (plan.account.accessToken.isEmpty() && !plan.derived.offlineAccountLogin) {
+                throw PlanException(
+                    "field 'account.access_token' is empty on a signed-in plan; the arguments would carry no token"
                 )
             }
             return plan

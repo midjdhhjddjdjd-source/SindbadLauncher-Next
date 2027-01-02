@@ -616,6 +616,12 @@ pub fn sorted_so_files(root: &Path) -> Vec<String> {
 pub struct PlanAccount {
     pub username: String,
     pub uuid: String,
+    /// The session's access token, when there is one. It is here so the plan is the
+    /// single place a launch's arguments come from, preview and real launch alike: the
+    /// preview path used to build the command line with a literal "0", which is a
+    /// token-shaped lie. Redaction covers this value on its way into any report.
+    #[serde(default)]
+    pub access_token: String,
     pub token_substituted: bool,
 }
 
@@ -989,6 +995,7 @@ mod tests {
             account: PlanAccount {
                 username: "Moza".to_string(),
                 uuid: "uuid".to_string(),
+                access_token: "test-token".to_string(),
                 token_substituted: true,
             },
             args: vec!["-Xmx1024M".to_string(), "net.minecraft.client.main.Main".to_string()],
@@ -1280,6 +1287,7 @@ mod dlopen_tests {
             account: PlanAccount {
                 username: "Moza".to_string(),
                 uuid: "uuid".to_string(),
+                access_token: "test-token".to_string(),
                 token_substituted: true,
             },
             args: vec!["-Xmx1024M".to_string()],

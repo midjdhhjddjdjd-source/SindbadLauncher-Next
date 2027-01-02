@@ -94,6 +94,7 @@ private fun validPlan(): MutableMap<String, Any?> = mutableMapOf(
     "account" to mutableMapOf(
         "username" to "Moza",
         "uuid" to "00000000000000000000000000000001",
+        "access_token" to "test-token",
         "token_substituted" to true,
     ),
     "exec" to mutableMapOf(
@@ -226,6 +227,17 @@ fun main() {
         (it["account"] as MutableMap<String, Any?>)["token_substituted"] = false
     }
     check("an unsubstituted token is refused", rejectedReason(noToken)?.contains("token_substituted") == true)
+
+    // A plan that says the token is substituted and carries none is the "0" bug: the
+    // arguments would go out with a token-shaped nothing in them.
+    val emptyToken = validPlan().also {
+        @Suppress("UNCHECKED_CAST")
+        (it["account"] as MutableMap<String, Any?>)["access_token"] = ""
+    }
+    check(
+        "an empty access token on a signed-in plan is refused",
+        rejectedReason(emptyToken)?.contains("access_token") == true,
+    )
 
     // LWJGL version and RAM floor.
     val badLwjgl = validPlan().also {

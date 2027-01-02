@@ -927,6 +927,10 @@ struct PlanInputsJson {
     renderer_driver: Option<String>,
     account_username: String,
     account_uuid: String,
+    /// The session's access token. Empty when the launch is offline; the app decides
+    /// that, this side only carries it.
+    #[serde(default)]
+    account_access_token: String,
     account_token_substituted: bool,
     args: Vec<String>,
     env: std::collections::BTreeMap<String, String>,
@@ -1006,6 +1010,7 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         account: PlanAccount {
             username: inputs.account_username,
             uuid: inputs.account_uuid,
+            access_token: inputs.account_access_token,
             token_substituted: inputs.account_token_substituted,
         },
         args: args.clone(),
@@ -1038,7 +1043,7 @@ pub fn plan_for_device(target_json: &str, inputs_json: &str, version_json: &str)
         let launch_ctx = LaunchContext {
             player_name: plan_inputs.account.username.clone(),
             uuid: plan_inputs.account.uuid.clone(),
-            access_token: "0".to_string(),
+            access_token: plan_inputs.account.access_token.clone(),
             user_type: "legacy".to_string(),
             game_dir: target.game_home.clone(),
             assets_dir: plan_inputs.assets_dir.clone(),
@@ -1303,6 +1308,78 @@ mod runtime_bridge_tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    #[test]
+    fn the_command_line_rust_builds_carries_the_session_token() {
+        // The preview path: args is empty, so Rust builds the command line from the
+        // version template. It used to put a literal "0" where the token goes, which
+        // looked like a token and was not one. The token now crosses the boundary as
+        // accountAccessToken and lands in ${auth_access_token}.
+        let root = temp_dir("withtoken");
+        let config = sindbad_instance::InstanceConfig::create("x", "26.4.1", 3000, "").unwrap();
+        let layout = sindbad_instance::InstanceLayout::new(root.join(&config.id));
+        config.save(&layout).unwrap();
+        let target = launch_target(&layout.root().to_string_lossy(), "release", 100);
+        let target_json =
+            serde_json::from_str::<serde_json::Value>(&target).unwrap()["target"].to_string();
+
+        let runtime_dir = root.join("runtimes/jre21");
+        fs::create_dir_all(runtime_dir.join("lib/aarch64")).unwrap();
+        fs::write(
+            runtime_dir.join("runtime.json"),
+            r#"{"id":"jre21","java_major":21,"arch":"aarch64","jdk8":false}"#,
+        )
+        .unwrap();
+
+        let inputs = serde_json::json!({
+            "launchId": "l1",
+            "runtimesRoot": root.join("runtimes").to_string_lossy(),
+            "deviceTotalRamMb": 3000,
+            "screenWidth": 2400,
+            "screenHeight": 1080,
+            "globalResolutionRatio": 100,
+            "assetsDir": "/a",
+            "nativesDir": "/n",
+            "lwjglNativesDir": "/l",
+            "lwjglVersion": "3.4.3",
+            "resolvConf": "/r",
+            "classpath": ["/a.jar"],
+            "rendererId": "egl",
+            "accountUsername": "Moza",
+            "accountUuid": "uuid",
+            "accountAccessToken": "test-token",
+            "accountTokenSubstituted": true,
+            "args": [],
+            "env": {},
+            "runtimeBoundEnv": [],
+            "engineLibraries": ["/libopenal.so"],
+            "cwd": "/c",
+            "logPath": "/l.log",
+            "markerDir": "/m",
+            "launchRecordPath": "/rec.json",
+            "offlineAccountLogin": false,
+            "enableTouchProxy": true,
+            "fpeEmulatorModDetected": false,
+            "useLocalLanguage": true,
+            "hasVulkanBackend": false
+        })
+        .to_string();
+
+        let version = r#"{"id":"26.4.1","mainClass":"net.minecraft.client.main.Main","javaVersion":{"majorVersion":21},"arguments":{"game":["--username","${auth_player_name}","--accessToken","${auth_access_token}"]}}"#;
+        let reply = plan_for_device(&target_json, &inputs, version);
+        let value: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(value["ok"], true, "{reply}");
+        assert_eq!(value["plan"]["account"]["access_token"], "test-token");
+        let args: Vec<String> = value["plan"]["exec"]["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_str().unwrap().to_string())
+            .collect();
+        let at = args.iter().position(|a| a == "--accessToken").expect("no --accessToken in the command line");
+        assert_eq!(args[at + 1], "test-token", "the token did not reach the command line: {args:?}");
+        assert!(!args.iter().any(|a| a == "0"), "a literal 0 is still in the command line: {args:?}");
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let mut path = std::env::temp_dir();
